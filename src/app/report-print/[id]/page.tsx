@@ -7,6 +7,7 @@ import { formatDate, shortName, formatUsd } from "@/lib/utils";
 import { likelihoodLabel, impactLabel } from "@/lib/risk";
 import { statusLabel } from "@/lib/indicators";
 import { reportStatusLabel } from "@/lib/status-label";
+import labels from "@/lib/labels";
 import { resultLabel, quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } from "@/lib/workplan";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -131,6 +132,7 @@ interface RiskRow {
   updated_likelihood: number | null; updated_impact: number | null;
   updated_mitigation: string | null;
   project_revision: boolean | null; source_risk_id: number | null;
+  risk_status: "unchanged" | "changed" | "happened" | null;
 }
 
 interface TransferPartnerRow {
@@ -989,6 +991,35 @@ export default function ReportPrintPage() {
           ) : (
             expenditure && <Empty />
           )}
+
+          {/* ── Transfers to Implementing Partners (part of Budget) ── */}
+          <SubSection title={labels.sections.transfers} error={sectionErrors["transfers"]}>
+            {transferRows.length > 0 && transferCurrentYear != null ? (
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                <thead>
+                  <tr>
+                    <Th align="left">Organisation</Th>
+                    <Th align="left" width="20%">Type</Th>
+                    <Th align="right" width="22%">Amount transferred {transferCurrentYear}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transferRows.map((r) => {
+                    const byYear = r.byYear[String(transferCurrentYear)];
+                    return (
+                      <tr key={r.transfer_partner_id}>
+                        <Td>{r.organization_name}</Td>
+                        <Td>{r.partner_type || "—"}</Td>
+                        <Td align="right">{formatUsd(byYear?.amount_transferred != null ? num(byYear.amount_transferred) : null)}</Td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              transfers && <Empty />
+            )}
+          </SubSection>
         </Section>
 
         {/* ── Risk ── */}
@@ -1002,7 +1033,7 @@ export default function ReportPrintPage() {
                   <Th align="left" width="14%">Updated likelihood</Th>
                   <Th align="left" width="14%">Updated impact</Th>
                   <Th align="left">Updated mitigation</Th>
-                  <Th align="left" width="10%">Revision</Th>
+                  <Th align="left" width="14%">{labels.risk.columns.statusShort}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -1028,42 +1059,13 @@ export default function ReportPrintPage() {
                     <Td>{likelihoodLabel(r.updated_likelihood) || "—"}</Td>
                     <Td>{impactLabel(r.updated_impact) || "—"}</Td>
                     <Td>{r.updated_mitigation || "—"}</Td>
-                    <Td>{r.project_revision == null ? "—" : r.project_revision ? "Yes" : "No"}</Td>
+                    <Td>{r.source_risk_id == null || !r.risk_status ? "—" : labels.risk.status[r.risk_status]}</Td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
             risks && <Empty />
-          )}
-        </Section>
-
-        {/* ── Transfers ── */}
-        <Section title="Transfers" error={sectionErrors["transfers"]}>
-          {transferRows.length > 0 && transferCurrentYear != null ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left">Organisation</Th>
-                  <Th align="left" width="20%">Type</Th>
-                  <Th align="right" width="22%">Amount transferred {transferCurrentYear}</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {transferRows.map((r) => {
-                  const byYear = r.byYear[String(transferCurrentYear)];
-                  return (
-                    <tr key={r.transfer_partner_id}>
-                      <Td>{r.organization_name}</Td>
-                      <Td>{r.partner_type || "—"}</Td>
-                      <Td align="right">{formatUsd(byYear?.amount_transferred != null ? num(byYear.amount_transferred) : null)}</Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            transfers && <Empty />
           )}
         </Section>
 
@@ -1122,6 +1124,26 @@ function Section({
       >
         {title}
       </h2>
+      {error ? (
+        <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+
+// A titled block inside a Section (e.g. Transfers within Budget).
+function SubSection({
+  title, children, error,
+}: {
+  title: string; children: React.ReactNode; error?: string;
+}) {
+  return (
+    <div style={{ marginTop: 18 }}>
+      <h3 data-block style={{ fontFamily: "var(--font-roboto)", fontWeight: 700, fontSize: 13, margin: "0 0 8px" }}>
+        {title}
+      </h3>
       {error ? (
         <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
       ) : (

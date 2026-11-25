@@ -11,6 +11,7 @@ import { Loader2, FileQuestion, Lock, AlertTriangle, Printer } from "lucide-reac
 import { cn, projectSlug } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { formatInstruction } from "@/lib/format-instruction";
+import { hasModule } from "@/lib/update-modules";
 import { WorkplanPartnerEditor } from "@/components/workplan-grid";
 import { useUndoHistory } from "@/components/report-editor/use-undo-history";
 import { SectionTableEditor, buildSectionSpecs } from "@/components/section-table-editor";
@@ -24,7 +25,7 @@ import { DOC_ID_PARAM, documentPath, documentTitle, resolveDocument } from "@/li
 import { UPDATE_SECTIONS } from "@/lib/update-sections";
 import { JustificationSection } from "@/components/report-editor/sections/justification-section";
 import { HactSection } from "@/components/report-editor/sections/hact-section";
-import { ContributorMatrix, TRANSFERS_MATRIX_CONFIG, COMPLEMENTARY_MATRIX_CONFIG, type ContributorActivity } from "@/components/report-editor/contributor-matrix";
+import { ContributorMatrix, TRANSFERS_MATRIX_CONFIG, COMPLEMENTARY_MATRIX_CONFIG } from "@/components/report-editor/contributor-matrix";
 import {
   EMPTY_OVERVIEW,
   type Survey,
@@ -71,7 +72,9 @@ function toSlug(r: Report): string {
 // leftover height so the header stays pinned while the body scrolls.
 // Budget (expenditure) is deliberately absent: like the ProDoc Budget tab, the
 // whole page scrolls rather than the table inside a fixed-height box.
-const FILL_HEIGHT_SECTIONS = new Set(["workplan", "transfers", "complementary", "indicators"]);
+// Transfers to Implementing Partners lives inside the Budget tab (below the
+// budget table), so it scrolls with the page too.
+const FILL_HEIGHT_SECTIONS = new Set(["workplan", "complementary", "indicators"]);
 
 export interface ReportEditorProps {
   // "partner" filters reports to the logged-in partner and is editable;
@@ -132,18 +135,6 @@ export function ReportEditor({
   const [indicatorStates, setIndicatorStates] = useState<Record<number, IndicatorState>>({});
   const [loadingIndicators, setLoadingIndicators] = useState(false);
 
-  // Activities for the linked outcome / objective column in the indicators table (read-only display).
-  const [activities, setActivities] = useState<ContributorActivity[]>([]);
-
-  const loadActivities = useCallback(async (projectId: number) => {
-    try {
-      const res = await fetch(`/api/workplan-activities?projectId=${projectId}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      setActivities(Array.isArray(data.activities) ? data.activities : []);
-    } catch { /* quiet — empty list is fine */ }
-  }, []);
-
   // Undo / redo over the parent-managed section edits. History is per section
   // visit (reset when the section or report changes, inside the hook).
   const scheduleRef = useRef<(() => void) | undefined>(undefined);
@@ -203,6 +194,10 @@ export function ReportEditor({
   const bannerTitle = isUpdateDoc ? labels.partnerEditor.updateTitle : labels.partnerEditor.title;
 
   const defaultSection = sections[0]?.value ?? "overview";
+
+  // Transfers sits inside the Budget tab: always on reports, and on updates
+  // only when the "+ transfers to implementing partners" add-on was chosen.
+  const showTransfers = dataType !== "update" || hasModule(activeUpdate?.update_modules, "transfers");
 
   // Keep-alive: each section mounts once and is hidden via the `hidden` attribute
   // rather than being unmounted on tab switch. visitedRef tracks which sections have
@@ -298,6 +293,7 @@ export function ReportEditor({
           updated_impact: r.updated_impact,
           updated_mitigation: r.updated_mitigation ?? "",
           project_revision: r.project_revision,
+          risk_status: r.risk_status ?? null,
           dirty: false,
         };
       }
@@ -427,10 +423,8 @@ export function ReportEditor({
     loadRisk(reportId);
     loadRiskHistory(reportId);
     loadIndicators(reportId);
-    const projectId = reports.find((r) => r.id === reportId)?.project_id;
-    if (projectId) loadActivities(projectId);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportId, loadSurveys, loadOverview, loadRisk, loadRiskHistory, loadIndicators, loadActivities, reports]);
+  }, [reportId, loadSurveys, loadOverview, loadRisk, loadRiskHistory, loadIndicators, reports]);
 
   useEffect(() => {
     if (!reportId) return;
@@ -533,7 +527,9 @@ export function ReportEditor({
     const dirtySurveys = surveys.filter((s) => rowStates[s.id]?.dirty);
     const surveySnap = new Map(dirtySurveys.map((s) => [s.id, JSON.stringify({ a: rowStates[s.id].assessment, c: rowStates[s.id].context })]));
     const dirtyRisks = risks.filter((r) => riskStates[r.id]?.dirty);
-    const riskSnap = new Map(dirtyRisks.map((r) => [r.id, JSON.stringify({ n: riskStates[r.id].risk_name, d: riskStates[r.id].risk_description, c: riskStates[r.id].risk_category, ul: riskStates[r.id].updated_likelihood, ui: riskStates[r.id].updated_impact, m: riskStates[r.id].updated_mitigation, p: riskStates[r.id].project_revision })]));
+    const riskSnap = new Map(dirtyRisks.map((r) => [r.id, JSON.stringify({ n: riskStates[r.id].risk_name, d: riskStates[r.id].risk_description, c: riskStates[r.id].risk_category, ul: riskStates[r.id].updated_likelihood, ui: riskStates[r.id].updated_impact, m: riskStates[r.id].updated_mitigation, p: riskStates[r.id].project_revision, s: riskStates[r.id].risk_status })]));
+    // Rows the server rewrote for 'unchanged' risks (see the risk PATCH below).
+    const copiedByServer = new Map<number, Risk>();
     const dirtyInd = indicatorRows.filter((r) => indicatorStates[r.currentLineId]?.dirty);
     const indSnap = new Map(dirtyInd.map((r) => [r.currentLineId, JSON.stringify(indicatorStates[r.currentLineId])]));
     const saveOverview = overviewDirty;
@@ -555,7 +551,13 @@ export function ReportEditor({
           const st = riskStates[r.id];
           const patch: Record<string, unknown> = { id: r.id, updated_likelihood: st.updated_likelihood, updated_impact: st.updated_impact, updated_mitigation: st.updated_mitigation || null, project_revision: st.project_revision };
           if (r.source_risk_id === null) { patch.risk_name = st.risk_name; patch.risk_description = st.risk_description || null; patch.risk_category = st.risk_category; }
-          return fetch("/api/risk", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).then(ok);
+          else patch.risk_status = st.risk_status;
+          return fetch("/api/risk", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).then(async (res) => {
+            await ok(res);
+            // 'unchanged': the server copied the previous likelihood / impact and cleared the
+            // mitigation (ignoring the values sent above) — keep its row to show those.
+            if (st.risk_status === "unchanged") copiedByServer.set(r.id, await res.json());
+          });
         }),
         ...dirtyInd.map((r) => {
           const st = indicatorStates[r.currentLineId];
@@ -584,7 +586,17 @@ export function ReportEditor({
     });
     if (dirtyRisks.length) setRiskStates((prev) => {
       const n = { ...prev };
-      for (const r of dirtyRisks) { const cur = prev[r.id]; if (cur && JSON.stringify({ n: cur.risk_name, d: cur.risk_description, c: cur.risk_category, ul: cur.updated_likelihood, ui: cur.updated_impact, m: cur.updated_mitigation, p: cur.project_revision }) === riskSnap.get(r.id)) n[r.id] = { ...cur, dirty: false }; }
+      for (const r of dirtyRisks) {
+        const cur = prev[r.id];
+        if (cur && JSON.stringify({ n: cur.risk_name, d: cur.risk_description, c: cur.risk_category, ul: cur.updated_likelihood, ui: cur.updated_impact, m: cur.updated_mitigation, p: cur.project_revision, s: cur.risk_status }) === riskSnap.get(r.id)) {
+          // Unedited since the save: not dirty again. For an 'unchanged' risk, take the
+          // server's copied values straight into state (no updateRisk, so no re-save).
+          const copy = copiedByServer.get(r.id);
+          n[r.id] = copy
+            ? { ...cur, updated_likelihood: copy.updated_likelihood, updated_impact: copy.updated_impact, updated_mitigation: copy.updated_mitigation ?? "", dirty: false }
+            : { ...cur, dirty: false };
+        }
+      }
       return n;
     });
     if (dirtyInd.length) setIndicatorStates((prev) => {
@@ -655,6 +667,7 @@ export function ReportEditor({
           updated_impact: assessment?.updated_impact ?? created.updated_impact,
           updated_mitigation: created.updated_mitigation ?? "",
           project_revision: created.project_revision,
+          risk_status: null, // risks added in this report have no status
           dirty: assessment != null,
         },
       }));
@@ -1073,27 +1086,12 @@ export function ReportEditor({
                     updateIndicator={updateIndicator}
                     isAdmin={mode === "admin"}
                     fillHeight={fillHeight}
-                    activities={activities}
                   />
                 )}
               </div>
             )}
 
-            {/* Child-managed: transfers, complementary, testimonials, sectionSpecs, workplan, expenditure */}
-            {visitedRef.current.has("transfers") && reportId && (
-              <div hidden={params.section !== "transfers"} className={cn(fillHeight && "flex flex-col flex-1 min-h-0")}>
-                <ContributorMatrix
-                  reportId={reportId}
-                  projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}
-                  config={TRANSFERS_MATRIX_CONFIG}
-                  pushCommand={pushCommand}
-                  onSaveStateChange={handleChildSaveStateChange}
-                  onError={setError}
-                  fillHeight={fillHeight}
-                />
-              </div>
-            )}
-
+            {/* Child-managed: complementary, testimonials, sectionSpecs, workplan, expenditure (+ transfers) */}
             {visitedRef.current.has("complementary") && reportId && (
               <div hidden={params.section !== "complementary"} className={cn(fillHeight && "flex flex-col flex-1 min-h-0")}>
                 <ContributorMatrix
@@ -1150,6 +1148,25 @@ export function ReportEditor({
                   onSaveStateChange={handleChildSaveStateChange}
                   fillHeight={fillHeight}
                 />
+                {/* Transfers to Implementing Partners — part of the Budget tab, below
+                    the budget table. Reports always carry it; a project update only
+                    when its modules include the Budget "+ transfers" add-on. */}
+                {showTransfers && (
+                  <div className="mt-10 space-y-4">
+                    <h3 className="t-heading-editor">{labels.sections.transfers}</h3>
+                    {typeof labels.tabInstructions.transfers === "string" && labels.tabInstructions.transfers.trim() !== "" && (
+                      <Notice variant="info">{formatInstruction(labels.tabInstructions.transfers)}</Notice>
+                    )}
+                    <ContributorMatrix
+                      reportId={reportId}
+                      projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}
+                      config={TRANSFERS_MATRIX_CONFIG}
+                      pushCommand={pushCommand}
+                      onSaveStateChange={handleChildSaveStateChange}
+                      onError={setError}
+                    />
+                  </div>
+                )}
               </div>
             )}
 

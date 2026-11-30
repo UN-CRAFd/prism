@@ -6,12 +6,13 @@ import { Loader2, Printer } from "lucide-react";
 import { formatDate, shortName, formatUsd } from "@/lib/utils";
 import { likelihoodLabel, impactLabel } from "@/lib/risk";
 import { statusLabel } from "@/lib/indicators";
-import { reportStatusLabel } from "@/lib/status-label";
+import { partnerStatusLabel } from "@/lib/report-status";
+import { documentTitle } from "@/lib/project-updates";
 import labels from "@/lib/labels";
 import { resultLabel, quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } from "@/lib/workplan";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Annual Report print view. Renders all report sections as a styled A4 document.
+// Report / project update print view. Renders the report sections as a styled A4 document.
 // PDF output is via the browser's native print (window.print → "Save as PDF").
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -24,7 +25,9 @@ const SOFT = "#f8f8f6";
 const PRINT_CSS = `
 @media print {
   @page { size: A4; margin: 14mm; }
-  html, body { background: #ffffff !important; }
+  /* The app's global css makes html/body scroll containers (overflow-y: scroll), which
+     pins the print layout to the first page width and clips wider pages. */
+  html, body { background: #ffffff !important; overflow: visible !important; height: auto !important; scrollbar-gutter: auto !important; }
   .report-screen { background: #ffffff !important; padding: 0 !important; min-height: 0 !important; }
   .report-doc { width: 100% !important; margin: 0 !important; padding: 0 !important; }
   .no-print { display: none !important; }
@@ -32,6 +35,15 @@ const PRINT_CSS = `
   h1, h2 { break-after: avoid-page; }
   thead { display: table-header-group; }
   tr, [data-trow], .avoid-break { break-inside: avoid; }
+  /* Long text flows across pages; headings stay with the first lines after them. */
+  .rich-html p, .rich-html li { orphans: 3; widows: 3; }
+  .keep-with-next { break-after: avoid-page; }
+  /* A Work Plan with many quarter columns gets its own landscape page (named page);
+     whatever follows returns to portrait. Same rule as the ProDoc print. */
+  @page wp-landscape { size: A4 landscape; margin: 14mm; }
+  .wp-landscape { page: wp-landscape; break-before: page; }
+  /* Nothing may be wider than the page. */
+  .report-doc { max-width: 100% !important; }
 }
 `;
 
@@ -42,6 +54,8 @@ interface ReportMeta {
   data_type: string; report_submission_date: string | null;
   status: string; project_title: string;
   project_short_name: string | null; partner_short_name: string | null; partner_long_name: string | null;
+  // Project updates only (for documentTitle()).
+  update_types?: string[] | null; update_index?: string | null;
 }
 
 interface Overview {
@@ -74,20 +88,6 @@ interface ResultRow {
 
 interface Lesson {
   id: number; category: string | null; lesson_learned: string | null; adjustment_informed: string | null;
-}
-
-interface ExternalCoverage {
-  id: number; type: string | null; description: string | null;
-  reach_indicator: string | null; links: string | null;
-}
-
-interface Testimonial {
-  id: number; kind: string | null; quote: string | null;
-  person_name: string | null; person_title: string | null;
-  photos?: {
-    id: number; has_file: boolean; photo_link: string | null;
-    photo_label: string | null; photo_credits: string | null;
-  }[];
 }
 
 interface WorkplanActivity {
@@ -200,8 +200,6 @@ export default function ReportPrintPage() {
   const [partnerships, setPartnerships] = useState<Partnership[] | null>(null);
   const [results, setResults] = useState<ResultRow[] | null>(null);
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
-  const [externalCoverage, setExternalCoverage] = useState<ExternalCoverage[] | null>(null);
-  const [testimonials, setTestimonials] = useState<Testimonial[] | null>(null);
   const [workplan, setWorkplan] = useState<WorkplanData | null>(null);
   const [indicators, setIndicators] = useState<IndicatorData | null>(null);
   const [expenditure, setExpenditure] = useState<ExpenditureData | null>(null);
@@ -226,8 +224,6 @@ export default function ReportPrintPage() {
       fetchSection<Partnership[]>(`/api/partnerships?reportId=${id}`),
       fetchSection<ResultRow[]>(`/api/results?reportId=${id}`),
       fetchSection<Lesson[]>(`/api/lessons-learned?reportId=${id}`),
-      fetchSection<ExternalCoverage[]>(`/api/external-coverage?reportId=${id}`),
-      fetchSection<Testimonial[]>(`/api/testimonials?reportId=${id}`),
       fetchSection<WorkplanData>(`/api/workplan?reportId=${id}`),
       fetchSection<IndicatorData>(`/api/indicator-data?reportId=${id}&matrix=1`),
       fetchSection<ExpenditureData>(`/api/expenditure?reportId=${id}`),
@@ -236,7 +232,7 @@ export default function ReportPrintPage() {
       fetchSection<ComplementaryData>(`/api/complementary-data?reportId=${id}&matrix=1`),
     ]).then(([
       reportRes, overviewRes, surveysRes, achievementsRes, partnershipsRes,
-      resultsRes, lessonsRes, externalRes, testimonialsRes, workplanRes,
+      resultsRes, lessonsRes, workplanRes,
       indicatorsRes, expenditureRes, risksRes, transfersRes, complementaryRes,
     ]) => {
       setReport(reportRes.data);
@@ -246,8 +242,6 @@ export default function ReportPrintPage() {
       setPartnerships(partnershipsRes.data);
       setResults(resultsRes.data);
       setLessons(lessonsRes.data);
-      setExternalCoverage(externalRes.data);
-      setTestimonials(testimonialsRes.data);
       setWorkplan(workplanRes.data);
       setIndicators(indicatorsRes.data);
       setExpenditure(expenditureRes.data);
@@ -259,8 +253,7 @@ export default function ReportPrintPage() {
       const check = (key: string, res: { error: string | null }) => { if (res.error) errs[key] = res.error; };
       check("report", reportRes); check("overview", overviewRes); check("surveys", surveysRes);
       check("achievements", achievementsRes); check("partnerships", partnershipsRes);
-      check("results", resultsRes); check("lessons", lessonsRes); check("external-coverage", externalRes);
-      check("testimonials", testimonialsRes); check("workplan", workplanRes);
+      check("results", resultsRes); check("lessons", lessonsRes); check("workplan", workplanRes);
       check("indicators", indicatorsRes); check("expenditure", expenditureRes);
       check("risk", risksRes); check("transfers", transfersRes); check("complementary", complementaryRes);
       setSectionErrors(errs);
@@ -296,7 +289,11 @@ export default function ReportPrintPage() {
     const slug = (report.project_short_name || report.project_title)
       .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const prev = document.title;
-    document.title = `${slug}_annual-report-${report.year}`;
+    const nameSlug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    document.title =
+      report.data_type === "update" ? `${slug}_${nameSlug(documentTitle(report))}`
+      : report.report_type === "final" ? `${slug}_final-report`
+      : `${slug}_annual-report-${report.year}`;
     return () => { document.title = prev; };
   }, [report]);
 
@@ -339,6 +336,12 @@ export default function ReportPrintPage() {
     </div>;
   }
 
+  // Title by document type: Annual Report {year}, Final Report, or a project update's own name.
+  const docName =
+    report.data_type === "update" ? documentTitle(report)
+    : report.report_type === "final" ? "Final Report"
+    : `Annual Report ${report.year}`;
+
   // ── Workplan helpers ─────────────────────────────────────────────────────────
 
   const wpActivities = workplan?.activities ?? [];
@@ -353,6 +356,15 @@ export default function ReportPrintPage() {
     ...quartersAfter(wpBaseQuarters[wpBaseQuarters.length - 1], workplan?.extension?.quarters ?? 0),
   ];
   const wpYearGroups = groupQuartersByYear(wpQuarters);
+  // More than 12 quarter columns → the Work Plan goes on its own landscape page. Quarter
+  // columns are a share of the table width (so the grid fits portrait preview and the
+  // landscape page) and shrink for very long projects instead of being cut off.
+  const wpCount = wpQuarters.length;
+  const wpLandscape = wpCount > 12;
+  const wpColPct = wpLandscape ? Math.min(2.4, 50 / wpCount) : 3.2;
+  const wpCompact = wpLandscape && wpColPct < 1.9;
+  const wpStatusPct = wpLandscape ? 7 : 9;
+  const wpDescPct = wpLandscape ? 18 : 22;
 
   // Group activities by outcome → objective
   const outcomeGroups = (() => {
@@ -406,11 +418,42 @@ export default function ReportPrintPage() {
   const expAt = (catId: number, year: number) =>
     num(expenditure?.expenditure.find((e) => e.category_id === catId && e.year === year)?.annual_expenditure);
 
+  // ── Final Report: whole project period ─────────────────────────────
+  // A Final Report's Budget, Transfers and Complementary Funding cover the whole project, not
+  // one year. Every year's figures belong to exactly one report (one 'report' row per project
+  // and year), so summing across years counts each amount once. Annual reports and project
+  // updates keep the single-year view.
+  const isFinalReport = report.data_type !== "update" && report.report_type === "final";
+  const allYears = expenditure?.years ?? [];
+  const approvedFor = (catId: number) =>
+    isFinalReport ? allYears.reduce((sum, y) => sum + budgetAt(catId, y), 0) : budgetAt(catId, expCurrentYear as number);
+  const spentFor = (catId: number) =>
+    isFinalReport ? allYears.reduce((sum, y) => sum + expAt(catId, y), 0) : expAt(catId, expCurrentYear as number);
+  // "2025–2027": from the project start date and duration; falls back to the years that carry a budget.
+  const periodLabel = (() => {
+    const sd = overview?.project_start_date;
+    const dur = overview?.project_duration_months;
+    let a: number | null = null, b: number | null = null;
+    if (sd && dur) {
+      a = Number(sd.slice(0, 4));
+      b = a + Math.floor((Number(sd.slice(5, 7)) - 1 + dur - 1) / 12);
+    } else {
+      const ys = (expenditure?.budgets ?? []).filter((x) => num(x.approved_amount) > 0).map((x) => x.year);
+      if (ys.length) { a = Math.min(...ys); b = Math.max(...ys); }
+    }
+    return a != null && b != null && Number.isFinite(a) && Number.isFinite(b) ? `${a}–${b}` : null;
+  })();
+  const periodNote = periodLabel ? `Covers the full project period, ${periodLabel}.` : "Covers the full project period.";
+
   // ── Transfer helpers ─────────────────────────────────────────────────────────
 
-  const transferRows = transfers?.rows ?? [];
+  // Final Report: a partner row with no amount in any year is blank, so it is left out and an
+  // empty section shows the empty-state text instead of a table with a row of dashes.
+  const hasAmount = (byYear: Record<string, unknown>, key: string) =>
+    Object.values(byYear).some((y) => (y as Record<string, unknown> | undefined)?.[key] != null);
+  const transferRows = (transfers?.rows ?? []).filter((r) => !isFinalReport || hasAmount(r.byYear, "amount_transferred"));
   const transferCurrentYear = transfers?.currentYear;
-  const complementaryRows = complementary?.rows ?? [];
+  const complementaryRows = (complementary?.rows ?? []).filter((r) => !isFinalReport || hasAmount(r.byYear, "contribution_amount"));
   const complementaryCurrentYear = complementary?.currentYear;
 
   return (
@@ -454,7 +497,7 @@ export default function ReportPrintPage() {
           <div style={{ position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 20 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: MUTED, fontWeight: 600, marginTop: 4 }}>
-                Complex Risk Analytics Fund (CRAF'd) · Annual Report {report.year}
+                Complex Risk Analytics Fund (CRAF'd) · {docName}
               </div>
               <h1 style={{ fontFamily: "var(--font-roboto)", fontWeight: 700, fontSize: 28, lineHeight: 1.1, margin: "10px 0 8px" }}>
                 {report.project_title}
@@ -465,10 +508,10 @@ export default function ReportPrintPage() {
               </div>
               <div style={{ fontSize: 12, color: MUTED }}>
                 <span style={{ marginRight: 16 }}>
-                  Status: <strong style={{ color: INK }}>{reportStatusLabel(report.status)}</strong>
+                  <LabelText>Status:</LabelText> {partnerStatusLabel(report.status)}
                 </span>
                 {report.report_submission_date && (
-                  <span>Due date: <strong style={{ color: INK }}>{fmtDate(report.report_submission_date)}</strong></span>
+                  <span><LabelText>Due date:</LabelText> {fmtDate(report.report_submission_date)}</span>
                 )}
               </div>
             </div>
@@ -483,28 +526,28 @@ export default function ReportPrintPage() {
         </div>
 
         {/* ── Overview ── */}
-        <Section title="Overview" error={sectionErrors["overview"]}>
+        <Section title={labels.sections.overview} error={sectionErrors["overview"]}>
           {overview && (
             <>
               <div style={{ marginBottom: 10 }}>
                 <MetaGrid items={[
-                  ["MPTFO number", overview.mptfo_project_number || "—"],
-                  ["Funding amount", formatUsd(overview.grant_size_usd)],
-                  ["Geographic scope", overview.geographic_scope || "—"],
-                  ["Project start date", fmtDate(overview.project_start_date)],
-                  ["Duration", overview.project_duration_months ? `${overview.project_duration_months} months` : "—"],
-                  ["Due date", fmtDate(overview.report_submission_date)],
+                  [labels.overviewFields.mptfoProjectNumber, overview.mptfo_project_number || "—"],
+                  [labels.overviewFields.grantSizeUsd, formatUsd(overview.grant_size_usd)],
+                  [labels.overviewFields.geographicScope, overview.geographic_scope || "—"],
+                  [labels.overviewFields.startDate, fmtDate(overview.project_start_date)],
+                  [labels.overviewFields.durationMonths, overview.project_duration_months ? String(overview.project_duration_months) : "—"],
+                  [labels.overviewFields.reportSubmissionDate, fmtDate(overview.report_submission_date)],
                 ]} />
               </div>
               {Array.isArray(overview.participating_organizations) && overview.participating_organizations.length > 0 && (
                 <div style={{ fontSize: 12, marginTop: 6 }}>
-                  <span style={{ color: MUTED }}>Project partners: </span>
+                  <LabelText>{labels.overviewFields.participatingOrganizations}: </LabelText>
                   {overview.participating_organizations.map((o) => o.name).join(", ")}
                 </div>
               )}
               {Array.isArray(overview.implementing_partners) && overview.implementing_partners.length > 0 && (
                 <div style={{ fontSize: 12, marginTop: 4 }}>
-                  <span style={{ color: MUTED }}>Implementing organizations: </span>
+                  <LabelText>{labels.overviewFields.implementingPartners}: </LabelText>
                   {overview.implementing_partners.map((o) => o.name).join(", ")}
                 </div>
               )}
@@ -513,281 +556,187 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Surveys ── */}
-        <Section title="Survey" error={sectionErrors["surveys"]}>
-          {surveys && surveys.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left" width="42%">Question</Th>
-                  <Th align="center" width="18%">Rating</Th>
-                  <Th align="left">Context</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {surveys.map((s) => (
-                  <tr key={s.id}>
-                    <Td>{s.question || "—"}</Td>
-                    <Td align="center">
-                      {s.assessment != null ? (
-                        <span>
-                          <strong>{s.assessment}</strong>
-                          <span style={{ display: "block", fontSize: 9.5, color: MUTED }}>
-                            {ASSESSMENT_LABEL[s.assessment] ?? ""}
+        <Section title={labels.sections.surveys} error={sectionErrors["surveys"]}>
+          {(() => {
+            const rows = (surveys ?? []).filter((x) => x.assessment != null || (x.context ?? "").trim());
+            if (!surveys) return null;
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="38%">Question</Th>
+                    <Th align="center" width="17%">Rating</Th>
+                    <Th align="left" width="45%">Context</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id}>
+                      <Td>{x.question || "—"}</Td>
+                      <Td align="center">
+                        {x.assessment != null ? (
+                          <span>
+                            <strong>{x.assessment}</strong>
+                            <span style={{ display: "block", fontSize: 9.5, color: MUTED }}>
+                              {ASSESSMENT_LABEL[x.assessment] ?? ""}
+                            </span>
                           </span>
-                        </span>
-                      ) : "—"}
-                    </Td>
-                    <Td>{s.context || "—"}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            surveys && <Empty />
-          )}
-        </Section>
-
-        {/* ── Key Achievements ── */}
-        <Section title="Key Achievements" error={sectionErrors["achievements"]}>
-          {achievements && achievements.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left" width="40%">Achievement</Th>
-                  <Th align="left">Significance</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {achievements.map((a) => (
-                  <tr key={a.id}>
-                    <Td>{a.achievement || "—"}</Td>
-                    <Td>{a.significance || "—"}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            achievements && <Empty />
-          )}
-        </Section>
-
-        {/* ── Partnerships ── */}
-        <Section title="Partnerships" error={sectionErrors["partnerships"]}>
-          {partnerships && partnerships.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left" width="28%">Partner organisation</Th>
-                  <Th align="left">Result</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {partnerships.map((p) => (
-                  <tr key={p.id}>
-                    <Td>{p.partner_organization || "—"}</Td>
-                    <Td>{p.result || "—"}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            partnerships && <Empty />
-          )}
+                        ) : "—"}
+                      </Td>
+                      <Td>{x.context || "—"}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
         </Section>
 
         {/* ── Results ── */}
-        <Section title="Results" error={sectionErrors["results"]}>
-          {results && results.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left" width="25%">Context</Th>
-                  <Th align="left" width="37%">Data-driven decision</Th>
-                  <Th align="left">Resulting impact</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((r) => (
-                  <tr key={r.id}>
-                    <Td>{r.context || "—"}</Td>
-                    <Td>{r.data_driven_decision || "—"}</Td>
-                    <Td>{r.resulting_impact || "—"}</Td>
+        <Section title={labels.sections.results} error={sectionErrors["results"]}>
+          {(() => {
+            if (!results) return null;
+            const rows = results.filter((r) => hasText(r.context, r.data_driven_decision, r.resulting_impact, r.links));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="24%">Context</Th>
+                    <Th align="left" width="26%">Data-driven decision</Th>
+                    <Th align="left" width="26%">Resulting impact</Th>
+                    <Th align="left" width="24%">{labels.common.columns.links}</Th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            results && <Empty />
-          )}
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <Td>{r.context || "—"}</Td>
+                      <Td>{r.data_driven_decision || "—"}</Td>
+                      <Td>{r.resulting_impact || "—"}</Td>
+                      <Td><LinksCell value={r.links} /></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
+        </Section>
+
+        {/* ── Key Achievements ── */}
+        <Section title={labels.sections.keyAchievements} error={sectionErrors["achievements"]}>
+          {(() => {
+            if (!achievements) return null;
+            const rows = achievements.filter((x) => hasText(x.achievement, x.significance, x.links));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="34%">Achievement</Th>
+                    <Th align="left" width="34%">Significance</Th>
+                    <Th align="left" width="32%">{labels.common.columns.links}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id}>
+                      <Td>{x.achievement || "—"}</Td>
+                      <Td>{x.significance || "—"}</Td>
+                      <Td><LinksCell value={x.links} /></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
+        </Section>
+
+        {/* ── Partnerships ── */}
+        <Section title={labels.sections.partnerships} error={sectionErrors["partnerships"]}>
+          {(() => {
+            if (!partnerships) return null;
+            const rows = partnerships.filter((x) => hasText(x.partner_organization, x.result, x.links));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="24%">Partner organisation</Th>
+                    <Th align="left" width="46%">Result</Th>
+                    <Th align="left" width="30%">{labels.common.columns.links}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id}>
+                      <Td>{x.partner_organization || "—"}</Td>
+                      <Td>{x.result || "—"}</Td>
+                      <Td><LinksCell value={x.links} /></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
         </Section>
 
         {/* ── Lessons Learned ── */}
-        <Section title="Lessons Learned" error={sectionErrors["lessons"]}>
-          {lessons && lessons.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left" width="20%">Category</Th>
-                  <Th align="left" width="40%">Lesson learned</Th>
-                  <Th align="left">Adjustment informed</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {lessons.map((l) => (
-                  <tr key={l.id}>
-                    <Td>{l.category || "—"}</Td>
-                    <Td>{l.lesson_learned || "—"}</Td>
-                    <Td>{l.adjustment_informed || "—"}</Td>
+        <Section title={labels.sections.lessons} error={sectionErrors["lessons"]}>
+          {(() => {
+            if (!lessons) return null;
+            const rows = lessons.filter((x) => hasText(x.category, x.lesson_learned, x.adjustment_informed));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="20%">Category</Th>
+                    <Th align="left" width="40%">Lesson learned</Th>
+                    <Th align="left" width="40%">Adjustment informed</Th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            lessons && <Empty />
-          )}
-        </Section>
-
-        {/* ── External Coverage ── */}
-        <Section title="External Coverage" error={sectionErrors["external-coverage"]}>
-          {externalCoverage && externalCoverage.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left" width="18%">Type</Th>
-                  <Th align="left" width="40%">Description</Th>
-                  <Th align="left">Reach indicator</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {externalCoverage.map((e) => (
-                  <tr key={e.id}>
-                    <Td>{e.type || "—"}</Td>
-                    <Td>{e.description || "—"}</Td>
-                    <Td>{e.reach_indicator || "—"}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            externalCoverage && <Empty />
-          )}
-        </Section>
-
-        {/* ── Testimonials ── */}
-        <Section title="Testimonials" error={sectionErrors["testimonials"]}>
-          {testimonials && testimonials.some((t) => t.kind !== "ground") ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {testimonials.filter((t) => t.kind !== "ground").map((t) => (
-                <div key={t.id} className="avoid-break" style={{
-                  borderLeft: `3px solid ${BRAND}`, paddingLeft: 12,
-                  background: SOFT, padding: "10px 12px",
-                }}>
-                  {t.kind === "leadership" && (
-                    <div style={{ fontSize: 9.5, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 600, marginBottom: 4 }}>
-                      Leadership quote
-                    </div>
-                  )}
-                  <div style={{ fontSize: 12.5, fontStyle: "italic", lineHeight: 1.5 }}>
-                    "{t.quote || ""}"
-                  </div>
-                  {(t.person_name || t.person_title) && (
-                    <div style={{ marginTop: 6, fontSize: 11, color: MUTED }}>
-                      — {[t.person_name, t.person_title].filter(Boolean).join(", ")}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            testimonials && <Empty />
-          )}
-          {/* Photos from Project Implementation: description in `quote`, then its photo
-              (uploads print as an image, links as their URL) with caption and
-              credits. */}
-          {testimonials && testimonials.some((t) => t.kind === "ground" && (t.quote || t.photos?.length)) && (
-            <div style={{ marginTop: 16 }}>
-              <div data-block style={{ fontSize: 9.5, color: MUTED, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 600, marginBottom: 8 }}>
-                Photos from Project Implementation
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                {testimonials
-                  .filter((t) => t.kind === "ground" && (t.quote || t.photos?.length))
-                  .map((t, i) => (
-                    <div key={t.id} className="avoid-break" style={{ background: SOFT, padding: 10, borderLeft: `3px solid ${BRAND}` }}>
-                      {t.quote && (
-                        <div style={{ fontSize: 11.5, lineHeight: 1.45, marginBottom: 6 }}>
-                          <strong>{i + 1}.</strong> {t.quote}
-                        </div>
-                      )}
-                      {(t.photos ?? []).map((ph) => (
-                        <div key={ph.id} style={{ marginBottom: 6 }}>
-                          {ph.has_file ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`/api/testimonial-photos/${ph.id}/file`}
-                              alt={ph.photo_label ?? ""}
-                              style={{ width: "100%", height: 160, objectFit: "cover", display: "block" }}
-                            />
-                          ) : ph.photo_link ? (
-                            <div style={{ fontSize: 10.5, wordBreak: "break-all" }}>{ph.photo_link}</div>
-                          ) : null}
-                          {(ph.photo_label || ph.photo_credits) && (
-                            <div style={{ fontSize: 10, color: MUTED, marginTop: 2 }}>
-                              {[ph.photo_label, ph.photo_credits && `Photo: ${ph.photo_credits}`].filter(Boolean).join(" · ")}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id}>
+                      <Td>{x.category || "—"}</Td>
+                      <Td>{x.lesson_learned || "—"}</Td>
+                      <Td>{x.adjustment_informed || "—"}</Td>
+                    </tr>
                   ))}
-              </div>
-            </div>
-          )}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
         </Section>
 
         {/* ── Workplan ── */}
-        <Section title="Work Plan" error={sectionErrors["workplan"]}>
+        <div className={wpLandscape ? "wp-landscape" : undefined}>
+        <Section title={labels.sections.workplan} error={sectionErrors["workplan"]}>
           {wpActivities.length > 0 ? (
             wpQuarters.length > 0 ? (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 10.5, tableLayout: "fixed" }}>
+              <table style={{ ...TABLE_STYLE, fontSize: wpCompact ? 9.5 : 10.5 }}>
                 <colgroup>
                   <col />
-                  {wpQuarters.map((q) => <col key={q} style={{ width: 18 }} />)}
-                  <col style={{ width: 60 }} />
-                  <col style={{ width: 110 }} />
+                  {wpQuarters.map((q) => <col key={q} style={{ width: `${wpColPct}%` }} />)}
+                  <col style={{ width: `${wpStatusPct}%` }} />
+                  <col style={{ width: `${wpDescPct}%` }} />
                 </colgroup>
                 <thead>
                   <tr>
-                    <th rowSpan={2} style={{
-                      textAlign: "left", background: "#f3f4f6", color: "#374151", fontWeight: 700,
-                      fontSize: 9.5, textTransform: "uppercase", letterSpacing: 0.4, padding: "6px 8px",
-                      borderBottom: `1px solid ${LINE}`, verticalAlign: "bottom",
-                    }}>Activity</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left" }}>Activity</th>
                     {wpYearGroups.map((g) => (
                       <th key={g.year} colSpan={g.quarters.length} style={{
-                        textAlign: "center", background: "#f3f4f6", color: "#374151", fontWeight: 700,
-                        fontSize: 10, padding: "4px 2px", borderBottom: `1px solid ${LINE}`, borderLeft: `1px solid ${LINE}`,
+                        ...TH_STYLE, textAlign: "center", padding: "6px 2px", borderLeft: `1px solid ${LINE}`,
                       }}>
                         {g.year}
                       </th>
                     ))}
-                    <th rowSpan={2} style={{
-                      textAlign: "center", background: "#f3f4f6", color: "#374151", fontWeight: 700,
-                      fontSize: 9.5, textTransform: "uppercase", letterSpacing: 0.4, padding: "6px 4px",
-                      borderBottom: `1px solid ${LINE}`, borderLeft: `1px solid ${LINE}`, verticalAlign: "bottom",
-                    }}>Status</th>
-                    <th rowSpan={2} style={{
-                      textAlign: "left", background: "#f3f4f6", color: "#374151", fontWeight: 700,
-                      fontSize: 9.5, textTransform: "uppercase", letterSpacing: 0.4, padding: "6px 6px",
-                      borderBottom: `1px solid ${LINE}`, borderLeft: `1px solid ${LINE}`, verticalAlign: "bottom",
-                    }}>Description</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "center", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>Status</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", borderLeft: `1px solid ${LINE}` }}>Description</th>
                   </tr>
                   <tr>
                     {wpYearGroups.flatMap((g) =>
                       g.quarters.map((q, qi) => (
                         <th key={q.key} style={{
-                          width: 26, textAlign: "center", background: "#f3f4f6", color: MUTED, fontWeight: 600,
-                          fontSize: 9, padding: "3px 0", borderBottom: `1px solid ${LINE}`,
+                          ...TH_STYLE, textAlign: "center", color: MUTED, fontWeight: 600, textTransform: "none", letterSpacing: 0,
+                          fontSize: wpCompact ? 7.5 : 9, padding: "3px 0",
                           borderLeft: qi === 0 ? `1px solid ${LINE}` : undefined,
                         }}>
                           {q.q}
@@ -802,7 +751,8 @@ export default function ReportPrintPage() {
                       <tr>
                         <td colSpan={3 + wpQuarters.length} style={{
                           fontWeight: 700, fontSize: 11, color: "#374151", background: SOFT,
-                          padding: "5px 8px", borderBottom: `1px solid ${LINE}`, borderTop: `1px solid ${LINE}`,
+                          padding: "6px 8px", borderBottom: `1px solid ${LINE}`, borderTop: `1px solid ${LINE}`,
+                          whiteSpace: "normal", overflowWrap: "anywhere",
                         }}>
                           {outcomeIdx + 1}. Outcome: {outcome}
                         </td>
@@ -813,7 +763,8 @@ export default function ReportPrintPage() {
                             <tr>
                               <td colSpan={3 + wpQuarters.length} style={{
                                 fontWeight: 600, fontSize: 10.5, color: "#374151", background: "#f0f0ee",
-                                padding: "4px 8px 4px 20px", borderBottom: `1px solid ${LINE}`,
+                                padding: "6px 8px 6px 20px", borderBottom: `1px solid ${LINE}`,
+                                whiteSpace: "normal", overflowWrap: "anywhere",
                               }}>
                                 {obj.num ? `${obj.num}. Output: ` : ""}{obj.text || ""}
                               </td>
@@ -824,25 +775,26 @@ export default function ReportPrintPage() {
                             const upd = activeUpdateId != null ? a.byUpdate[String(activeUpdateId)] : null;
                             return (
                               <tr key={ai}>
-                                <td style={{ padding: "5px 8px 5px 32px", borderBottom: `1px solid ${LINE}`, verticalAlign: "middle" }}>
+                                <td style={{ ...TD_STYLE, paddingLeft: 32 }}>
                                   <div style={{ fontWeight: 600 }}>
                                     {a.activity_num ? `${a.activity_num} ` : ""}{a.activity_text || "—"}
                                   </div>
                                   {a.implementing_agent && (
-                                    <div style={{ fontSize: 9.5, color: MUTED, marginTop: 1 }}>
+                                    <div style={{ fontSize: 9.5, marginTop: 1 }}>
+                                      <LabelText>Project partner: </LabelText>
                                       {a.implementing_agent.replace(/ \| /g, ", ")}
                                     </div>
                                   )}
                                 </td>
                                 {wpQuarters.map((qk) => (
-                                  <td key={qk} style={{ textAlign: "center", padding: "5px 0", borderBottom: `1px solid ${LINE}` }}>
-                                    <QBox on={planned.has(qk)} />
+                                  <td key={qk} style={{ ...TD_STYLE, textAlign: "center", padding: "7px 0 6px" }}>
+                                    <QBox on={planned.has(qk)} size={wpCompact ? 9 : 11} />
                                   </td>
                                 ))}
-                                <td style={{ textAlign: "center", padding: "5px 4px", borderBottom: `1px solid ${LINE}`, borderLeft: `1px solid ${LINE}`, verticalAlign: "middle", fontSize: 10 }}>
+                                <td style={{ ...TD_STYLE, textAlign: "center", padding: "6px 4px", borderLeft: `1px solid ${LINE}`, fontSize: 10 }}>
                                   {upd?.status || "—"}
                                 </td>
-                                <td style={{ padding: "5px 6px", borderBottom: `1px solid ${LINE}`, borderLeft: `1px solid ${LINE}`, verticalAlign: "middle", fontSize: 10, color: "#374151" }}>
+                                <td style={{ ...TD_STYLE, borderLeft: `1px solid ${LINE}`, fontSize: 10, color: "#374151" }}>
                                   {upd?.comment || "—"}
                                 </td>
                               </tr>
@@ -857,8 +809,8 @@ export default function ReportPrintPage() {
             ) : (
               // No quarter range — activity list fallback
               outcomeGroups.map(({ outcome, objectives }, outcomeIdx) => (
-                <div key={outcome} style={{ marginBottom: 12 }}>
-                  <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 5, color: "#374151" }}>{outcomeIdx + 1}. Outcome: {outcome}</div>
+                <div key={outcome} style={{ marginBottom: 12, overflowWrap: "anywhere" }}>
+                  <SubHeading style={{ fontSize: 12.5, marginBottom: 5, color: "#374151" }}>{outcomeIdx + 1}. Outcome: {outcome}</SubHeading>
                   {objectives.map((obj, oi) => (
                     <div key={oi} style={{ marginBottom: 6 }}>
                       {(obj.num || obj.text) && (
@@ -873,6 +825,12 @@ export default function ReportPrintPage() {
                             <div style={{ fontWeight: 600 }}>
                               {a.activity_num ? `${a.activity_num} ` : ""}{a.activity_text || "—"}
                             </div>
+                            {a.implementing_agent && (
+                              <div style={{ fontSize: 10.5 }}>
+                                <LabelText>Project partner: </LabelText>
+                                {a.implementing_agent.replace(/ \| /g, ", ")}
+                              </div>
+                            )}
                             {upd && (upd.status || upd.comment) && (
                               <div style={{ fontSize: 10.5, color: MUTED, marginTop: 2 }}>
                                 {upd.status || ""}
@@ -892,9 +850,10 @@ export default function ReportPrintPage() {
             workplan && <Empty />
           )}
         </Section>
+        </div>
 
         {/* ── Indicators ── */}
-        <Section title="Indicators" error={sectionErrors["indicators"]}>
+        <Section title={labels.sections.indicators} error={sectionErrors["indicators"]}>
           {indicators ? (
             <>
               {indStandard.length > 0 && (
@@ -920,126 +879,101 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Expenditure ── */}
-        <Section title="Budget" error={sectionErrors["expenditure"]}>
-          {expenditure && expCats.length > 0 && expCurrentYear != null ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <Th align="left">Budget category</Th>
-                  <Th align="right" width="18%">Approved budget {expCurrentYear}</Th>
-                  <Th align="right" width="18%">Annual expenditure</Th>
-                  <Th align="right" width="16%">Difference</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {expCats.map((cat) => {
-                  const budget = budgetAt(cat.id, expCurrentYear);
-                  const spent = expAt(cat.id, expCurrentYear);
-                  const diff = budget - spent;
-                  return (
-                    <tr key={cat.id}>
-                      <Td>{cat.name}</Td>
-                      <Td align="right">{formatUsd(budget)}</Td>
-                      <Td align="right">{formatUsd(spent)}</Td>
-                      <Td align="right" style={{ color: diff < 0 ? "#b91c1c" : undefined }}>
-                        {formatUsd(diff)}
-                      </Td>
-                    </tr>
-                  );
-                })}
-                {/* Subtotals row */}
-                {(() => {
-                  const totalBudget = expCats.reduce((s, c) => s + budgetAt(c.id, expCurrentYear), 0);
-                  const totalSpent = expCats.reduce((s, c) => s + expAt(c.id, expCurrentYear), 0);
-                  return (
-                    <>
-                      <tr style={{ background: "#fafafa", fontWeight: 600 }}>
-                        <td style={{ padding: "6px 8px", borderTop: `1px solid ${LINE}`, verticalAlign: "middle" }}>
-                          Project costs sub-total
-                        </td>
-                        <td style={{ padding: "6px 8px", textAlign: "right", borderTop: `1px solid ${LINE}` }}>{formatUsd(totalBudget)}</td>
-                        <td style={{ padding: "6px 8px", textAlign: "right", borderTop: `1px solid ${LINE}` }}>{formatUsd(totalSpent)}</td>
-                        <td style={{ padding: "6px 8px", textAlign: "right", borderTop: `1px solid ${LINE}`, color: totalBudget - totalSpent < 0 ? "#b91c1c" : undefined }}>
-                          {formatUsd(totalBudget - totalSpent)}
-                        </td>
-                      </tr>
-                      {expRate > 0 && (
-                        <tr style={{ background: "#fafafa", fontWeight: 600 }}>
-                          <td style={{ padding: "6px 8px", borderBottom: `1px solid ${LINE}`, verticalAlign: "middle" }}>
-                            Indirect support costs ({Math.round(expRate * 100)}%)
-                          </td>
-                          <td style={{ padding: "6px 8px", textAlign: "right", borderBottom: `1px solid ${LINE}` }}>{formatUsd(totalBudget * expRate)}</td>
-                          <td style={{ padding: "6px 8px", textAlign: "right", borderBottom: `1px solid ${LINE}` }}>{formatUsd(totalSpent * expRate)}</td>
-                          <td style={{ padding: "6px 8px", textAlign: "right", borderBottom: `1px solid ${LINE}`, color: (totalBudget - totalSpent) * expRate < 0 ? "#b91c1c" : undefined }}>
-                            {formatUsd((totalBudget - totalSpent) * expRate)}
-                          </td>
-                        </tr>
-                      )}
-                      <tr style={{ background: "#f3f4f6", fontWeight: 700 }}>
-                        <td style={{ padding: "6px 8px", borderTop: `1px solid ${LINE}`, verticalAlign: "middle" }}>Total</td>
-                        <td style={{ padding: "6px 8px", textAlign: "right", borderTop: `1px solid ${LINE}` }}>{formatUsd(totalBudget * (1 + expRate))}</td>
-                        <td style={{ padding: "6px 8px", textAlign: "right", borderTop: `1px solid ${LINE}` }}>{formatUsd(totalSpent * (1 + expRate))}</td>
-                        <td style={{ padding: "6px 8px", textAlign: "right", borderTop: `1px solid ${LINE}`, color: (totalBudget - totalSpent) * (1 + expRate) < 0 ? "#b91c1c" : undefined }}>
-                          {formatUsd((totalBudget - totalSpent) * (1 + expRate))}
-                        </td>
-                      </tr>
-                    </>
-                  );
-                })()}
-              </tbody>
-            </table>
-          ) : (
+        <Section title={labels.sections.expenditure} error={sectionErrors["expenditure"]}>
+          {expenditure && expCats.length > 0 && expCurrentYear != null ? (() => {
+            const totalBudget = expCats.reduce((sum, c) => sum + approvedFor(c.id), 0);
+            const totalSpent = expCats.reduce((sum, c) => sum + spentFor(c.id), 0);
+            const catRow = (cat: { id: number; name: string }) => {
+              const budget = approvedFor(cat.id);
+              const spent = spentFor(cat.id);
+              return <BudgetRow key={cat.id} kind="category" label={cat.name} budget={budget} spent={spent} />;
+            };
+            return (
+              <>
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="34%">Budget category</Th>
+                    <Th align="right" width="22%">{isFinalReport ? "Approved budget (USD)" : `Approved budget ${expCurrentYear} (USD)`}</Th>
+                    <Th align="right" width="22%">{isFinalReport ? "Total expenditure (USD)" : "Annual expenditure (USD)"}</Th>
+                    <Th align="right" width="22%">Difference (USD)</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {expCats.slice(0, -1).map(catRow)}
+                </tbody>
+                {/* The last category and the summary rows stay together, so Total is never alone. */}
+                <tbody className="avoid-break">
+                  {expCats.slice(-1).map(catRow)}
+                  <BudgetRow kind="subtotal" label="Sub-total" budget={totalBudget} spent={totalSpent} />
+                  {expRate > 0 && (
+                    <BudgetRow kind="category" label={`Indirect support costs (${Math.round(expRate * 100)}%)`}
+                      budget={totalBudget * expRate} spent={totalSpent * expRate} />
+                  )}
+                  <BudgetRow kind="total" label="Total" budget={totalBudget * (1 + expRate)} spent={totalSpent * (1 + expRate)} />
+                </tbody>
+              </table>
+              {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
+              </>
+            );
+          })() : (
             expenditure && <Empty />
           )}
 
           {/* ── Transfers to Implementing Partners (part of Budget) ── */}
           <SubSection title={labels.sections.transfers} error={sectionErrors["transfers"]}>
             {transferRows.length > 0 && transferCurrentYear != null ? (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <>
+              <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left">Organisation</Th>
-                    <Th align="left" width="20%">Type</Th>
-                    <Th align="right" width="22%">Amount transferred {transferCurrentYear}</Th>
+                    <Th align="left" width="52%">Organisation</Th>
+                    <Th align="left" width="22%">Type</Th>
+                    <Th align="right" width="26%">{isFinalReport ? "Total amount transferred (USD)" : `Amount transferred ${transferCurrentYear} (USD)`}</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {transferRows.map((r) => {
-                    const byYear = r.byYear[String(transferCurrentYear)];
+                    const amounts = isFinalReport
+                      ? Object.values(r.byYear).map((y) => y.amount_transferred)
+                      : [r.byYear[String(transferCurrentYear)]?.amount_transferred];
+                    const amount = amounts.some((v) => v != null) ? amounts.reduce((sum, v) => sum + num(v), 0) : null;
                     return (
                       <tr key={r.transfer_partner_id}>
                         <Td>{r.organization_name}</Td>
                         <Td>{r.partner_type || "—"}</Td>
-                        <Td align="right">{formatUsd(byYear?.amount_transferred != null ? num(byYear.amount_transferred) : null)}</Td>
+                        <Td align="right">{formatUsd(amount)}</Td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+              {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
+              </>
             ) : (
-              transfers && <Empty />
+              transfers && <Empty text={labels.transfers.empty} />
             )}
           </SubSection>
         </Section>
 
         {/* ── Risk ── */}
-        <Section title="Risk Management" error={sectionErrors["risk"]}>
+        <Section title={labels.sections.risk} error={sectionErrors["risk"]}>
           {risks && risks.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+            <table style={TABLE_STYLE}>
               <thead>
                 <tr>
-                  <Th align="left" width="3%">#</Th>
-                  <Th align="left" width="22%">Risk</Th>
-                  <Th align="left" width="14%">Updated likelihood</Th>
-                  <Th align="left" width="14%">Updated impact</Th>
-                  <Th align="left">Updated mitigation</Th>
-                  <Th align="left" width="14%">{labels.risk.columns.statusShort}</Th>
+                  <Th align="right" width="5%">#</Th>
+                  <Th align="left" width="26%">Risk</Th>
+                  <Th align="left" width="13%">Updated likelihood</Th>
+                  <Th align="left" width="13%">Updated impact</Th>
+                  <Th align="left" width="30%">Updated mitigation</Th>
+                  <Th align="left" width="13%">{labels.risk.columns.statusShort}</Th>
                 </tr>
               </thead>
               <tbody>
                 {risks.map((r, idx) => (
                   <tr key={r.id}>
-                    <Td align="center">{idx + 1}</Td>
+                    <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap" }}>{idx + 1}</td>
                     <Td>
                       <div style={{ fontWeight: 600 }}>{r.risk_name}</div>
                       {r.risk_description && (
@@ -1070,36 +1004,42 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Complementary Funding ── */}
-        <Section title="Complementary Funding" error={sectionErrors["complementary"]}>
+        <Section title={labels.sections.complementary} error={sectionErrors["complementary"]}>
           {complementaryRows.length > 0 && complementaryCurrentYear != null ? (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+            <>
+            <table style={TABLE_STYLE}>
               <thead>
                 <tr>
-                  <Th align="left">Organisation</Th>
-                  <Th align="left" width="20%">Type</Th>
-                  <Th align="right" width="22%">Amount {complementaryCurrentYear}</Th>
+                  <Th align="left" width="52%">Organisation</Th>
+                  <Th align="left" width="22%">Type</Th>
+                  <Th align="right" width="26%">{isFinalReport ? "Total contribution (USD)" : `Amount ${complementaryCurrentYear} (USD)`}</Th>
                 </tr>
               </thead>
               <tbody>
                 {complementaryRows.map((r) => {
-                  const byYear = r.byYear[String(complementaryCurrentYear)];
+                  const amounts = isFinalReport
+                    ? Object.values(r.byYear).map((y) => y.contribution_amount)
+                    : [r.byYear[String(complementaryCurrentYear)]?.contribution_amount];
+                  const amount = amounts.some((v) => v != null) ? amounts.reduce((sum, v) => sum + num(v), 0) : null;
                   return (
                     <tr key={r.contributor_id}>
                       <Td>{r.contributor_name}</Td>
                       <Td>{r.funding_type || "—"}</Td>
-                      <Td align="right">{formatUsd(byYear?.contribution_amount != null ? num(byYear.contribution_amount) : null)}</Td>
+                      <Td align="right">{formatUsd(amount)}</Td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
+            </>
           ) : (
-            complementary && <Empty />
+            complementary && <Empty text={labels.complementary.empty} />
           )}
         </Section>
 
         <div style={{ marginTop: 40, paddingTop: 12, borderTop: `1px solid ${LINE}`, fontSize: 10, color: MUTED, textAlign: "center" }}>
-          CRAF'd · Annual Report {report.year} · {report.project_title}
+          CRAF'd · {docName} · {report.project_title}
         </div>
       </div>
     </div>
@@ -1141,9 +1081,7 @@ function SubSection({
 }) {
   return (
     <div style={{ marginTop: 18 }}>
-      <h3 data-block style={{ fontFamily: "var(--font-roboto)", fontWeight: 700, fontSize: 13, margin: "0 0 8px" }}>
-        {title}
-      </h3>
+      <SubHeading style={{ margin: "0 0 8px" }}>{title}</SubHeading>
       {error ? (
         <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
       ) : (
@@ -1153,14 +1091,35 @@ function SubSection({
   );
 }
 
-function Empty() {
-  return <div style={{ fontSize: 11, color: MUTED, padding: "6px 0" }}>—</div>;
+// One label style for every field label (meta grid, partner lists): dark and semibold, with
+// the value in normal weight. SubHeading is the one style for titled blocks inside a section.
+const LABEL_COLOR = "#374151";
+function LabelText({ children }: { children: React.ReactNode }) {
+  return <span style={{ color: LABEL_COLOR, fontWeight: 600 }}>{children}</span>;
 }
 
-function QBox({ on }: { on: boolean }) {
+function SubHeading({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+  return (
+    <div className="keep-with-next" style={{ fontWeight: 700, fontSize: 13, color: INK, margin: "0 0 6px", ...style }}>
+      {children}
+    </div>
+  );
+}
+
+// Small muted note under a table (e.g. which period a Final Report's figures cover).
+function PeriodNote({ children }: { children: React.ReactNode }) {
+  return <div style={{ fontSize: 10, color: MUTED, marginTop: 6 }}>{children}</div>;
+}
+
+// One short muted line for a section with nothing in it.
+function Empty({ text = "Nothing reported." }: { text?: string }) {
+  return <div style={{ fontSize: 11, color: MUTED, padding: "6px 0" }}>{text}</div>;
+}
+
+function QBox({ on, size = 11 }: { on: boolean; size?: number }) {
   return (
     <div style={{
-      width: 11, height: 11, margin: "0 auto", borderRadius: 2,
+      width: size, height: size, margin: "0 auto", borderRadius: 2,
       border: `1px solid ${on ? BRAND : "#c9c9c9"}`, background: on ? BRAND : "#ffffff",
     }} />
   );
@@ -1170,29 +1129,37 @@ function MetaGrid({ items }: { items: [string, string][] }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 1, background: LINE, border: `1px solid ${LINE}` }}>
       {items.map(([label, value]) => (
-        <div key={label} style={{ background: SOFT, padding: "8px 10px" }}>
-          <div style={{ fontSize: 9.5, letterSpacing: 0.5, textTransform: "uppercase", color: MUTED, fontWeight: 600 }}>{label}</div>
-          <div style={{ fontSize: 12.5, marginTop: 2 }}>{value}</div>
+        <div key={label} style={{ background: SOFT, padding: "8px 10px", minWidth: 0 }}>
+          <div style={{ fontSize: 11, color: LABEL_COLOR, fontWeight: 600 }}>{label}</div>
+          <div style={{ fontSize: 12.5, marginTop: 2, fontWeight: 400, minWidth: 0, overflowWrap: "anywhere" }}>{value}</div>
         </div>
       ))}
     </div>
   );
 }
 
+// One header style and one cell style for every table (same as the ProDoc print): top-aligned,
+// same padding. Headers wrap only between words; body cells let a really long unbroken string
+// (URL, pasted text) wrap inside the cell, so nothing is ever wider than the page.
+const TH_STYLE: React.CSSProperties = {
+  background: "#f3f4f6", color: "#374151", fontWeight: 700, fontSize: 10, textTransform: "uppercase",
+  letterSpacing: 0.25, padding: "6px 8px", borderBottom: `1px solid ${LINE}`, verticalAlign: "top",
+  overflowWrap: "normal", wordBreak: "normal", hyphens: "none",
+};
+const TD_STYLE: React.CSSProperties = {
+  padding: "6px 8px", borderBottom: `1px solid ${LINE}`, verticalAlign: "top", overflowWrap: "anywhere",
+};
+const TABLE_STYLE: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: 11, tableLayout: "fixed" };
+// Total rows: bold, darker grey than a sub-total, stronger top rule.
+const TOTAL_ROW_STYLE: React.CSSProperties = { background: "#e5e7eb", fontWeight: 700 };
+const TOTAL_CELL_STYLE: React.CSSProperties = { ...TD_STYLE, borderTop: "2px solid #374151" };
+
 function Th({
   children, align = "left", width,
 }: {
   children: React.ReactNode; align?: "left" | "center" | "right"; width?: string;
 }) {
-  return (
-    <th style={{
-      textAlign: align, width, background: "#f3f4f6", color: "#374151", fontWeight: 700,
-      fontSize: 10, textTransform: "uppercase", letterSpacing: 0.4, padding: "6px 8px",
-      borderBottom: `1px solid ${LINE}`, verticalAlign: "middle",
-    }}>
-      {children}
-    </th>
-  );
+  return <th style={{ ...TH_STYLE, textAlign: align, width }}>{children}</th>;
 }
 
 function Td({
@@ -1200,10 +1167,62 @@ function Td({
 }: {
   children: React.ReactNode; align?: "left" | "center" | "right"; style?: React.CSSProperties;
 }) {
+  return <td style={{ ...TD_STYLE, textAlign: align, ...extraStyle }}>{children}</td>;
+}
+
+// Budget rows (approved / expenditure / difference). "subtotal": bold on grey; "category": normal
+// row; "total": bold on darker grey with a 2px top border.
+function BudgetRow({
+  kind, label, budget, spent,
+}: {
+  kind: "category" | "subtotal" | "total"; label: string; budget: number; spent: number;
+}) {
+  const diff = budget - spent;
+  const rowStyle: React.CSSProperties =
+    kind === "total" ? TOTAL_ROW_STYLE : kind === "subtotal" ? { background: "#f3f4f6", fontWeight: 700 } : {};
+  const cs = kind === "total" ? TOTAL_CELL_STYLE : TD_STYLE;
   return (
-    <td style={{ textAlign: align, padding: "6px 8px", borderBottom: `1px solid ${LINE}`, verticalAlign: "top", ...extraStyle }}>
-      {children}
-    </td>
+    <tr style={rowStyle}>
+      <td style={cs}>{label}</td>
+      <td style={{ ...cs, textAlign: "right" }}>{formatUsd(budget)}</td>
+      <td style={{ ...cs, textAlign: "right" }}>{formatUsd(spent)}</td>
+      <td style={{ ...cs, textAlign: "right", color: diff < 0 ? "#b91c1c" : undefined }}>{formatUsd(diff)}</td>
+    </tr>
+  );
+}
+
+// A row counts only if something was entered (blank seeded rows are left out).
+function hasText(...vals: (string | null | undefined)[]): boolean {
+  return vals.some((v) => (v ?? "").trim() !== "");
+}
+
+// Stored link → absolute http(s) URL, or null (other schemes are never made clickable).
+function linkUrl(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || /^(javascript|data|vbscript|mailto|file):/i.test(v)) return null;
+  return `https://${v.replace(/^\/+/, "")}`;
+}
+
+// "Links / materials": the stored value is a comma-separated list; each link on its own
+// line, long URLs wrap inside the cell, clickable in the PDF.
+function LinksCell({ value }: { value: string | null | undefined }) {
+  const links = (value ?? "").split(",").map((l) => l.trim()).filter(Boolean);
+  if (links.length === 0) return <>—</>;
+  return (
+    <>
+      {links.map((l, i) => {
+        const url = linkUrl(l);
+        return (
+          <div key={i} style={{ marginBottom: 2, overflowWrap: "anywhere", wordBreak: "break-all", fontSize: 10 }}>
+            {url
+              ? <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "#1d4ed8", textDecoration: "underline" }}>{l}</a>
+              : l}
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -1218,20 +1237,18 @@ function IndicatorTable({
 }) {
   return (
     <div style={extraStyle}>
-      {title && (
-        <div style={{ fontWeight: 700, fontSize: 12.5, color: INK, margin: "0 0 6px" }}>{title}</div>
-      )}
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+      {title && <SubHeading>{title}</SubHeading>}
+      <table style={TABLE_STYLE}>
         <thead>
           <tr>
-            <Th align="left" width="28%">Indicator</Th>
-            <Th align="left" width="9%">Baseline</Th>
-            <Th align="left" width="7%">Baseline year</Th>
-            <Th align="left" width="9%">Target</Th>
-            <Th align="left" width="7%">Target year</Th>
-            <Th align="left" width="12%">Achieved</Th>
-            <Th align="left" width="12%">Status</Th>
-            <Th align="left">Description / linked outcome</Th>
+            <Th align="left" width="22%">Indicator</Th>
+            <Th align="left" width="8%">Baseline</Th>
+            <Th align="left" width="8%">Baseline year</Th>
+            <Th align="left" width="8%">Target</Th>
+            <Th align="left" width="8%">Target year</Th>
+            <Th align="left" width="9%">Achieved</Th>
+            <Th align="left" width="9%">Status</Th>
+            <Th align="left" width="28%">Description / linked outcome</Th>
           </tr>
         </thead>
         <tbody>
@@ -1239,7 +1256,7 @@ function IndicatorTable({
             const yearData = currentYear != null ? r.byYear[String(currentYear)] : undefined;
             const linkedLabels = r.linked_results.map((k) => resultLabel(k, activities)).filter(Boolean);
             return (
-              <tr key={r.indicator_id}>
+              <tr key={r.indicator_id} data-trow>
                 <Td>
                   <div style={{ fontWeight: 600 }}>{r.indicator_name}</div>
                 </Td>
@@ -1254,11 +1271,9 @@ function IndicatorTable({
                   {yearData?.comment && (
                     <div style={{ marginBottom: linkedLabels.length > 0 ? 4 : 0 }}>{yearData.comment}</div>
                   )}
-                  {linkedLabels.length > 0 && (
-                    <div style={{ fontSize: 9.5, color: MUTED }}>
-                      {linkedLabels.join(" · ")}
-                    </div>
-                  )}
+                  {linkedLabels.map((l, i) => (
+                    <div key={i} style={{ fontSize: 9.5, color: MUTED, marginBottom: 1 }}>{l}</div>
+                  ))}
                   {!yearData?.comment && linkedLabels.length === 0 && "—"}
                 </Td>
               </tr>

@@ -6,6 +6,8 @@ import { optionValues } from "@/lib/options";
 import { logger } from "@/lib/logger";
 import { logStatusChange } from "@/lib/version-log";
 import { refreshProjectStatuses } from "@/lib/project-status";
+import { hasUpdateModuleColumns } from "@/lib/update-columns";
+import { hasUpdateIndex } from "@/lib/report-conflict";
 
 const ALLOWED_FIELDS = ["year", "report_submission_date", "authorized", "status"];
 
@@ -21,10 +23,16 @@ export async function GET(
     const gate = await guardReport(session, id);
     if (gate) return gate;
 
+    // Project-update name parts (documentTitle()), each behind its migration guard.
+    const updateCols = [
+      ...((await hasUpdateModuleColumns()) ? ["r.update_types"] : []),
+      ...((await hasUpdateIndex()) ? ["r.update_index"] : []),
+    ];
     const rows = await query(
       `SELECT
          r.id, r.project_id, r.year, r.report_type, r.data_type,
          r.report_submission_date, r.authorized, r.status, r.created_at,
+         ${updateCols.length ? updateCols.join(", ") + "," : ""}
          p.project_title,
          p.short_name   AS project_short_name,
          pt.short_name  AS partner_short_name,

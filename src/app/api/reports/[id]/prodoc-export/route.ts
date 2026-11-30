@@ -82,8 +82,9 @@ export async function GET(
       ),
       query(
         `SELECT i.name AS indicator_name, i.description AS indicator_description,
-                i.category,
-                d.baseline_value, d.baseline_year, d.target_value, d.target_year
+                i.category, i.cycle, i.is_standard,
+                d.baseline_value, d.baseline_year, d.target_value, d.target_year,
+                d.linked_results
            FROM reporting_platform.indicator_data d
            JOIN reporting_platform.indicators i ON i.id = d.indicator_id
           WHERE d.report_id = $1

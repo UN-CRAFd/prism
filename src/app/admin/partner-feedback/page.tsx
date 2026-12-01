@@ -1,0 +1,240 @@
+"use client";
+
+export const dynamic = "force-dynamic";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { Download, Lightbulb, Trash2 } from "lucide-react";
+import { shortName, formatDate, projectSlug } from "@/lib/utils";
+import { documentPath } from "@/lib/project-updates";
+import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { PageHeader, LoadingState, ErrorBanner, FilterSelect, ALL } from "@/components/admin/shared";
+
+interface FeedbackEntry {
+  id: number;
+  created_at: string;
+  seen_at: string | null;
+  submitter_name: string | null;
+  what_was_easy: string | null;
+  what_was_hard: string | null;
+  suggestions: string | null;
+  page_path: string | null;
+  report_id: number | null;
+  partner_short_name: string | null;
+  partner_long_name: string | null;
+  report_data_type: "report" | "prodoc" | "update" | null;
+  report_type: "annual" | "final" | null;
+  report_year: number | null;
+  project_title: string | null;
+  project_short_name: string | null;
+}
+
+// The document the feedback was sent from, or "General feedback".
+function documentLabel(f: FeedbackEntry): string {
+  if (f.report_id == null || !f.report_data_type) return "General feedback";
+  const title = f.project_title ?? "";
+  if (f.report_data_type === "prodoc") return `Project Document – ${title}`;
+  if (f.report_data_type === "update") return `Project Update ${f.report_year} – ${title}`;
+  return `${f.report_year} ${f.report_type === "final" ? "Final" : "Annual"} Report – ${title}`;
+}
+
+// Where the document opens in the admin editor, or null for general feedback. Slugs and
+// the update path come from the same helpers the sidebar uses.
+function documentHref(f: FeedbackEntry): string | null {
+  if (f.report_id == null || !f.report_data_type || !f.project_title) return null;
+  const slug = projectSlug(f.project_short_name, f.project_title);
+  if (f.report_data_type === "prodoc") return `/admin/prodoc-editor/${slug}/general`;
+  if (f.report_year == null) return null;
+  if (f.report_data_type === "update") {
+    // Overview is the first section of every update (always unlocked).
+    return documentPath("/admin/project-update-editor", { id: f.report_id, data_type: "update", year: f.report_year }, slug, "overview");
+  }
+  return `/admin/report-editor/${slug}/${f.report_year}/overview`;
+}
+
+// One CSV field: always quoted, inner quotes doubled, line breaks kept inside the quotes.
+const csvField = (v: string | null | undefined) => `"${(v ?? "").replace(/"/g, '""')}"`;
+
+// DD/MM/YYYY HH:mm — the date part is the shared formatDate (lib/utils).
+function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${formatDate(d)} ${hh}:${mm}`;
+}
+
+const ANSWERS: { key: "what_was_easy" | "what_was_hard" | "suggestions"; label: string }[] = [
+  { key: "what_was_easy", label: "What worked well?" },
+  { key: "what_was_hard", label: "What was difficult or unclear?" },
+  { key: "suggestions", label: "What would you improve?" },
+];
+
+export default function PartnerFeedbackPage() {
+  const confirm = useConfirm();
+  const [entries, setEntries] = useState<FeedbackEntry[]>([]);
+  // Ids that were unseen when this visit loaded. Opening the page marks everything seen,
+  // but the "New" pills stay for this visit because they come from this remembered set.
+  const [newIds, setNewIds] = useState<Set<number>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const loadedRef = useRef(false);
+  const [org, setOrg] = useState(ALL);
+
+  const orgs = useMemo(
+    () => Array.from(new Set(entries.map((e) => e.partner_short_name).filter((n): n is string => !!n)))
+      .sort((a, b) => a.localeCompare(b)),
+    [entries],
+  );
+  const shown = org === ALL ? entries : entries.filter((e) => e.partner_short_name === org);
+
+  // Client-side CSV of the rows currently shown. UTF-8 BOM so Excel reads accents correctly.
+  function downloadCsv() {
+    const header = ["Date", "Organisation", "Document", "Name", "What worked well?", "What was difficult or unclear?", "What would you improve?"];
+    const lines = [
+      header.map(csvField).join(","),
+      ...shown.map((f) => [
+        formatDateTime(f.created_at), shortName(f.partner_short_name), documentLabel(f),
+        f.submitter_name, f.what_was_easy, f.what_was_hard, f.suggestions,
+      ].map(csvField).join(",")),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `partner-feedback-${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  useEffect(() => {
+    // Once per visit: a second run (dev double-mount) would find nothing unseen and lose the pills.
+    if (loadedRef.current) return;
+    loadedRef.current = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/partner-feedback");
+        if (!res.ok) throw new Error("Failed to load feedback");
+        const rows: FeedbackEntry[] = await res.json();
+        setEntries(rows);
+        setNewIds(new Set(rows.filter((r) => r.seen_at === null).map((r) => r.id)));
+        // Remember first, then mark seen. A failure here only means the alert stays on.
+        fetch("/api/partner-feedback", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ markAllSeen: true }),
+        }).catch(() => {});
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Unknown error");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  async function handleDelete(f: FeedbackEntry) {
+    if (!await confirm({ message: "Delete this feedback?" })) return;
+    setBusyId(f.id);
+    try {
+      const res = await fetch(`/api/partner-feedback?id=${f.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Failed to delete feedback");
+      }
+      setEntries((prev) => prev.filter((x) => x.id !== f.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to delete feedback");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <PageHeader title="Partner Feedback" description="Feedback partners have sent about PRISM." />
+
+      <div className="flex-1 overflow-auto px-8 py-6">
+        {error && <ErrorBanner message={error} />}
+
+        {loading ? (
+          <LoadingState />
+        ) : entries.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
+            <Lightbulb className="size-8 opacity-30" />
+            <p className="text-sm">No feedback yet.</p>
+          </div>
+        ) : (
+          <div>
+            {/* Filter (only with several organisations) and CSV download of what is shown */}
+            <div className="mb-4 flex items-center justify-between gap-4">
+              {orgs.length > 1 ? (
+                <FilterSelect
+                  label="Organisation"
+                  value={org}
+                  onChange={setOrg}
+                  options={orgs.map((n) => ({ value: n, label: shortName(n) }))}
+                  allLabel="All organisations"
+                  width={190}
+                />
+              ) : <span />}
+              <Button variant="outline" size="sm" onClick={downloadCsv} disabled={shown.length === 0} className="gap-1.5">
+                <Download className="size-3.5" />Download CSV
+              </Button>
+            </div>
+            <div className="space-y-3">
+            {shown.map((f) => (
+              <div key={f.id} className="rounded-xl border bg-card px-5 py-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0 text-sm">
+                    <span className="font-bold">{shortName(f.partner_short_name) || "—"}</span>
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {documentHref(f)
+                        ? <Link href={documentHref(f)!} className="hover:underline">{documentLabel(f)}</Link>
+                        : documentLabel(f)}
+                      {" · "}{formatDateTime(f.created_at)}
+                    </span>
+                    {f.submitter_name && <span className="text-muted-foreground"> · From {f.submitter_name}</span>}
+                  </div>
+                  {newIds.has(f.id) && (
+                    <span className="shrink-0 inline-flex items-center rounded-full bg-crafd-yellow-200 px-2 py-0.5 text-xs font-medium text-crafd-grey-800">
+                      New
+                    </span>
+                  )}
+                  <Hint label="Delete feedback">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+                      onClick={() => handleDelete(f)}
+                      disabled={busyId === f.id}
+                      aria-label="Delete feedback"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </Hint>
+                </div>
+
+                <div className="mt-3 space-y-3">
+                  {ANSWERS.filter((a) => f[a.key] != null).map((a) => (
+                    <div key={a.key}>
+                      <p className="text-xs text-muted-foreground">{a.label}</p>
+                      <p className="mt-0.5 text-sm whitespace-pre-wrap">{f[a.key]}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

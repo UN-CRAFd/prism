@@ -19,8 +19,10 @@ import {
   Contact,
   MessageSquare,
   FileText,
+  Lightbulb,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { reportStatusStyle } from "@/lib/reports";
 import { reportStatusLabel } from "@/lib/status-label";
 import { projectSlug, timeAgo, shortName } from "@/lib/utils";
@@ -116,6 +118,7 @@ export default function AdminHomePage() {
   const [recentActivity, setRecentActivity] = useState<ActivityReport[]>([]);
   const [reviewComments, setReviewComments] = useState<ReviewComment[]>([]);
   const [underReviewProdocs, setUnderReviewProdocs] = useState<ProdocRow[]>([]);
+  const [unseenFeedback, setUnseenFeedback] = useState(0);
   const [loading, setLoading] = useState(true);
   const [greeting, setGreeting] = useState("Good day");
   const [mounted, setMounted] = useState(false);
@@ -174,6 +177,12 @@ export default function AdminHomePage() {
     }
     loadStats();
 
+    // Unseen partner feedback: its own fetch, so a failure here never touches the others.
+    fetch("/api/partner-feedback?count=unseen")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { unseen?: number } | null) => setUnseenFeedback(typeof d?.unseen === "number" ? d.unseen : 0))
+      .catch(() => {});
+
     // Calculate greeting on client only to avoid hydration mismatch
     const hour = new Date().getHours();
     setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
@@ -216,6 +225,21 @@ export default function AdminHomePage() {
             </div>
           ))}
         </div>
+
+        {/* New partner feedback (admin alert; nothing when there is none) */}
+        {mounted && unseenFeedback > 0 && (
+          <Notice
+            variant="info"
+            icon={<Lightbulb />}
+            action={
+              <Button variant="outline" size="sm" onClick={() => router.push("/admin/partner-feedback")}>
+                View
+              </Button>
+            }
+          >
+            {unseenFeedback} new partner feedback
+          </Notice>
+        )}
 
         {/* Quick access */}
         <div>

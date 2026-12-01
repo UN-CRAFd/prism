@@ -32,6 +32,7 @@ import {
   ListChecks,
   ShieldCheck,
   ShieldAlert,
+  Lightbulb,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { REPORT_SECTIONS, REPORT_SECTION_GROUPS, GROUP_STYLES, parseReportPath, parseUpdatePath, countsTowardProgress } from "@/lib/report-sections";
@@ -44,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Hint } from "@/components/ui/hint";
+import { PartnerFeedbackDialog } from "@/components/partner-feedback-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 // Full-name tooltip for a truncated label — the same Tooltip the editor headers
@@ -355,6 +357,7 @@ export function AppSidebar() {
   const [updates, setUpdates] = useState<UpdateSidebarReport[]>([]);
   const [updateSectionComplete, setUpdateSectionComplete] = useState<Record<string, boolean>>({});
   const [updateSectionsCollapsed, setUpdateSectionsCollapsed] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const prodocItems = Array.from(
     new Map(prodocs.map((p) => [reportSlug(p), p])).values()
   );
@@ -408,6 +411,23 @@ export function AppSidebar() {
   const activeUpdateId = openUpdate
     ? resolveOpenUpdate(openUpdate)?.id ?? null
     : adminActiveUpdate?.id ?? null;
+  // Partner feedback: the open document's own row (reports.id — never project_id) and a
+  // label for the pop-up. Null when no document is open (general feedback).
+  const feedbackDoc: { id: number; label: string } | null = !isPartner
+    ? null
+    : openProdocRow
+      ? { id: openProdocRow.id, label: `Project Document – ${openProdocRow.project_title}` }
+      : activeReportRow
+        ? {
+            id: activeReportRow.id,
+            label: `${activeReportRow.year} ${activeReportRow.report_type === "final" ? "Final" : "Annual"} Report – ${activeReportRow.project_title}`,
+          }
+        : activeUpdateId != null
+          ? (() => {
+              const u = updates.find((x) => x.id === activeUpdateId);
+              return u ? { id: u.id, label: `Project Update ${u.year} – ${u.project_title}` } : null;
+            })()
+          : null;
   const matchingProdoc = activeReportRow
     ? prodocItems.find((p) => p.project_title === activeReportRow.project_title) ?? null
     : null;
@@ -1183,6 +1203,15 @@ export function AppSidebar() {
       <Separator />
 
       <div className="shrink-0 p-4">
+        {mounted && isPartner && (
+          <button
+            type="button"
+            onClick={() => setFeedbackOpen(true)}
+            className="mb-3 flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm text-crafd-grey-600 transition-colors hover:bg-accent hover:text-crafd-grey-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <Lightbulb className="size-4 shrink-0" />Give feedback
+          </button>
+        )}
         <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
           {mounted && user?.role === "partner" && user.organization && logoExt !== "none" ? (
             <img
@@ -1220,6 +1249,13 @@ export function AppSidebar() {
         </div>
       </div>
     </aside>
+    {feedbackOpen && isPartner && (
+      <PartnerFeedbackDialog
+        reportId={feedbackDoc?.id ?? null}
+        documentLabel={feedbackDoc?.label ?? null}
+        onClose={() => setFeedbackOpen(false)}
+      />
+    )}
     {/* Expand button: while collapsed this wrapper becomes a 56px rail on the left edge
         (so the page content starts to its right and the button can never overlap a
         page title); the button sits at the top of that rail. */}

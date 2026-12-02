@@ -2,431 +2,499 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
-import { editorTabFor } from "@/lib/report-sections";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
-import labels from "@/lib/labels";
-import {
-  ClipboardList,
-  Building2,
-  FolderKanban,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  TrendingUp,
-  Users,
-  Contact,
-  MessageSquare,
-  FileText,
-  Lightbulb,
-} from "lucide-react";
+import { Building2, ClipboardList, Contact, FolderKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
-import { reportStatusStyle } from "@/lib/reports";
+import { PageHeader } from "@/components/admin/shared";
+import { useAuth } from "@/lib/auth-context";
+import { editorTabFor } from "@/lib/report-sections";
 import { reportStatusLabel } from "@/lib/status-label";
-import { projectSlug, timeAgo, shortName } from "@/lib/utils";
-import { CommentContextBadges } from "@/components/comment-context-badges";
-import { toDisplayHtml } from "@/lib/richtext";
+import { isPartnerEditable } from "@/lib/report-status";
+import { documentPath, firstUnlockedSection } from "@/lib/project-updates";
+import { useReportCompletion } from "@/components/admin/report-components";
+import { formatDate, projectSlug, shortName, timeAgo } from "@/lib/utils";
 import type { Report } from "@/lib/types";
 
-type ReportRow = Report;
-
-// A report augmented with the most recent partner-edit time (from /api/reports/activity).
-type ActivityReport = ReportRow & { last_activity: string };
-
-// A prodoc row as returned by /api/reports?data_type=prodoc (includes updated_at).
-interface ProdocRow {
-  id: number;
-  project_title: string;
-  project_short_name: string | null;
-  partner_short_name: string;
-  status: string;
-  updated_at: string;
-}
-
-// Admin-scoped comment awaiting CRAF'd review (partner marked it addressed).
-interface ReviewComment {
+// Admin-scoped comment (the home page only needs the partner-addressed ones, plus a count of open ones).
+interface AdminComment {
   id: number;
   section: string;
-  body: string;
   year: number;
   report_type: "annual" | "final" | null;
   data_type: "report" | "prodoc";
   project_title: string;
   project_short_name: string | null;
   partner_short_name: string | null;
-  item_label: string | null;
+  resolved: boolean;
+  partner_addressed: boolean;
+  archived?: boolean;
 }
 
-interface StatsData {
-  totalReports: number;
-  authorizedReports: number;
-  pendingReports: number;
-  totalPartners: number;
-  totalProjects: number;
-  totalContacts: number;
-  resolvedComments: number;
-  totalComments: number;
-  recentReports: ReportRow[];
+interface Counts {
+  partners: number;
+  projects: number;
+  reports: number;
+  contacts: number;
 }
 
-const quickLinks = [
-  {
-    href: "/admin/partners",
-    label: "Partners",
-    description: "Manage partner organizations",
-    icon: Building2,
-    countKey: "totalPartners" as const,
-  },
-  {
-    href: "/admin/projects",
-    label: "Projects",
-    description: "Manage project entries",
-    icon: FolderKanban,
-    countKey: "totalProjects" as const,
-  },
-  {
-    href: "/admin/reports",
-    label: "Reports",
-    description: "Manage reporting periods",
-    icon: ClipboardList,
-    countKey: "totalReports" as const,
-  },
-  {
-    href: "/admin/comments",
-    label: "Comments",
-    description: "Manage and resolve comments",
-    icon: MessageSquare,
-    countKey: null,
-    // Shows resolved/total rather than a plain count.
-    ratioKeys: ["resolvedComments", "totalComments"] as const,
-  },
-  {
-    href: "/admin/contacts",
-    label: "Contacts",
-    description: "Manage partner contacts",
-    icon: Contact,
-    countKey: "totalContacts" as const,
-  },
-];
+// One row in the action queue.
+interface QueueRow {
+  key: string;
+  href: string;
+  title: string;
+  partner: string;
+  meta: string;
+  overdue?: boolean;
+  pill: { label: string; className: string } | null;
+  action: "Review" | "Open" | "Read";
+  dot: string;
+}
+
+const PILL_BASE = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold shrink-0";
+const DAY_MS = 86_400_000;
+const DUE_WINDOW_DAYS = 30;
+const RECENT_DAYS = 7;
+
+// One status pill for every queue row: Open · NN% / Under Review / the plain status label.
+function statusPill(status: string, pct: number): QueueRow["pill"] {
+  if (isPartnerEditable(status)) {
+    return { label: `Open · ${pct}%`, className: `${PILL_BASE} bg-crafd-grey-100 text-crafd-grey-800` };
+  }
+  if (status === "Under Review") {
+    return { label: "Under Review", className: `${PILL_BASE} bg-crafd-yellow-200 text-black` };
+  }
+  return { label: reportStatusLabel(status as Report["status"]), className: `${PILL_BASE} border border-crafd-grey-400 bg-white text-crafd-grey-800` };
+}
+
+const notArchived = (r: { archived?: boolean }) => r.archived !== true;
+
+// Plain YYYY-MM-DD dates are parsed as local midnight to avoid UTC shifts.
+function parseDue(date: string): Date {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00`) : new Date(date);
+}
+
+function documentLabel(r: Report): string {
+  if (r.data_type === "prodoc") return "Project Document";
+  if (r.data_type === "update") return `Project Update ${r.year}`;
+  return `${r.report_type === "final" ? "Final" : "Annual"} Report ${r.year}`;
+}
+
+function documentHref(r: Report): string {
+  const slug = projectSlug(r.project_short_name, r.project_title);
+  if (r.data_type === "prodoc") return `/admin/prodoc-editor/${slug}/general`;
+  if (r.data_type === "update") {
+    return documentPath(
+      "/admin/project-update-editor",
+      { ...r, data_type: "update" },
+      slug,
+      firstUnlockedSection(r.unlocked_sections)
+    );
+  }
+  return `/admin/report-editor/${slug}/${r.year}/overview`;
+}
 
 export default function AdminHomePage() {
   const { user } = useAuth();
   const router = useRouter();
-  const [stats, setStats] = useState<StatsData | null>(null);
-  const [recentActivity, setRecentActivity] = useState<ActivityReport[]>([]);
-  const [reviewComments, setReviewComments] = useState<ReviewComment[]>([]);
-  const [underReviewProdocs, setUnderReviewProdocs] = useState<ProdocRow[]>([]);
+  const queueRef = useRef<HTMLDivElement>(null);
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [updates, setUpdates] = useState<Report[]>([]);
+  const [prodocs, setProdocs] = useState<Report[]>([]);
+  const [comments, setComments] = useState<AdminComment[]>([]);
   const [unseenFeedback, setUnseenFeedback] = useState(0);
   const [loading, setLoading] = useState(true);
   const [greeting, setGreeting] = useState("Good day");
-  const [mounted, setMounted] = useState(false);
+  const [today, setToday] = useState<Date | null>(null);
+  const [org, setOrg] = useState("");
 
   useEffect(() => {
-    setMounted(true);
+    // Client-only, to avoid a hydration mismatch.
+    const now = new Date();
+    setToday(now);
+    const hour = now.getHours();
+    setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
 
-    async function loadStats() {
+    async function load() {
       try {
-        const [rRes, pRes, prRes, ctRes, aRes, cRes, pdRes] = await Promise.all([
+        const [rRes, pRes, prRes, ctRes, cRes, pdRes, uRes] = await Promise.all([
           fetch("/api/reports?data_type=report"),
           fetch("/api/partners"),
           fetch("/api/projects"),
           fetch("/api/partner-contacts"),
-          fetch("/api/reports/activity?limit=6"),
           fetch("/api/comments?scope=admin"),
           fetch("/api/reports?data_type=prodoc"),
+          fetch("/api/reports?data_type=update"),
         ]);
-        const reports: ReportRow[] = rRes.ok ? await rRes.json() : [];
-        const partners: unknown[] = pRes.ok ? await pRes.json() : [];
-        const projects: unknown[] = prRes.ok ? await prRes.json() : [];
-        const contacts: unknown[] = ctRes.ok ? await ctRes.json() : [];
-        const activity: ActivityReport[] = aRes.ok ? await aRes.json() : [];
-        const allComments: (ReviewComment & { resolved: boolean; partner_addressed: boolean })[] =
-          cRes.ok ? await cRes.json() : [];
-        const allProdocs: ProdocRow[] = pdRes.ok ? await pdRes.json() : [];
+        const rs: Report[] = rRes.ok ? await rRes.json() : [];
+        const partners: { archived?: boolean }[] = pRes.ok ? await pRes.json() : [];
+        const projects: { archived?: boolean }[] = prRes.ok ? await prRes.json() : [];
+        const contacts: { archived?: boolean }[] = ctRes.ok ? await ctRes.json() : [];
+        const cs: AdminComment[] = cRes.ok ? await cRes.json() : [];
+        const pds: Report[] = pdRes.ok ? await pdRes.json() : [];
+        const us: Report[] = uRes.ok ? await uRes.json() : [];
 
-        const authorized = reports.filter((r) => r.authorized).length;
-        const recent = [...reports]
-          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-          .slice(0, 5);
-
-        // Comments the partner has marked addressed but CRAF'd hasn't confirmed yet
-        // — mirrors the "Completed by partner" bucket on the Comments tab.
-        const toReview = allComments.filter((c) => c.partner_addressed && !c.resolved);
-
-        setStats({
-          totalReports: reports.length,
-          authorizedReports: authorized,
-          pendingReports: reports.length - authorized,
-          totalPartners: partners.length,
-          totalProjects: projects.length,
-          totalContacts: contacts.length,
-          resolvedComments: allComments.filter((c) => c.resolved).length,
-          totalComments: allComments.length,
-          recentReports: recent,
+        const liveReports = rs.filter(notArchived);
+        setReports(liveReports);
+        setUpdates(us.filter(notArchived));
+        setProdocs(pds.filter(notArchived));
+        setComments(cs.filter(notArchived));
+        setCounts({
+          partners: partners.filter(notArchived).length,
+          projects: projects.filter(notArchived).length,
+          reports: liveReports.length,
+          contacts: contacts.filter(notArchived).length,
         });
-        setRecentActivity(activity);
-        setReviewComments(toReview);
-        setUnderReviewProdocs(allProdocs.filter((p) => p.status === "Under Review"));
       } catch {
         // silently fail
       } finally {
         setLoading(false);
       }
     }
-    loadStats();
+    load();
 
     // Unseen partner feedback: its own fetch, so a failure here never touches the others.
     fetch("/api/partner-feedback?count=unseen")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { unseen?: number } | null) => setUnseenFeedback(typeof d?.unseen === "number" ? d.unseen : 0))
       .catch(() => {});
-
-    // Calculate greeting on client only to avoid hydration mismatch
-    const hour = new Date().getHours();
-    setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
   }, []);
 
-  const statCards = [
-    { label: "Total Reports",  value: stats?.totalReports,       icon: ClipboardList, color: "text-crafd-yellow-900" },
-    { label: "Authorized",     value: stats?.authorizedReports,  icon: CheckCircle2,  color: "text-green-600" },
-    { label: "Pending",        value: stats?.pendingReports,     icon: Clock,         color: "text-crafd-yellow-900" },
-    { label: "Partners",       value: stats?.totalPartners,      icon: Users,         color: "text-crafd-yellow-900" },
-    { label: "Projects",       value: stats?.totalProjects,      icon: FolderKanban,  color: "text-green-600" },
+  // ── Awaiting review: everything Under Review + comments the partner addressed ──
+  const reviewRows = useMemo(() => {
+    const docs: { sort: number; row: QueueRow }[] = [...prodocs, ...reports, ...updates]
+      .filter((r) => r.status === "Under Review")
+      .map((r) => {
+        const when = r.submitted_at ?? r.last_edited ?? (r as { updated_at?: string }).updated_at ?? r.created_at;
+        return {
+          sort: new Date(when).getTime() || 0,
+          row: {
+            key: `doc-${r.data_type}-${r.id}`,
+            href: documentHref(r),
+            title: `${r.project_title} — ${documentLabel(r)}`,
+            partner: shortName(r.partner_short_name),
+            meta: `Submitted ${today ? timeAgo(when) : ""}`.trim(),
+            pill: statusPill(r.status, 0),
+            action: "Review",
+            dot: "bg-crafd-yellow",
+          },
+        };
+      });
+    const addressed = comments
+      .filter((c) => c.partner_addressed && !c.resolved)
+      .map((c) => {
+        const slug = projectSlug(c.project_short_name, c.project_title);
+        return {
+          sort: 0,
+          row: {
+            key: `comment-${c.id}`,
+            href:
+              c.data_type === "prodoc"
+                ? `/admin/prodoc-editor/${slug}/${c.section}`
+                : `/admin/report-editor/${slug}/${c.year}/${editorTabFor(c.section)}`,
+            title: `Comment addressed — ${c.section}`,
+            partner: shortName(c.partner_short_name),
+            meta: `${c.project_short_name ?? c.project_title} · ${c.year}`,
+            pill: { label: "Addressed", className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
+            action: "Review" as const,
+            dot: "bg-crafd-yellow",
+          } satisfies QueueRow,
+        };
+      });
+    return [...docs, ...addressed].sort((a, b) => b.sort - a.sort).map((x) => x.row);
+  }, [prodocs, reports, updates, comments, today]);
+
+  // ── Due soon: open reports/updates due within 30 days or already past ──
+  const dueDocs = useMemo(() => {
+    if (!today) return [];
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const limit = start + DUE_WINDOW_DAYS * DAY_MS;
+    return [...reports, ...updates]
+      .filter((r) => isPartnerEditable(r.status) && r.report_submission_date)
+      .map((r) => ({ r, due: parseDue(r.report_submission_date as string), start }))
+      .filter(({ due }) => !Number.isNaN(due.getTime()) && due.getTime() <= limit)
+      .sort((a, b) => a.due.getTime() - b.due.getTime());
+  }, [reports, updates, today]);
+
+  // Documents (ProDocs, reports, updates) edited in the last 7 days, newest first.
+  const recentEdits = useMemo(() => {
+    if (!today) return [];
+    const cutoff = today.getTime() - RECENT_DAYS * DAY_MS;
+    return [...prodocs, ...reports, ...updates]
+      .filter((r) => r.last_edited && new Date(r.last_edited).getTime() >= cutoff)
+      .sort((a, b) => new Date(b.last_edited as string).getTime() - new Date(a.last_edited as string).getTime());
+  }, [prodocs, reports, updates, today]);
+
+  const completion = useReportCompletion(
+    useMemo(() => {
+      const byId = new Map<number, Report>();
+      for (const { r } of dueDocs) byId.set(r.id, r);
+      for (const r of recentEdits) if (!byId.has(r.id)) byId.set(r.id, r);
+      return [...byId.values()];
+    }, [dueDocs, recentEdits])
+  );
+
+  const dueRows: QueueRow[] = dueDocs.map(({ r, due, start }) => {
+    const overdue = due.getTime() < start;
+    const dueText = formatDate(r.report_submission_date as string);
+    return {
+      key: `due-${r.data_type}-${r.id}`,
+      href: documentHref(r),
+      title: `${r.project_title} — ${documentLabel(r)}`,
+      partner: shortName(r.partner_short_name),
+      meta: [overdue ? `Overdue since ${dueText}` : `Due ${dueText}`, r.last_edited ? `Edited ${timeAgo(r.last_edited)}` : ""]
+        .filter(Boolean)
+        .join(" · "),
+      overdue,
+      pill: statusPill(r.status, completion[r.id] ?? 0),
+      action: "Open",
+      dot: overdue ? "bg-red-600" : "bg-crafd-grey-400",
+    };
+  });
+
+  // ── Recent edits ──
+  const activityRows: QueueRow[] = [
+    ...(unseenFeedback > 0
+      ? [
+          {
+            key: "feedback",
+            href: "/admin/partner-feedback",
+            title: "New partner feedback",
+            partner: "",
+            meta: `${unseenFeedback} unread`,
+            pill: null,
+            action: "Read",
+            dot: "bg-crafd-yellow",
+          } as unknown as QueueRow,
+        ]
+      : []),
+    ...recentEdits.map(
+      (r): QueueRow => ({
+        key: `activity-${r.data_type}-${r.id}`,
+        href: documentHref(r),
+        title: `${r.project_title} — ${documentLabel(r)}`,
+        partner: shortName(r.partner_short_name),
+        meta: `Edited ${today ? timeAgo(r.last_edited as string) : ""}`.trim(),
+        pill: statusPill(r.status, completion[r.id] ?? 0),
+        action: "Open",
+        dot: "bg-crafd-grey-400",
+      })
+    ),
   ];
 
-  return (
-    <div className="flex flex-col min-h-full bg-background">
-      <div className="bg-neutral-950 text-white px-8 h-32 flex flex-col justify-center">
-        <h1 className="t-title-banner">
-          {mounted ? `${greeting}, ${user?.name ?? "Admin"}` : "Good day, Admin"}
-        </h1>
-        <p className="text-neutral-400 text-sm mt-2">
-          Administrator Dashboard
-        </p>
-      </div>
+  // Organisation filter applies to the queue rows only.
+  const orgs = Array.from(
+    new Set([...reviewRows, ...dueRows, ...activityRows].map((r) => r.partner).filter(Boolean))
+  ).sort();
+  const inOrg = (r: QueueRow) => !org || r.partner === org;
+  const groups = [
+    { title: "Awaiting your review", rows: reviewRows.filter(inOrg) },
+    { title: "Due soon · with partner", rows: dueRows.filter(inOrg) },
+  ];
+  const visibleActivity = activityRows.filter((r) => r.key === "feedback" ? !org : inOrg(r));
+  const allEmpty = groups.every((g) => g.rows.length === 0) && visibleActivity.length === 0;
 
-      <div className="flex-1 px-8 py-8 space-y-8">
+  const toReview = reviewRows.length;
+  const dueSoon = dueRows.length;
+  const openComments = comments.filter((c) => !c.resolved && !c.partner_addressed).length;
+  const attention = toReview + dueSoon + (unseenFeedback > 0 ? 1 : 0);
 
-        {/* Stat cards */}
-        <div className="grid grid-cols-5 gap-4 hidden">
-          {statCards.map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="rounded-xl border bg-card px-4 py-3 flex items-center gap-3">
-              <Icon className={`size-5 shrink-0 ${color}`} />
-              <div className="min-w-0">
-                <p className="text-xl font-bold">
-                  {loading
-                    ? <span className="inline-block w-8 h-5 bg-muted animate-pulse rounded" />
-                    : (value ?? "0")}
-                </p>
-                <p className="text-xs text-muted-foreground">{label}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+  const scrollToQueue = () => queueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-        {/* New partner feedback (admin alert; nothing when there is none) */}
-        {mounted && unseenFeedback > 0 && (
-          <Notice
-            variant="info"
-            icon={<Lightbulb />}
-            action={
-              <Button variant="outline" size="sm" onClick={() => router.push("/admin/partner-feedback")}>
-                View
-              </Button>
-            }
+  const tiles: { label: string; value: number; strong?: boolean; red?: boolean; href?: string }[] = [
+    { label: "To review", value: toReview, strong: true },
+    { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue) },
+    { label: "New partner feedback", value: unseenFeedback, href: "/admin/partner-feedback" },
+    { label: "Open comments", value: openComments, href: "/admin/comments" },
+  ];
+
+  const portfolio = [
+    { label: "Partners", value: counts?.partners, href: "/admin/partners", icon: Building2 },
+    { label: "Projects", value: counts?.projects, href: "/admin/projects", icon: FolderKanban },
+    { label: "Project Reports", value: counts?.reports, href: "/admin/reports", icon: ClipboardList },
+    { label: "Contacts", value: counts?.contacts, href: "/admin/contacts", icon: Contact },
+  ];
+
+  function renderRow(r: QueueRow) {
+    return (
+      <div
+        key={r.key}
+        role="link"
+        tabIndex={0}
+        onClick={() => router.push(r.href)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") router.push(r.href);
+        }}
+        className="flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-crafd-yellow-50"
+      >
+        <span className={`size-2 rounded-full shrink-0 ${r.dot}`} />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium truncate" title={r.title}>{r.title}</p>
+          <p
+            className="text-xs text-crafd-grey-600 mt-0.5 truncate"
+            title={[r.partner, r.meta].filter(Boolean).join(" · ")}
           >
-            {unseenFeedback} new partner feedback
-          </Notice>
-        )}
+            {r.partner}
+            {r.partner && r.meta ? " · " : ""}
+            {r.overdue ? (
+              <>
+                <span className="text-red-600">{r.meta.split(" · ")[0]}</span>
+                {r.meta.includes(" · ") ? ` · ${r.meta.split(" · ").slice(1).join(" · ")}` : ""}
+              </>
+            ) : (
+              r.meta
+            )}
+          </p>
+        </div>
+        {r.pill && <span className={`${r.pill.className} hidden sm:inline-flex`}>{r.pill.label}</span>}
+        <Button
+          size="sm"
+          variant={r.action === "Review" ? "brand" : "add"}
+          className="cursor-pointer shrink-0"
+          onClick={(e) => {
+            e.stopPropagation();
+            router.push(r.href);
+          }}
+        >
+          {r.action}
+        </Button>
+      </div>
+    );
+  }
 
-        {/* Quick access */}
-        <div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
-            {quickLinks.map((link) => {
-              const { href, label, description, icon: Icon, countKey } = link;
-              const ratioKeys = "ratioKeys" in link ? link.ratioKeys : null;
-              const count = countKey && stats ? stats[countKey] : null;
-              const ratio = ratioKeys && stats ? `${stats[ratioKeys[0]]}/${stats[ratioKeys[1]]}` : null;
-              const display = ratio ?? (count != null ? String(count) : null);
-              return (
-                <button
-                  key={href}
-                  onClick={() => router.push(href)}
-                  className="group rounded-xl border border-crafd-yellow-400 bg-gradient-to-br from-crafd-yellow-100 to-crafd-yellow-200 p-5 text-left transition-shadow hover:shadow-md cursor-pointer text-neutral-900"
-                >
-                  <div className="flex items-center gap-2">
-                    <Icon className="size-5 shrink-0 text-crafd-yellow-900" />
-                    <p className="text-sm font-bold uppercase tracking-wide">{label}</p>
-                  </div>
-                  {display != null && (
-                    <p className="mt-3 text-4xl font-bold leading-none tabular-nums">
-                      {loading ? <span className="inline-block w-8 h-8 bg-current opacity-10 animate-pulse rounded" /> : display}
-                    </p>
-                  )}
-                  <p className="mt-2 text-xs text-neutral-600">{description}</p>
-                </button>
-              );
-            })}
-          </div>
+  const header = "px-4 py-2 bg-crafd-grey-100/50 text-xs font-semibold uppercase tracking-wide text-crafd-grey-600";
+
+  return (
+    <div className="min-h-full bg-white">
+      <PageHeader
+        title={today ? `${greeting}, ${user?.name ?? "Admin"}` : "Good day, Admin"}
+        description={
+          (today ? `${today.toLocaleDateString("en-GB", { weekday: "long" })}, ${formatDate(today)}` : "") +
+          (today && !loading
+            ? ` · ${
+                attention === 0
+                  ? "Nothing needs your attention right now"
+                  : `${attention} ${attention === 1 ? "item needs" : "items need"} your attention`
+              }`
+            : "")
+        }
+      />
+      <div className="mx-auto max-w-[1100px] px-8 py-10 space-y-10">
+        {/* Summary strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {tiles.map((t) => {
+            const zero = !loading && t.value === 0;
+            const cls = `rounded-lg border p-5 text-left cursor-pointer transition-colors ${
+              zero
+                ? "bg-white border-crafd-grey-100 text-crafd-grey-400"
+                : `border-transparent text-black ${
+                    t.strong ? "bg-crafd-yellow-200 hover:bg-crafd-yellow-300" : "bg-crafd-yellow-100 hover:bg-crafd-yellow-150"
+                  }`
+            }`;
+            const body = (
+              <>
+                <p className={`text-4xl font-bold leading-none tabular-nums ${t.red && !zero ? "text-red-600" : ""}`}>
+                  {loading ? <span className="inline-block w-10 h-9 bg-crafd-grey-100 animate-pulse rounded" /> : t.value}
+                </p>
+                <p className="mt-2 text-sm">{t.label}</p>
+              </>
+            );
+            return t.href ? (
+              <Link key={t.label} href={t.href} className={cls}>
+                {body}
+              </Link>
+            ) : (
+              <button key={t.label} type="button" onClick={scrollToQueue} className={cls}>
+                {body}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Two or three columns: recent activity · submitted prodocs · comments to review */}
-        <div className={`grid grid-cols-1 ${underReviewProdocs.length > 0 ? "lg:grid-cols-3" : "lg:grid-cols-2"} gap-6`}>
-
-          {/* ── Left: comments the partner addressed, awaiting CRAF'd review ── */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="t-heading-section flex items-center gap-2">
-                <MessageSquare className="size-4 text-muted-foreground" />
-                Awaiting Your Review
-              </h2>
-              <Button variant="ghost" size="sm" className="text-xs" onClick={() => router.push("/admin/comments")}>
-                View all <ArrowRight className="size-3 ml-1" />
-              </Button>
-            </div>
-
-            {loading ? (
-              <div className="rounded-xl border bg-card divide-y">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="px-5 py-3.5 space-y-1.5">
-                    <div className="h-3.5 w-56 bg-muted animate-pulse rounded" />
-                    <div className="h-3 w-40 bg-muted animate-pulse rounded" />
-                  </div>
+        {/* Action queue */}
+        <section ref={queueRef} className="scroll-mt-6">
+          <div className="flex items-center justify-between gap-4 mb-3">
+            <h2 className="text-xl font-semibold">Action queue</h2>
+            <label className="flex items-center gap-2 text-sm text-crafd-grey-600">
+              Organisation
+              <select
+                value={org}
+                onChange={(e) => setOrg(e.target.value)}
+                className="h-8 rounded-md border border-crafd-grey-400 bg-white px-2 text-sm text-black cursor-pointer"
+              >
+                <option value="">All</option>
+                {orgs.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
                 ))}
-              </div>
-            ) : reviewComments.length === 0 ? (
-              <div className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
-                Nothing awaiting your review.
-              </div>
-            ) : (
-              <div className="rounded-xl border bg-card divide-y overflow-hidden">
-                {reviewComments.map((c) => {
-                  const slug = projectSlug(c.project_short_name, c.project_title);
-                  return (
-                    <button
-                      key={c.id}
-                      onClick={() => router.push(
-                        c.data_type === "prodoc"
-                          ? `/admin/prodoc-editor/${slug}/${c.section}`
-                          : `/admin/report-editor/${slug}/${c.year}/${editorTabFor(c.section)}`
-                      )}
-                      className="group w-full px-5 py-3.5 flex items-start gap-3 text-left transition-colors hover:bg-muted/40 cursor-pointer"
-                    >
-                      <MessageSquare className="size-4 mt-0.5 shrink-0 text-crafd-yellow-900" />
-                      <div className="flex-1 min-w-0">
-                        <div className="rich-html text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: toDisplayHtml(c.body) }} />
-                        <CommentContextBadges
-                          partner={shortName(c.partner_short_name)}
-                          reportType={c.report_type}
-                          year={c.year}
-                          project={c.project_short_name ?? c.project_title}
-                          section={c.section}
-                          itemLabel={c.item_label}
-                          dataType={c.data_type}
-                          className="!gap-1 mt-1.5"
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              </select>
+            </label>
           </div>
 
-          {/* ── Middle: project documents submitted by partners (Under Review) ── */}
-          {underReviewProdocs.length > 0 && (
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="t-heading-section flex items-center gap-2">
-                  <FileText className="size-4 text-muted-foreground" />
-                  Submitted ProDocs
-                </h2>
-              </div>
-              <div className="rounded-xl border bg-card divide-y overflow-hidden">
-                {underReviewProdocs.map((p) => {
-                  const slug = projectSlug(p.project_short_name, p.project_title);
-                  return (
-                    <button
-                      key={p.id}
-                      onClick={() => router.push(`/admin/prodoc-editor/${slug}/general`)}
-                      className="group w-full px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-muted/40 cursor-pointer"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{p.project_title}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                          {shortName(p.partner_short_name)}
-                        </p>
-                      </div>
-                      <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                        {mounted ? timeAgo(p.updated_at) : ""}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+          {loading ? (
+            <div className="rounded-lg border border-crafd-grey-100 divide-y divide-crafd-grey-100">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="px-4 py-3.5 space-y-1.5">
+                  <div className="h-3.5 w-56 bg-muted animate-pulse rounded" />
+                  <div className="h-3 w-40 bg-muted animate-pulse rounded" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-crafd-grey-100 overflow-hidden divide-y divide-crafd-grey-100">
+              {allEmpty && (
+                <p className="px-4 py-10 text-center text-sm text-crafd-grey-600">Nothing in the queue.</p>
+              )}
+              {groups.map(
+                (g) =>
+                  g.rows.length > 0 && (
+                    <div key={g.title}>
+                      <div className={header}>{g.title}</div>
+                      <div className="divide-y divide-crafd-grey-100">{g.rows.map(renderRow)}</div>
+                    </div>
+                  )
+              )}
+              {visibleActivity.length > 0 && (
+                <div>
+                  <div className={header}>Recent edits</div>
+                  <div className="divide-y divide-crafd-grey-100">
+                    {visibleActivity.map(renderRow)}                  </div>
+                </div>
+              )}
             </div>
           )}
+        </section>
 
-          {/* ── Right: reports by most recent partner edit ── */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="t-heading-section flex items-center gap-2">
-                <TrendingUp className="size-4 text-muted-foreground" />
-                Recently Edited
-              </h2>
-              <Button variant="ghost" size="sm" className="text-xs" onClick={() => router.push("/admin/reports")}>
-                View all <ArrowRight className="size-3 ml-1" />
-              </Button>
-            </div>
-
-            {loading ? (
-              <div className="rounded-xl border bg-card divide-y">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="px-5 py-3.5 flex items-center gap-4">
-                    <div className="flex-1 space-y-1.5">
-                      <div className="h-3.5 w-48 bg-muted animate-pulse rounded" />
-                      <div className="h-3 w-32 bg-muted animate-pulse rounded" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : recentActivity.length === 0 ? (
-              <div className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
-                No reports yet.
-              </div>
-            ) : (
-              <div className="rounded-xl border bg-card divide-y overflow-hidden">
-                {recentActivity.map((r) => {
-                  const slug = projectSlug(r.project_short_name, r.project_title);
-                  return (
-                    <button
-                      key={r.id}
-                      onClick={() => router.push(`/admin/report-editor/${slug}/${r.year}/overview`)}
-                      className="group w-full px-5 py-3.5 flex items-center gap-3 text-left transition-colors hover:bg-muted/40 cursor-pointer"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{r.project_title}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                          {shortName(r.partner_short_name)} &middot; {r.year}
-                        </p>
-                      </div>
-                      <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                        {mounted ? timeAgo(r.last_activity) : ""}
-                      </span>
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold border shrink-0 ${reportStatusStyle(r.status)}`}>
-                        {reportStatusLabel(r.status)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+        {/* Portfolio */}
+        <section>
+          <div className="flex items-center min-h-8 mb-3">
+            <h2 className="text-xl font-semibold">Portfolio</h2>
           </div>
-
-        </div>
-
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {portfolio.map((p) => (
+              <Link
+                key={p.href}
+                href={p.href}
+                className="flex items-center gap-3 rounded-lg border border-crafd-grey-100 bg-white p-4 cursor-pointer transition-colors hover:border-crafd-grey-200"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-crafd-yellow-100">
+                  <p.icon className="size-5 text-crafd-grey-800" />
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span className="text-2xl font-bold leading-tight tabular-nums">
+                    {p.value ?? (
+                      <span className="inline-block w-6 h-6 align-middle bg-crafd-grey-100 animate-pulse rounded" />
+                    )}
+                  </span>
+                  <span className="text-sm text-crafd-grey-800">{p.label}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

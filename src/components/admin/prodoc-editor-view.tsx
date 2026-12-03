@@ -44,6 +44,7 @@ import { isPartnerEditable, isFinalStatus } from "@/lib/report-status";
 import { Tag } from "@/components/ui/tag";
 import { SectionNavBar } from "@/components/ui/section-nav-bar";
 import { ReviewActions } from "@/components/admin/review-actions";
+import { useActivityTracker } from "@/lib/use-activity-tracker";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
 function viewOnlyText(status: string | null | undefined, noun: string): string {
@@ -996,6 +997,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       }
     }
   }, []);
+
+  // Any interaction (not only saves) counts as activity while the lock is held; once the
+  // session has timed out the tracker is off, so mouse movement never re-acquires the lock.
+  useActivityTracker(noteEdit, lockPhase === "held" || lockPhase === "warning");
 
   const prevSaveStateRef = useRef<SaveState | null>(null);
   useEffect(() => {

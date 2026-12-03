@@ -34,7 +34,8 @@ import {
   Printer,
   Trash2,
 } from "lucide-react";
-import { formatDate, projectSlug, timeAgo, shortName } from "@/lib/utils";
+import { cn, formatDate, projectSlug, timeAgo, shortName } from "@/lib/utils";
+import { submissionDateError } from "@/lib/submission-date";
 import { StatusPill } from "@/components/partner/status-pill";
 import { reportStatusStyle } from "@/lib/reports";
 import { optionValues, optionItems } from "@/lib/options";
@@ -58,18 +59,23 @@ const YEARS = [2023, 2024, 2025, 2026];
 
 function ChangeDateDialogUI({
   currentDate,
+  startDate,
   onCancel,
   onSave,
 }: {
   currentDate: string | null;
+  /** The project's start date: the new date must be after it. */
+  startDate?: string | null;
   onCancel: () => void;
   onSave: (date: string) => Promise<string | null>;
 }) {
   const [value, setValue] = useState(currentDate ?? "");
+  const dateError = submissionDateError(value, startDate);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
+    if (dateError) return;
     setSaving(true);
     setError(null);
     const err = await onSave(value);
@@ -94,10 +100,13 @@ function ChangeDateDialogUI({
           <div className="space-y-1">
             <label className="text-xs font-medium text-foreground">Submission date</label>
             <DateInput
+              className={dateError ? "[&_input]:border-destructive [&_input]:ring-destructive/20 [&_input]:ring-[3px]" : undefined}
               value={value}
               onChange={(v) => setValue(v)}
             />
-            <p className="text-xs text-muted-foreground">Leave empty to clear the date.</p>
+            {dateError
+              ? <p className="text-xs text-destructive">{dateError}</p>
+              : <p className="text-xs text-muted-foreground">Leave empty to clear the date.</p>}
           </div>
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
@@ -113,17 +122,19 @@ function ChangeDateDialogUI({
 function ChangeDateDialog({
   open,
   currentDate,
+  startDate,
   onCancel,
   onSave,
 }: {
   open: boolean;
   currentDate: string | null;
+  startDate?: string | null;
   onCancel: () => void;
   onSave: (date: string) => Promise<string | null>;
 }) {
   if (!open || typeof window === "undefined") return null;
   return createPortal(
-    <ChangeDateDialogUI currentDate={currentDate} onCancel={onCancel} onSave={onSave} />,
+    <ChangeDateDialogUI currentDate={currentDate} startDate={startDate} onCancel={onCancel} onSave={onSave} />,
     document.body
   );
 }
@@ -133,6 +144,7 @@ export interface Project {
   project_title: string;
   partner_short_name: string;
   partner_long_name: string | null;
+  project_start_date?: string | null;
 }
 
 export type ReportRow = Report;
@@ -320,6 +332,7 @@ export function ReportRowMenu({
       <ChangeDateDialog
         open={dateOpen}
         currentDate={report.report_submission_date ?? null}
+        startDate={report.project_start_date}
         onCancel={() => setDateOpen(false)}
         onSave={handleSaveDate}
       />
@@ -497,6 +510,7 @@ export function ReportCard({
     <ChangeDateDialog
       open={dateDialogOpen}
       currentDate={submissionDate}
+      startDate={report.project_start_date}
       onCancel={() => setDateDialogOpen(false)}
       onSave={handleSaveDate}
     />
@@ -609,6 +623,8 @@ export function CreateReportForm({
   // Every field on this form is required; Create stays disabled until all are set.
   const dateLabel = dataType === "update" ? "Due date" : "Submission date";
   const hasDate = dataType === "report" || dataType === "update";
+  const startDate = projects.find((p) => String(p.id) === projectId)?.project_start_date ?? null;
+  const dateError = hasDate ? submissionDateError(submissionDate, startDate) : null;
   const missing = [
     !projectId && "Project",
     dataType === "report" && !reportType && "Report type",
@@ -620,6 +636,7 @@ export function CreateReportForm({
     setFormError(null);
     if (!projectId) { setFormError("Please select a project"); return; }
     if (!year) { setFormError("Year is required"); return; }
+    if (dateError) return;
     // The partner's pages follow from the chosen modules: each module group maps
     // to one page, and the add-ons under it pick which version that page renders.
     const derivedSections = modulesToSections(updateModules);
@@ -682,7 +699,7 @@ export function CreateReportForm({
       editMode={false}
       onCancel={handleClose}
       onSubmit={handleSubmit}
-      submitDisabled={missing.length > 0}
+      submitDisabled={missing.length > 0 || !!dateError}
     >
       <div className="space-y-4">
         <div className={`grid w-full gap-4 ${dataType === "prodoc" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"}`}>
@@ -746,10 +763,11 @@ export function CreateReportForm({
           {(dataType === "report" || dataType === "update") && (
             <Field label={dateLabel} required>
               <DateInput
-                className="w-full"
+                className={cn("w-full", dateError && "[&_input]:border-destructive [&_input]:ring-destructive/20 [&_input]:ring-[3px]")}
                 value={submissionDate}
                 onChange={(v) => setSubmissionDate(v)}
               />
+              {dateError && <p className="text-xs text-destructive">{dateError}</p>}
             </Field>
           )}
         </div>

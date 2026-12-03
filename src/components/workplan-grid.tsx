@@ -635,7 +635,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
             leadCols={
               <>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW, width: "45%" }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[440px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /></th>
+                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}</th>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 w-[72px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Timeline</th>
               </>
@@ -1477,7 +1477,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
               }
               trailCols={
                 <>
-                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 min-w-[110px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /></th>}
+                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 min-w-[110px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>}
                   {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 min-w-[160px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Description</th>}
                   <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 w-10 align-bottom", HEAD_BG)} />
                 </>

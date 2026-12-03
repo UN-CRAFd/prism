@@ -19,6 +19,7 @@ import {
   normaliseTypes,
 } from "@/lib/update-modules";
 import { workplanTypeCodeSql } from "@/lib/workplan";
+import { submissionDateError } from "@/lib/submission-date";
 
 const MIN_YEAR = 2020;
 const MAX_YEAR = 2050;
@@ -479,6 +480,19 @@ export async function POST(request: Request) {
       { error: "Project documents are created automatically with their project." },
       { status: 400 }
     );
+  }
+
+  // The submission (due) date must be after the project's start date.
+  if (submissionDate && !body.annual) {
+    const pid = Number(body.project_id);
+    if (Number.isInteger(pid) && pid > 0) {
+      const proj = await query<{ start: string | null }>(
+        `SELECT TO_CHAR(project_start_date, 'YYYY-MM-DD') AS start FROM reporting_platform.projects WHERE id = $1`,
+        [pid]
+      );
+      const dateErr = submissionDateError(submissionDate, proj[0]?.start);
+      if (dateErr) return NextResponse.json({ error: dateErr }, { status: 400 });
+    }
   }
 
   // ── Project update ──

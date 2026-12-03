@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getEditorSessionId } from "@/lib/editor-session-id";
+import { useActivityTracker } from "@/lib/use-activity-tracker";
 import { REPORT_LOCK_TIMEOUT_MS, REPORT_LOCK_WARNING_MS } from "@/lib/editor-lock";
 
 export type LockPhase = "idle" | "acquiring" | "held" | "warning" | "timed-out" | "blocked" | "available" | "lock-error";
@@ -223,6 +224,10 @@ export function useReportLock({ reportId, enabled }: { reportId: number | null; 
       setPhase("held"); phaseRef.current = "held";
     }
   }, []);
+
+  // Any interaction (not only saves) counts as activity while the lock is held. Once the
+  // session has timed out the tracker is off, so moving the mouse never re-acquires the lock.
+  useActivityTracker(noteEdit, phase === "held" || phase === "warning");
 
   const startEditing = useCallback(async () => {
     const id = reportIdRef.current;

@@ -476,6 +476,7 @@
     "heading": "Definition",
     "selectPartner": "Select partner",
     "explanationHeader": "Explanation",
+    "progressUpdate": "Select \"At Risk\" if the activity is delayed significantly and leads to a project revision (No-Cost Extension, Budget Revision, and Scope Reprogramming).",
     "explanationPlaceholder": "Explain why and what you'll do next.",
     "selectStatus": "Select status",
     "outcome": "The longer-term change the project contributes to. Example: humanitarian actors use timely displacement data in their planning.",

@@ -8,6 +8,7 @@ import { logStatusChange } from "@/lib/version-log";
 import { refreshProjectStatuses } from "@/lib/project-status";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { hasUpdateIndex } from "@/lib/report-conflict";
+import { submissionDateError } from "@/lib/submission-date";
 
 const ALLOWED_FIELDS = ["year", "report_submission_date", "authorized", "status"];
 
@@ -77,6 +78,19 @@ export async function PUT(
         [id]
       );
       if (kind[0]?.data_type === "prodoc") validStatuses = new Set(optionValues("prodocStatus"));
+    }
+
+    // The submission (due) date must be after the project's start date.
+    if (typeof body.report_submission_date === "string" && body.report_submission_date) {
+      const proj = await query<{ start: string | null }>(
+        `SELECT TO_CHAR(pr.project_start_date, 'YYYY-MM-DD') AS start
+           FROM reporting_platform.reports r
+           JOIN reporting_platform.projects pr ON pr.id = r.project_id
+          WHERE r.id = $1`,
+        [id]
+      );
+      const dateErr = submissionDateError(body.report_submission_date, proj[0]?.start);
+      if (dateErr) return NextResponse.json({ error: dateErr }, { status: 400 });
     }
 
     const setClauses: string[] = [];

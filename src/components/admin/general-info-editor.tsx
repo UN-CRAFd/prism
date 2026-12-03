@@ -642,8 +642,8 @@ export function GeneralInfoAdminEditor({
 
   if (loading) return <LoadingState className="py-8" />;
 
-  // Gender Equality Marker field — rendered in the admin Classification card,
-  // or under Description in the project data card for partners.
+  // Gender Equality Marker field — rendered in the project data card for everyone,
+  // under Description.
   const gemField = (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
@@ -841,7 +841,7 @@ export function GeneralInfoAdminEditor({
         </div>
 
         {/* Partners: Gender Equality Marker sits here (no Classification card). */}
-        {!isAdmin && gemField}
+        {gemField}
 
         {/* Participating Organizations list */}
         <div className="space-y-2">
@@ -1004,7 +1004,6 @@ export function GeneralInfoAdminEditor({
             </div>
           </div>
 
-        {gemField}
       </div>
       )}
 

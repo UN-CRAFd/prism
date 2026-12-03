@@ -13,14 +13,15 @@ import { parseBody, invalidJson, badRequest, notFound, toIntId } from "@/lib/htt
 // partner organisation of the session (never taken from the body) and may point
 // at the document the form was opened from; it is allowed on locked documents.
 //
-// CRAF'd reads it on the admin side. `seen_at` is NULL until an admin has seen
-// the entry and drives the unseen-count alert on the admin Home.
+// CRAF'd reads it on the admin side. `seen_at` is NULL until an admin explicitly marks the
+// entry as reviewed (nothing sets it automatically) and drives the "New partner feedback"
+// count and queue rows on the admin Home.
 //
 // POST   { reportId?, submitterName?, whatWasEasy?, whatWasHard?, suggestions?, pagePath? }
 //                                      → { id }                 (partners only)
 // GET                                  → every row, newest first  (admin)
-// GET    ?count=unseen                 → { unseen }               (admin)
-// PATCH  { markAllSeen: true }         → { updated }              (admin)
+// GET    ?count=unseen                 → { unseen }               (admin; entries not yet reviewed)
+// PATCH  { id, reviewed: boolean }     → { id, seen_at }          (admin; true = review now, false = mark as new again)
 // DELETE ?id=                          → remove one row           (admin)
 
 const MAX_ANSWER = 2000;
@@ -140,19 +141,23 @@ export async function PATCH(req: NextRequest) {
 
   const body = await parseBody(req);
   if (!body) return invalidJson();
-  if (body.markAllSeen !== true) return badRequest("Expected { markAllSeen: true }");
+  const id = toIntId(body.id);
+  if (id === null) return badRequest("id required");
+  if (typeof body.reviewed !== "boolean") return badRequest("Expected { id, reviewed: boolean }");
 
   try {
-    const rows = await query<{ id: number }>(
+    const rows = await query<{ id: number; seen_at: string | null }>(
       `UPDATE reporting_platform.partner_feedback
-          SET seen_at = now()
-        WHERE seen_at IS NULL
-        RETURNING id`
+          SET seen_at = ${body.reviewed ? "now()" : "NULL"}
+        WHERE id = $1
+        RETURNING id, seen_at`,
+      [id]
     );
-    return NextResponse.json({ updated: rows.length });
+    if (!rows.length) return notFound();
+    return NextResponse.json(rows[0]);
   } catch (err) {
     logger.error("PATCH /api/partner-feedback error:", err);
-    return NextResponse.json({ error: "Failed to mark feedback as seen" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update feedback" }, { status: 500 });
   }
 }
 

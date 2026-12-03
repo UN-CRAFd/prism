@@ -35,7 +35,7 @@ interface AdminComment {
   created_at?: string;
 }
 
-// An entry of /api/partner-feedback (admin list); the Home queue shows the unseen ones.
+// An entry of /api/partner-feedback (admin list); the Home queue shows the new (not yet reviewed) ones.
 interface FeedbackEntry {
   id: number;
   created_at: string;
@@ -207,7 +207,7 @@ export default function AdminHomePage() {
     }
     load();
 
-    // Unseen partner feedback (seen_at is null): its own fetch, so a failure here never touches the others.
+    // New partner feedback (seen_at is null, i.e. not yet reviewed): its own fetch, so a failure here never touches the others.
     fetch("/api/partner-feedback")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: FeedbackEntry[] | null) => setFeedback(Array.isArray(d) ? d.filter((f) => f.seen_at === null) : []))
@@ -322,7 +322,7 @@ export default function AdminHomePage() {
     ),
   ];
 
-  // ── New partner feedback: one row per unseen entry ──
+  // ── New partner feedback: one row per entry not yet reviewed ──
   const plainText = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   const feedbackRows: QueueRow[] = feedback.map((f) => {
     const answer = ([
@@ -336,7 +336,7 @@ export default function AdminHomePage() {
         : `${documentLabel({ data_type: f.report_data_type, report_type: f.report_type, year: f.report_year } as Report)}${f.project_title ? ` – ${f.project_title}` : ""}`;
     return {
       key: `feedback-${f.id}`,
-      href: "/admin/partner-feedback",
+      href: "/admin/partner-feedback?filter=new",
       title: f.partner_long_name || shortName(f.partner_short_name) || "Partner",
       partner: shortName(f.partner_short_name),
       meta: `${doc}${today ? ` · ${timeAgo(f.created_at)}` : ""}`,
@@ -389,13 +389,13 @@ export default function AdminHomePage() {
   const toReview = reviewRows.length;
   const dueSoon = dueRows.length;
   const openComments = openCommentRows.length;
-  const unseenFeedback = feedbackRows.length;
-  const attention = toReview + dueSoon + (unseenFeedback > 0 ? 1 : 0);
+  const newFeedback = feedbackRows.length;
+  const attention = toReview + dueSoon + (newFeedback > 0 ? 1 : 0);
 
   const pills: { label: string; value: number; red?: boolean; filter: "review" | "due" | "feedback" | "comments" }[] = [
     { label: "To review", value: toReview, filter: "review" },
     { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue), filter: "due" },
-    { label: "New partner feedback", value: unseenFeedback, filter: "feedback" },
+    { label: "New partner feedback", value: newFeedback, filter: "feedback" },
     { label: "Open comments", value: openComments, filter: "comments" },
   ];
 
@@ -527,7 +527,7 @@ export default function AdminHomePage() {
                         ? "bg-crafd-grey-900 text-white"
                         : t.red && !loading && t.value > 0
                           ? "bg-[#C62828] text-white"
-                          : "bg-crafd-grey-100 text-crafd-grey-800"
+                          : !loading && t.value > 0 ? "bg-[#F1B434] text-crafd-grey-900" : "bg-crafd-grey-100 text-crafd-grey-800"
                     )}
                   >
                     {loading ? "–" : t.value}

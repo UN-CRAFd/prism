@@ -4,8 +4,9 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Download, Lightbulb, Trash2 } from "lucide-react";
-import { shortName, formatDate, projectSlug } from "@/lib/utils";
+import { cn, shortName, formatDate, projectSlug } from "@/lib/utils";
 import { documentPath } from "@/lib/project-updates";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
@@ -74,30 +75,40 @@ const ANSWERS: { key: "what_was_easy" | "what_was_hard" | "suggestions"; label: 
 export default function PartnerFeedbackPage() {
   const confirm = useConfirm();
   const [entries, setEntries] = useState<FeedbackEntry[]>([]);
-  // Ids that were unseen when this visit loaded. Opening the page marks everything seen,
-  // but the "New" pills stay for this visit because they come from this remembered set.
-  const [newIds, setNewIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const loadedRef = useRef(false);
   const [org, setOrg] = useState(ALL);
+  // Review filter: ?filter=new (from the Home queue) preselects "New". Otherwise it starts on
+  // "New" when there is any new feedback and on "All" when there is none, until the user picks.
+  const searchParams = useSearchParams();
+  const [reviewFilter, setReviewFilter] = useState<"new" | "reviewed" | "all" | null>(
+    searchParams.get("filter") === "new" ? "new" : null
+  );
 
   const orgs = useMemo(
     () => Array.from(new Set(entries.map((e) => e.partner_short_name).filter((n): n is string => !!n)))
       .sort((a, b) => a.localeCompare(b)),
     [entries],
   );
-  const shown = org === ALL ? entries : entries.filter((e) => e.partner_short_name === org);
+  const anyNew = entries.some((e) => e.seen_at === null);
+  const effectiveFilter = reviewFilter ?? (anyNew ? "new" : "all");
+  const shown = entries.filter(
+    (e) =>
+      (org === ALL || e.partner_short_name === org) &&
+      (effectiveFilter === "all" || (effectiveFilter === "new" ? e.seen_at === null : e.seen_at !== null))
+  );
 
   // Client-side CSV of the rows currently shown. UTF-8 BOM so Excel reads accents correctly.
   function downloadCsv() {
-    const header = ["Date", "Organisation", "Document", "Name", "What worked well?", "What was difficult or unclear?", "What would you improve?"];
+    const header = ["Date", "Organisation", "Document", "Name", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
     const lines = [
       header.map(csvField).join(","),
       ...shown.map((f) => [
         formatDateTime(f.created_at), shortName(f.partner_short_name), documentLabel(f),
         f.submitter_name, f.what_was_easy, f.what_was_hard, f.suggestions,
+        f.seen_at ? formatDate(new Date(f.seen_at)) : "",
       ].map(csvField).join(",")),
     ];
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
@@ -114,7 +125,6 @@ export default function PartnerFeedbackPage() {
   }
 
   useEffect(() => {
-    // Once per visit: a second run (dev double-mount) would find nothing unseen and lose the pills.
     if (loadedRef.current) return;
     loadedRef.current = true;
     (async () => {
@@ -123,13 +133,7 @@ export default function PartnerFeedbackPage() {
         if (!res.ok) throw new Error("Failed to load feedback");
         const rows: FeedbackEntry[] = await res.json();
         setEntries(rows);
-        setNewIds(new Set(rows.filter((r) => r.seen_at === null).map((r) => r.id)));
-        // Remember first, then mark seen. A failure here only means the alert stays on.
-        fetch("/api/partner-feedback", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ markAllSeen: true }),
-        }).catch(() => {});
+        // Opening the page no longer marks anything as seen: reviewing is an explicit click.
       } catch (e) {
         setError(e instanceof Error ? e.message : "Unknown error");
       } finally {
@@ -137,6 +141,28 @@ export default function PartnerFeedbackPage() {
       }
     })();
   }, []);
+
+  // Mark one entry as reviewed (seen_at = now) or as new again (seen_at = NULL).
+  async function setReviewed(f: FeedbackEntry, reviewed: boolean) {
+    setBusyId(f.id);
+    try {
+      const res = await fetch("/api/partner-feedback", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: f.id, reviewed }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Failed to update feedback");
+      }
+      const updated: { id: number; seen_at: string | null } = await res.json();
+      setEntries((prev) => prev.map((x) => (x.id === f.id ? { ...x, seen_at: updated.seen_at } : x)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to update feedback");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleDelete(f: FeedbackEntry) {
     if (!await confirm({ message: "Delete this feedback?" })) return;
@@ -171,28 +197,49 @@ export default function PartnerFeedbackPage() {
           </div>
         ) : (
           <div>
-            {/* Filter (only with several organisations) and CSV download of what is shown */}
-            <div className="mb-4 flex items-center justify-between gap-4">
-              {orgs.length > 1 ? (
+            {/* Filters (organisation only with several) and CSV download of what is shown */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                {orgs.length > 1 && (
+                  <FilterSelect
+                    label="Organisation"
+                    value={org}
+                    onChange={setOrg}
+                    options={orgs.map((n) => ({ value: n, label: shortName(n) }))}
+                    allLabel="All organisations"
+                    width={190}
+                  />
+                )}
                 <FilterSelect
-                  label="Organisation"
-                  value={org}
-                  onChange={setOrg}
-                  options={orgs.map((n) => ({ value: n, label: shortName(n) }))}
-                  allLabel="All organisations"
-                  width={190}
+                  label="Status"
+                  value={effectiveFilter}
+                  onChange={(v) => setReviewFilter(v as "new" | "reviewed" | "all")}
+                  options={[{ value: "new", label: "New" }, { value: "reviewed", label: "Reviewed" }]}
+                  allLabel="All"
+                  width={130}
                 />
-              ) : <span />}
+              </div>
               <Button variant="outline" size="sm" onClick={downloadCsv} disabled={shown.length === 0} className="gap-1.5">
                 <Download className="size-3.5" />Download CSV
               </Button>
             </div>
             <div className="space-y-3">
             {shown.map((f) => (
-              <div key={f.id} className="rounded-xl border bg-card px-5 py-4">
+              <div
+                key={f.id}
+                className={cn(
+                  "rounded-xl border px-5 py-4",
+                  f.seen_at === null ? "border-l-4 border-l-crafd-yellow bg-crafd-yellow-100" : "bg-card"
+                )}
+              >
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0 text-sm">
                     <span className="font-bold">{shortName(f.partner_short_name) || "—"}</span>
+                    {f.seen_at === null && (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-crafd-yellow-400 px-2 py-0.5 align-middle text-xs font-medium text-crafd-grey-900">
+                        New
+                      </span>
+                    )}
                     <span className="text-muted-foreground">
                       {" · "}
                       {documentHref(f)
@@ -202,9 +249,28 @@ export default function PartnerFeedbackPage() {
                     </span>
                     {f.submitter_name && <span className="text-muted-foreground"> · From {f.submitter_name}</span>}
                   </div>
-                  {newIds.has(f.id) && (
-                    <span className="shrink-0 inline-flex items-center rounded-full bg-crafd-yellow-200 px-2 py-0.5 text-xs font-medium text-crafd-grey-800">
-                      New
+                  {f.seen_at === null ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 text-xs"
+                      onClick={() => setReviewed(f, true)}
+                      disabled={busyId === f.id}
+                    >
+                      Mark as reviewed
+                    </Button>
+                  ) : (
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      Reviewed · {formatDate(new Date(f.seen_at))}
+                      {" · "}
+                      <button
+                        type="button"
+                        className="underline hover:text-foreground cursor-pointer disabled:opacity-50"
+                        onClick={() => setReviewed(f, false)}
+                        disabled={busyId === f.id}
+                      >
+                        Mark as new
+                      </button>
                     </span>
                   )}
                   <Hint label="Delete feedback">

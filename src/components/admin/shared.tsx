@@ -440,6 +440,7 @@ export function SortableHead<K extends string>({
   onSort,
   className,
   align = "left",
+  info,
 }: {
   label: string;
   column: K;
@@ -448,6 +449,8 @@ export function SortableHead<K extends string>({
   onSort: (key: K) => void;
   className?: string;
   align?: "left" | "right";
+  /** Optional tooltip text, shown behind a small info icon after the label. */
+  info?: string;
 }) {
   const active = sortKey === column;
   const Icon = !active ? ArrowUpDown : sortDir === "asc" ? ArrowUp : ArrowDown;
@@ -470,6 +473,11 @@ export function SortableHead<K extends string>({
           <Icon className={cn("size-3 shrink-0", active ? "opacity-100" : "opacity-30 group-hover/sort:opacity-70")} />
         </button>
       </Hint>
+      {info && (
+        <Hint label={info}>
+          <Info className="ml-1 inline size-3 align-middle text-muted-foreground/70 cursor-help" aria-label={info} />
+        </Hint>
+      )}
     </TableHead>
   );
 }

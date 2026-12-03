@@ -336,7 +336,9 @@ CREATE TABLE IF NOT EXISTS version_log (
     entity_type   TEXT         NOT NULL,
     entity_id     INTEGER      NOT NULL,
     entity_label  TEXT,
-    project_id    INTEGER      NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    project_id    INTEGER      REFERENCES projects(id) ON DELETE SET NULL,  -- NULL once the project is deleted; the row stays
+    project_title TEXT,                                                      -- snapshot at write time, survives project deletion
+    partner_name  TEXT,                                                      -- snapshot at write time (long name, else short name)
     from_status   TEXT,
     to_status     TEXT         NOT NULL,
     actor_role    TEXT         NOT NULL,

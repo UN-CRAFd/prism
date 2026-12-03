@@ -23,6 +23,23 @@ import { PoolClient } from "pg";
 import { query } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
+// Schema-drift guard: project_title / partner_name come from db/version-log-keep-history.sql.
+// Until it has run, rows are written without them (as before). Only a positive answer is
+// cached, so the new columns are picked up without a restart once the migration is applied.
+let hasSnapshotColsCache = false;
+export async function hasSnapshotCols(client?: PoolClient): Promise<boolean> {
+  if (hasSnapshotColsCache) return true;
+  const sql = `SELECT COUNT(*)::int AS n
+                 FROM information_schema.columns
+                WHERE table_schema = 'reporting_platform'
+                  AND table_name   = 'version_log'
+                  AND column_name  = ANY($1::text[])`;
+  const args = [["project_title", "partner_name"]];
+  const rows = client ? (await client.query<{ n: number }>(sql, args)).rows : await query<{ n: number }>(sql, args);
+  hasSnapshotColsCache = rows[0]?.n === 2;
+  return hasSnapshotColsCache;
+}
+
 export interface VersionLogEntry {
   entity_type: "report" | "prodoc" | "project";
   entity_id: number;
@@ -53,7 +70,28 @@ export async function logStatusChange(
     reason,
   } = entry;
 
-  const sql = `
+  // Every row also stores the project title and partner name, so the entry still reads
+  // correctly after the project is deleted (project_id is then set to NULL).
+  let withSnapshot = false;
+  try {
+    withSnapshot = await hasSnapshotCols(client);
+  } catch {
+    withSnapshot = false;
+  }
+  const sql = withSnapshot
+    ? `
+    INSERT INTO reporting_platform.version_log
+      (entity_type, entity_id, entity_label, project_id,
+       from_status, to_status, actor_role, actor_org, actor_name,
+       reason, snapshot, project_title, partner_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL,
+      (SELECT p.project_title FROM reporting_platform.projects p WHERE p.id = $4),
+      (SELECT COALESCE(pt.long_name, pt.short_name)
+         FROM reporting_platform.projects p
+         JOIN reporting_platform.partners pt ON pt.id = p.partner_id
+        WHERE p.id = $4))
+  `
+    : `
     INSERT INTO reporting_platform.version_log
       (entity_type, entity_id, entity_label, project_id,
        from_status, to_status, actor_role, actor_org, actor_name,

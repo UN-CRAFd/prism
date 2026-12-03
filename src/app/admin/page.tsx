@@ -2,10 +2,10 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, ClipboardList, Contact, FolderKanban } from "lucide-react";
+import { Building2, ClipboardList, FilePen, FolderKanban, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/shared";
 import { useAuth } from "@/lib/auth-context";
@@ -14,7 +14,7 @@ import { reportStatusLabel } from "@/lib/status-label";
 import { isPartnerEditable } from "@/lib/report-status";
 import { documentPath, firstUnlockedSection } from "@/lib/project-updates";
 import { useReportCompletion } from "@/components/admin/report-components";
-import { formatDate, formatGreetingDate, projectSlug, shortName, timeAgo } from "@/lib/utils";
+import { cn, formatDate, formatGreetingDate, projectSlug, shortName, timeAgo } from "@/lib/utils";
 import type { Report } from "@/lib/types";
 
 // Admin-scoped comment (the home page only needs the partner-addressed ones, plus a count of open ones).
@@ -36,7 +36,7 @@ interface Counts {
   partners: number;
   projects: number;
   reports: number;
-  contacts: number;
+  updates: number;
 }
 
 // One row in the action queue.
@@ -95,10 +95,40 @@ function documentHref(r: Report): string {
   return `/admin/report-editor/${slug}/${r.year}/overview`;
 }
 
+// A Portfolio card: icon in a circle on the left, number on top and label underneath.
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  href,
+}: {
+  icon: LucideIcon;
+  label: string;
+  /** undefined while loading */
+  value: number | undefined;
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-3 rounded-lg border border-crafd-grey-100 bg-white p-4 cursor-pointer transition-colors hover:border-crafd-grey-200"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-crafd-yellow-100">
+        <Icon className="size-5 text-crafd-grey-800" />
+      </span>
+      <span className="flex flex-col min-w-0">
+        <span className="text-2xl font-bold leading-tight tabular-nums">
+          {value ?? <span className="inline-block w-6 h-6 align-middle bg-crafd-grey-100 animate-pulse rounded" />}
+        </span>
+        <span className="text-sm text-crafd-grey-800">{label}</span>
+      </span>
+    </Link>
+  );
+}
+
 export default function AdminHomePage() {
   const { user } = useAuth();
   const router = useRouter();
-  const queueRef = useRef<HTMLDivElement>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [updates, setUpdates] = useState<Report[]>([]);
@@ -109,6 +139,8 @@ export default function AdminHomePage() {
   const [greeting, setGreeting] = useState("Good day");
   const [today, setToday] = useState<Date | null>(null);
   const [org, setOrg] = useState("");
+  // Pill filter for the Action queue (component state only; reload shows the normal view).
+  const [filter, setFilter] = useState<"review" | "due" | null>(null);
 
   useEffect(() => {
     // Client-only, to avoid a hydration mismatch.
@@ -119,11 +151,10 @@ export default function AdminHomePage() {
 
     async function load() {
       try {
-        const [rRes, pRes, prRes, ctRes, cRes, pdRes, uRes] = await Promise.all([
+        const [rRes, pRes, prRes, cRes, pdRes, uRes] = await Promise.all([
           fetch("/api/reports?data_type=report"),
           fetch("/api/partners"),
           fetch("/api/projects"),
-          fetch("/api/partner-contacts"),
           fetch("/api/comments?scope=admin"),
           fetch("/api/reports?data_type=prodoc"),
           fetch("/api/reports?data_type=update"),
@@ -131,7 +162,6 @@ export default function AdminHomePage() {
         const rs: Report[] = rRes.ok ? await rRes.json() : [];
         const partners: { archived?: boolean }[] = pRes.ok ? await pRes.json() : [];
         const projects: { archived?: boolean }[] = prRes.ok ? await prRes.json() : [];
-        const contacts: { archived?: boolean }[] = ctRes.ok ? await ctRes.json() : [];
         const cs: AdminComment[] = cRes.ok ? await cRes.json() : [];
         const pds: Report[] = pdRes.ok ? await pdRes.json() : [];
         const us: Report[] = uRes.ok ? await uRes.json() : [];
@@ -145,7 +175,7 @@ export default function AdminHomePage() {
           partners: partners.filter(notArchived).length,
           projects: projects.filter(notArchived).length,
           reports: liveReports.length,
-          contacts: contacts.filter(notArchived).length,
+          updates: us.filter(notArchived).length,
         });
       } catch {
         // silently fail
@@ -290,10 +320,11 @@ export default function AdminHomePage() {
   ).sort();
   const inOrg = (r: QueueRow) => !org || r.partner === org;
   const groups = [
-    { title: "Awaiting your review", rows: reviewRows.filter(inOrg) },
-    { title: "Due soon · with partner", rows: dueRows.filter(inOrg) },
-  ];
-  const visibleActivity = activityRows.filter((r) => r.key === "feedback" ? !org : inOrg(r));
+    { id: "review" as const, title: "Awaiting your review", rows: reviewRows.filter(inOrg) },
+    { id: "due" as const, title: "Due soon · with partner", rows: dueRows.filter(inOrg) },
+  ].filter((g) => !filter || g.id === filter);
+  // The pill filters show one group only, so Recent edits is hidden while one is active.
+  const visibleActivity = filter ? [] : activityRows.filter((r) => r.key === "feedback" ? !org : inOrg(r));
   const allEmpty = groups.every((g) => g.rows.length === 0) && visibleActivity.length === 0;
 
   const toReview = reviewRows.length;
@@ -301,11 +332,9 @@ export default function AdminHomePage() {
   const openComments = comments.filter((c) => !c.resolved && !c.partner_addressed).length;
   const attention = toReview + dueSoon + (unseenFeedback > 0 ? 1 : 0);
 
-  const scrollToQueue = () => queueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  const tiles: { label: string; value: number; strong?: boolean; red?: boolean; href?: string }[] = [
-    { label: "To review", value: toReview, strong: true },
-    { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue) },
+  const pills: { label: string; value: number; red?: boolean; href?: string; filter?: "review" | "due" }[] = [
+    { label: "To review", value: toReview, filter: "review" },
+    { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue), filter: "due" },
     { label: "New partner feedback", value: unseenFeedback, href: "/admin/partner-feedback" },
     { label: "Open comments", value: openComments, href: "/admin/comments" },
   ];
@@ -314,7 +343,7 @@ export default function AdminHomePage() {
     { label: "Partners", value: counts?.partners, href: "/admin/partners", icon: Building2 },
     { label: "Projects", value: counts?.projects, href: "/admin/projects", icon: FolderKanban },
     { label: "Project Reports", value: counts?.reports, href: "/admin/reports", icon: ClipboardList },
-    { label: "Contacts", value: counts?.contacts, href: "/admin/contacts", icon: Contact },
+    { label: "Project Updates", value: counts?.updates, href: "/admin/project-updates", icon: FilePen },
   ];
 
   function renderRow(r: QueueRow) {
@@ -382,39 +411,20 @@ export default function AdminHomePage() {
         }
       />
       <div className="mx-auto max-w-[1100px] px-8 py-10 space-y-10">
-        {/* Summary strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {tiles.map((t) => {
-            const zero = !loading && t.value === 0;
-            const cls = `rounded-lg border p-5 text-left cursor-pointer transition-colors ${
-              zero
-                ? "bg-white border-crafd-grey-100 text-crafd-grey-400"
-                : `border-transparent text-black ${
-                    t.strong ? "bg-crafd-yellow-200 hover:bg-crafd-yellow-300" : "bg-crafd-yellow-100 hover:bg-crafd-yellow-150"
-                  }`
-            }`;
-            const body = (
-              <>
-                <p className={`text-4xl font-bold leading-none tabular-nums ${t.red && !zero ? "text-red-600" : ""}`}>
-                  {loading ? <span className="inline-block w-10 h-9 bg-crafd-grey-100 animate-pulse rounded" /> : t.value}
-                </p>
-                <p className="mt-2 text-sm">{t.label}</p>
-              </>
-            );
-            return t.href ? (
-              <Link key={t.label} href={t.href} className={cls}>
-                {body}
-              </Link>
-            ) : (
-              <button key={t.label} type="button" onClick={scrollToQueue} className={cls}>
-                {body}
-              </button>
-            );
-          })}
-        </div>
+        {/* Portfolio */}
+        <section>
+          <div className="flex items-center min-h-8 mb-3">
+            <h2 className="text-xl font-semibold">Portfolio</h2>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {portfolio.map((p) => (
+              <StatCard key={p.href} icon={p.icon} label={p.label} value={p.value} href={p.href} />
+            ))}
+          </div>
+        </section>
 
         {/* Action queue */}
-        <section ref={queueRef} className="scroll-mt-6">
+        <section>
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-xl font-semibold">Action queue</h2>
             <label className="flex items-center gap-2 text-sm text-crafd-grey-600">
@@ -434,6 +444,58 @@ export default function AdminHomePage() {
             </label>
           </div>
 
+          {/* Filter pills: counts of what needs attention; each links to its page or jumps to the queue. */}
+          <div className="flex flex-wrap gap-[10px] mb-4">
+            {pills.map((t) => {
+              const active = t.filter != null && filter === t.filter;
+              const cls = cn(
+                "inline-flex items-center gap-[10px] rounded-full border px-[18px] py-[10px] text-[15px] font-semibold text-black cursor-pointer transition-colors",
+                active
+                  ? "border-crafd-yellow bg-crafd-yellow-400"
+                  : "border-crafd-grey-200 bg-white hover:border-crafd-grey-400"
+              );
+              const body = (
+                <>
+                  {t.label}
+                  <span
+                    className={cn(
+                      "inline-flex min-w-[26px] items-center justify-center rounded-full px-[9px] py-[2px] text-[13px] font-semibold tabular-nums",
+                      active
+                        ? "bg-crafd-grey-900 text-white"
+                        : t.red && !loading && t.value > 0
+                          ? "bg-[#C62828] text-white"
+                          : "bg-crafd-grey-100 text-crafd-grey-800"
+                    )}
+                  >
+                    {loading ? "–" : t.value}
+                  </span>
+                </>
+              );
+              return t.href ? (
+                <Link key={t.label} href={t.href} className={cls}>{body}</Link>
+              ) : (
+                <button
+                  key={t.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(active ? null : (t.filter ?? null))}
+                  className={cls}
+                >
+                  {body}
+                </button>
+              );
+            })}
+            {filter && (
+              <button
+                type="button"
+                onClick={() => setFilter(null)}
+                className="inline-flex items-center gap-1 px-2 text-sm text-crafd-grey-800 hover:underline cursor-pointer"
+              >
+                <X className="size-3.5" /> Clear filter
+              </button>
+            )}
+          </div>
+
           {loading ? (
             <div className="rounded-lg border border-crafd-grey-100 divide-y divide-crafd-grey-100">
               {[0, 1, 2].map((i) => (
@@ -446,7 +508,9 @@ export default function AdminHomePage() {
           ) : (
             <div className="rounded-lg border border-crafd-grey-100 overflow-hidden divide-y divide-crafd-grey-100">
               {allEmpty && (
-                <p className="px-4 py-10 text-center text-sm text-crafd-grey-600">Nothing in the queue.</p>
+                <p className="px-4 py-10 text-center text-sm text-crafd-grey-600">
+                  {filter ? "Nothing here right now." : "Nothing in the queue."}
+                </p>
               )}
               {groups.map(
                 (g) =>
@@ -461,39 +525,12 @@ export default function AdminHomePage() {
                 <div>
                   <div className={header}>Recent edits</div>
                   <div className="divide-y divide-crafd-grey-100">
-                    {visibleActivity.map(renderRow)}                  </div>
+                    {visibleActivity.map(renderRow)}
+                  </div>
                 </div>
               )}
             </div>
           )}
-        </section>
-
-        {/* Portfolio */}
-        <section>
-          <div className="flex items-center min-h-8 mb-3">
-            <h2 className="text-xl font-semibold">Portfolio</h2>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {portfolio.map((p) => (
-              <Link
-                key={p.href}
-                href={p.href}
-                className="flex items-center gap-3 rounded-lg border border-crafd-grey-100 bg-white p-4 cursor-pointer transition-colors hover:border-crafd-grey-200"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-crafd-yellow-100">
-                  <p.icon className="size-5 text-crafd-grey-800" />
-                </span>
-                <span className="flex flex-col min-w-0">
-                  <span className="text-2xl font-bold leading-tight tabular-nums">
-                    {p.value ?? (
-                      <span className="inline-block w-6 h-6 align-middle bg-crafd-grey-100 animate-pulse rounded" />
-                    )}
-                  </span>
-                  <span className="text-sm text-crafd-grey-800">{p.label}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
         </section>
       </div>
     </div>

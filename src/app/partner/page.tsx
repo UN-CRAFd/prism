@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { cn, shortName } from "@/lib/utils";
+import { cn, formatGreetingDate, shortName } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
@@ -12,13 +12,6 @@ import type { Report } from "@/lib/types";
 import { HorizontalTimeline } from "@/components/partner/horizontal-timeline";
 import { ActionRow } from "@/components/partner/project-rows";
 import { isFinalStatus } from "@/lib/report-status";
-
-// "Wednesday 25 November 2026" (no comma, whatever the locale data says).
-function longDate(d: Date): string {
-  const parts = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}`;
-}
 
 export default function PartnerHomePage() {
   const { user } = useAuth();
@@ -97,7 +90,7 @@ export default function PartnerHomePage() {
             ? `${greeting}, ${shortName(user?.organization) || user?.name || ""}`
             : " "}
         </h1>
-        {mounted && <p className="mt-1 text-sm text-neutral-400">{longDate(new Date())}</p>}
+        {mounted && <p className="mt-1 text-sm text-neutral-400">{formatGreetingDate(new Date())}</p>}
       </div>
 
       <div className="flex-1 px-8 py-8">

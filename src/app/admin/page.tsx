@@ -14,7 +14,7 @@ import { reportStatusLabel } from "@/lib/status-label";
 import { isPartnerEditable } from "@/lib/report-status";
 import { documentPath, firstUnlockedSection } from "@/lib/project-updates";
 import { useReportCompletion } from "@/components/admin/report-components";
-import { formatDate, projectSlug, shortName, timeAgo } from "@/lib/utils";
+import { formatDate, formatGreetingDate, projectSlug, shortName, timeAgo } from "@/lib/utils";
 import type { Report } from "@/lib/types";
 
 // Admin-scoped comment (the home page only needs the partner-addressed ones, plus a count of open ones).
@@ -371,7 +371,7 @@ export default function AdminHomePage() {
       <PageHeader
         title={today ? `${greeting}, ${user?.name ?? "Admin"}` : "Good day, Admin"}
         description={
-          (today ? `${today.toLocaleDateString("en-GB", { weekday: "long" })}, ${formatDate(today)}` : "") +
+          (today ? formatGreetingDate(today) : "") +
           (today && !loading
             ? ` · ${
                 attention === 0

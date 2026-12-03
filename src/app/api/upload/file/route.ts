@@ -218,7 +218,8 @@ export async function POST(req: NextRequest) {
       }
 
       const reportId = matches.rows[0].id;
-      const assessmentVal = assessment ? Number(assessment) : null;
+      // 0 is a valid rating ("N/A – Not applicable this period"), so only blank means "no rating".
+      const assessmentVal = assessment !== undefined && assessment !== null && String(assessment).trim() !== "" ? Number(assessment) : null;
       const contextVal = context || null;
 
       await client.query(

@@ -269,7 +269,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
       {
         header: "Rating", headClass: "w-[100px]", center: true, cell: (r) => {
           const a = r.assessment as number | null;
-          return <div className="flex justify-center pt-0.5">{a != null ? <ValueBadge value={String(a)} colors={ASSESSMENT_COLORS[a] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex justify-center pt-0.5">{a != null ? <ValueBadge value={a === 0 ? "N/A" : String(a)} colors={ASSESSMENT_COLORS[a] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       { header: "Context", cell: (r, ctx) => trunc(r.context, `ctx-${r.id}`, ctx) },

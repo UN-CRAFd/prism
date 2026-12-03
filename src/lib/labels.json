@@ -291,6 +291,7 @@
     "min": "Not at all",
     "max": "To a very great extent",
     "scale": {
+      "0": "Not applicable this period",
       "1": "Not at all",
       "2": "To a small extent",
       "3": "To a moderate extent",

@@ -22,7 +22,7 @@ export function Badge({ colors, children }: { colors: { bg: string; text: string
 }
 
 function AssessmentBadge({ value }: { value: number }) {
-  return <Badge colors={ASSESSMENT_COLORS[value] ?? FALLBACK_COLORS}>{value}</Badge>;
+  return <Badge colors={ASSESSMENT_COLORS[value] ?? FALLBACK_COLORS}>{value === 0 ? "N/A" : value}</Badge>;
 }
 
 function LikelihoodBadge({ value }: { value: number }) {
@@ -58,7 +58,7 @@ const KIND_CONFIG: Record<ScaleKind, { badge: (v: number) => ReactNode; item: (v
   },
 };
 
-// The 1–5 scale dropdown reused for the survey assessment and the risk
+// The 1–5 scale dropdown (assessment also offers 0 = N/A) reused for the survey assessment and the risk
 // likelihood/impact cells. Value is stored as a number (or null when unset).
 export function ScaleSelect({
   kind,
@@ -93,6 +93,10 @@ export function ScaleSelect({
         {[1, 2, 3, 4, 5].map((n) => (
           <SelectItem key={n} value={String(n)} className="pr-8">{config.item(n)}</SelectItem>
         ))}
+        {/* Assessment only: 0 = "N/A – Not applicable this period", listed last. */}
+        {kind === "assessment" && (
+          <SelectItem value="0" className="pr-8">{config.item(0)}</SelectItem>
+        )}
       </SelectContent>
     </Select>
   );

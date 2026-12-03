@@ -179,6 +179,7 @@ const num = (v: unknown): number => {
 };
 
 const ASSESSMENT_LABEL: Record<number, string> = {
+  0: "N/A – Not applicable this period",
   1: "Not at all",
   2: "To a small extent",
   3: "To a moderate extent",
@@ -576,9 +577,9 @@ export default function ReportPrintPage() {
                       <Td align="center">
                         {x.assessment != null ? (
                           <span>
-                            <strong>{x.assessment}</strong>
+                            <strong>{x.assessment === 0 ? "N/A" : x.assessment}</strong>
                             <span style={{ display: "block", fontSize: 9.5, color: MUTED }}>
-                              {ASSESSMENT_LABEL[x.assessment] ?? ""}
+                              {x.assessment === 0 ? "Not applicable this period" : (ASSESSMENT_LABEL[x.assessment] ?? "")}
                             </span>
                           </span>
                         ) : "—"}

@@ -16,5 +16,9 @@ export const RATING_RAMP: Record<number, RatingColors> = {
   5: { bg: "bg-crafd-yellow-400", text: "text-crafd-grey-900", border: "border-crafd-yellow" },
 };
 
-// Survey ratings (assessment 1–5).
-export const ASSESSMENT_COLORS = RATING_RAMP;
+// Survey ratings (assessment): 1–5 use the ramp; 0 is "N/A – Not applicable this period",
+// shown in neutral greys so it never reads as a low rating.
+export const ASSESSMENT_COLORS: Record<number, RatingColors> = {
+  ...RATING_RAMP,
+  0: { bg: "bg-crafd-grey-100", text: "text-crafd-grey-800", border: "border-crafd-grey-200" },
+};

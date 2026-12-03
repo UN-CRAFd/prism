@@ -395,7 +395,7 @@ CREATE TABLE IF NOT EXISTS surveys (
     id         SERIAL      PRIMARY KEY,
     report_id  INTEGER     NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
     question   TEXT        NOT NULL,
-    assessment SMALLINT    CHECK (assessment BETWEEN 1 AND 5),
+    assessment SMALLINT    CHECK (assessment BETWEEN 0 AND 5), -- 0 = N/A (not applicable this period)
     context    TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

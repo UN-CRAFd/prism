@@ -151,7 +151,7 @@ const EXPORTS: Record<string, SectionExport> = {
 
   surveys: {
     headers: ["year", "project_name", "partner", "category", "question", "assessment", "context"],
-    sql: reportScoped("surveys", "s", "report_id", "s.category, s.question, s.assessment, s.context", "s.id"),
+    sql: reportScoped("surveys", "s", "report_id", "s.category, s.question, CASE WHEN s.assessment = 0 THEN 'N/A' ELSE s.assessment::text END AS assessment, s.context", "s.id"),
   },
 
   achievements: {

@@ -226,7 +226,7 @@ export async function GET(
       await loadOptionOverrides();
       const surveyHeaders = ["Question", "Rating", "Context"] as const;
       const surveyRow = (s: SurveyRow): (string | number)[] => [
-        s.question, s.assessment ?? "—", (s.context ?? "").substring(0, 50),
+        s.question, s.assessment === 0 ? "N/A – Not applicable this period" : (s.assessment ?? "—"), (s.context ?? "").substring(0, 50),
       ];
       const allUncategorised = data.surveys.every((s) => s.category == null);
 

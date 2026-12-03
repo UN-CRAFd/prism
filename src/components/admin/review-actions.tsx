@@ -86,7 +86,10 @@ export function ReviewActions({
           className="h-auto py-2 cursor-pointer border-[#F1B434] bg-[#FCF5E7] text-[#8C6409] hover:border-[#C98C0E] hover:bg-[#FAE7BE] hover:text-[#8C6409]"
           onClick={() => setPending("update")}
         >
-          <span className={lead}>{t.updateLead}</span> <span className={rest}>{t.updateText}</span>
+          <span>
+            <span className={lead}>{isProdoc ? t.updateLead : t.updateReportLead}</span>{" "}
+            <span className={rest}>{isProdoc ? t.updateText : t.updateReportText}</span>
+          </span>
         </Button>
         <Button
           type="button"
@@ -94,8 +97,10 @@ export function ReviewActions({
           className="h-auto py-2 cursor-pointer border-green-600 bg-green-50 text-green-800 hover:border-green-600 hover:bg-green-100 hover:text-green-800"
           onClick={() => setPending("approve")}
         >
-          <span className={lead}>{t.approveLead}</span>{" "}
-          <span className={rest}>{isProdoc ? t.approveProdocText : t.approveReportText}</span>
+          <span>
+            <span className={lead}>{isProdoc ? t.approveLead : t.approveReportLead}</span>{" "}
+            <span className={rest}>{isProdoc ? t.approveProdocText : t.approveReportText}</span>
+          </span>
         </Button>
       </div>
       <StatusChangeDialog

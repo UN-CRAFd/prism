@@ -114,9 +114,9 @@ export function InfoPopover({
           onMouseLeave={hideHover}
           onFocus={showHover}
           onBlur={hideHover}
-          className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+          className="inline-flex items-center h-[1lh] text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
         >
-          <Info className="size-4 mt-0.5" />
+          <Info className="size-4" />
         </button>
 
       {open && typeof document !== "undefined" && createPortal(

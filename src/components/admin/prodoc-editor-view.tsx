@@ -1597,7 +1597,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                           return (
                             <Fragment key={risk.id}>
                             <tr className="transition-colors hover:bg-muted/20">
-                              <td className="px-4 py-3 text-sm tabular-nums text-crafd-grey-600 align-top">{i + 1}.</td>
+                              <td className="px-4 py-3 text-sm tabular-nums text-crafd-grey-600 align-top"><div className="flex h-8 items-center">{i + 1}.</div></td>
                               {isEditing ? (
                                 <>
                                   <td className="px-4 py-3 align-top">
@@ -1614,7 +1614,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                     <ScaleSelect kind="impact" value={risk.impact} placeholder={labels.risk.selectImpact} onValueChange={(v) => updateRiskAssessment(risk.id, { impact: v })} />
                                   </td>
                                   <td className="px-4 py-3 align-top">
-                                    <RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} />
+                                    <div className="flex h-8 items-center"><RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} /></div>
                                   </td>
                                   <td className="px-4 py-3 align-top">
                                     <Textarea value={editingRiskApprovedMitigation} onChange={(e) => setEditingRiskApprovedMitigation(e.target.value)} placeholder={labels.placeholders.approvedMitigation} className="text-sm min-h-[80px] resize-y" />
@@ -1652,7 +1652,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                     <ScaleSelect kind="impact" value={risk.impact} placeholder={labels.risk.selectImpact} onValueChange={(v) => updateRiskAssessment(risk.id, { impact: v })} />
                                   </td>
                                   <td className="px-4 py-3 align-top">
-                                    <RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} />
+                                    <div className="flex h-8 items-center"><RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} /></div>
                                   </td>
                                   <td className="pl-4 pr-2 py-3 align-top">
                                     {risk.approved_mitigation
@@ -1660,7 +1660,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                       : <span className="text-sm text-muted-foreground/40">—</span>}
                                   </td>
                                   <td className="px-4 py-3 align-top">
-                                    <div className="flex items-center justify-start gap-2">
+                                    <div className="flex h-8 items-center justify-start gap-2">
                                       <button onClick={() => { setEditingRiskId(risk.id); setEditingRiskName(risk.risk_name); setEditingRiskDescription(risk.risk_description ?? ""); setEditingRiskCategory(risk.risk_category ?? []); setEditingRiskApprovedMitigation(risk.approved_mitigation ?? ""); setEditRiskErrors({ name: false, description: false }); }} className="text-muted-foreground hover:text-foreground transition-colors">
                                         <Pencil className="size-3.5" />
                                       </button>
@@ -1698,7 +1698,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                         {showAddRiskRow && (
                           <>
                             <tr className="bg-muted/10">
-                              <td className={cn("px-4 py-3 text-sm tabular-nums text-crafd-grey-600 align-top", stickyFoot)} style={stickyFootStyle}>{risks.length + 1}.</td>
+                              <td className={cn("px-4 py-3 text-sm tabular-nums text-crafd-grey-600 align-top", stickyFoot)} style={stickyFootStyle}><div className="flex h-8 items-center">{risks.length + 1}.</div></td>
                               <td className={cn("px-4 py-3 align-top", stickyFoot)} style={stickyFootStyle}>
                                 <div className="flex flex-col gap-2">
                                   <Input placeholder={labels.placeholders.riskName} value={newRiskName} onChange={(e) => { setNewRiskName(e.target.value); if (newRiskErrors.name) setNewRiskErrors((p) => ({ ...p, name: false })); }} className={cn("text-sm", newRiskErrors.name && "border-destructive focus-visible:ring-destructive")} autoFocus />
@@ -1720,7 +1720,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                 </div>
                               </td>
                               <td className={cn("px-4 py-3 align-top", stickyFoot)} style={stickyFootStyle}>
-                                <RiskLevelBadge likelihood={newRiskLikelihood} impact={newRiskImpact} />
+                                <div className="flex h-8 items-center"><RiskLevelBadge likelihood={newRiskLikelihood} impact={newRiskImpact} /></div>
                               </td>
                               {/* Mitigation and Actions merged for the draft row: the textarea at full
                                   width, Save / Cancel underneath — so the Actions column keeps its width. */}

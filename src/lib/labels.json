@@ -290,9 +290,12 @@
   "reviewActions": {
     "updateLead": "Update:",
     "updateText": "Resend to partner for review",
+    "updateReportLead": "Resend",
+    "updateReportText": "to partner for review",
     "approveLead": "Approve:",
     "approveProdocText": "Sign the ProDoc",
-    "approveReportText": "Sign the Report"
+    "approveReportLead": "Approve",
+    "approveReportText": "the report"
   },
   "assessment": {
     "min": "Not at all",

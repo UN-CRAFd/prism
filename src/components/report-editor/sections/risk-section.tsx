@@ -263,7 +263,7 @@ export function RiskSection({
                   <tr key={risk.id} className={cn("align-top transition-colors duration-700", risk.id === freshRiskId && "bg-crafd-yellow-100")}>
                     {/* # */}
                     <td className="px-3 py-3 border-t">
-                      <span className="text-sm tabular-nums text-crafd-grey-600">{i + 1}.</span>
+                      <span className="flex h-8 items-center text-sm tabular-nums text-crafd-grey-600">{i + 1}.</span>
                     </td>
 
                     {/* Risk name + description + categories + added-year badge */}
@@ -376,11 +376,13 @@ export function RiskSection({
                     {/* Risk level (admin only): new risks as before; carried-over only once both are set */}
                     {isAdmin && (
                       <td className="px-3 py-3 border-t">
-                        {isNew
-                          ? <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
-                          : (editImpact && levelReady && (
-                              <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
-                            ))}
+                        <div className="flex h-8 items-center">
+                          {isNew
+                            ? <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
+                            : (editImpact && levelReady && (
+                                <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
+                              ))}
+                        </div>
                       </td>
                     )}
 
@@ -403,7 +405,7 @@ export function RiskSection({
                     {hasNewRisk && (
                       <td className="px-3 py-3 border-t border-l">
                         {isNew && !isEditing && (
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex h-8 items-center gap-0.5">
                             <Button
                               variant="ghost"
                               size="icon"
@@ -432,7 +434,7 @@ export function RiskSection({
               {showAddRow && (
                 <tr ref={draftRowRef} className="align-top bg-muted/10">
                   <td className="px-3 py-3 border-t">
-                    <span className="text-sm tabular-nums text-crafd-grey-600">{risks.length + 1}.</span>
+                    <span className="flex h-8 items-center text-sm tabular-nums text-crafd-grey-600">{risks.length + 1}.</span>
                   </td>
                   {/* One full-width form cell spanning every column after the row number
                       (risk + last report + status +

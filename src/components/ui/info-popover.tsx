@@ -148,7 +148,7 @@ export function InfoPopover({
             {meansOfVerification && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{secondaryHeading}</p>
-                <p className="text-sm leading-snug">{meansOfVerification}</p>
+                <p className="text-sm leading-snug whitespace-pre-line">{formatInstruction(meansOfVerification)}</p>
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2, Search, RotateCcw, CheckCircle2, AlertCircle, ChevronRight,
   Plus, Trash2, ArrowUp, ArrowDown,
@@ -111,16 +111,22 @@ export function OptionsEditor() {
     [groups]
   );
 
+  // Which dropdowns match the search is worked out when the SEARCH TEXT changes (or the stored
+  // options finish loading), not on every edit: a dropdown whose option you are editing stays on
+  // screen even if the new text no longer matches. Typing a new search recomputes from the current values.
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
   const visibleGroups = useMemo(() => {
     if (!q) return GROUP_KEYS;
+    const current = groupsRef.current;
     return GROUP_KEYS.filter((k) => {
       const g = baseOptions[k];
       if (g.label.toLowerCase().includes(q) || k.toLowerCase().includes(q)) return true;
-      return (groups[k] ?? []).some(
+      return (current[k] ?? []).some(
         (r) => r.label.toLowerCase().includes(q) || r.value.toLowerCase().includes(q)
       );
     });
-  }, [q, groups]);
+  }, [q, loading]);
 
   const isOpen = (key: string) => !!q || openGroups.has(key);
   const toggle = (key: string) =>

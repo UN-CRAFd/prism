@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2, Search, RotateCcw, CheckCircle2, AlertCircle, ChevronRight, Type,
 } from "lucide-react";
@@ -64,18 +64,34 @@ export function LabelsEditor() {
     [values]
   );
 
+  // Which labels match the search is worked out when the SEARCH TEXT changes (or the stored
+  // values finish loading), not on every edit: a label you are editing stays on screen even
+  // if its new text no longer matches. Typing a new search recomputes from the current values.
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
+  const matchedPaths = useMemo(() => {
+    const current = valuesRef.current;
+    const matched = new Set<string>();
+    for (const l of LEAVES) {
+      if (
+        !q ||
+        l.path.toLowerCase().includes(q) ||
+        l.base.toLowerCase().includes(q) ||
+        (current[l.path] ?? "").toLowerCase().includes(q)
+      ) matched.add(l.path);
+    }
+    return matched;
+  }, [q, loading]);
+
   // Leaves grouped by top-level section, filtered by the search query.
-  const grouped = useMemo(() => {
-    const match = (l: LabelLeaf) =>
-      !q ||
-      l.path.toLowerCase().includes(q) ||
-      l.base.toLowerCase().includes(q) ||
-      (values[l.path] ?? "").toLowerCase().includes(q);
-    return GROUPS.map((group) => ({
-      group,
-      leaves: LEAVES.filter((l) => l.path.split(".")[0] === group && match(l)),
-    })).filter((g) => g.leaves.length > 0);
-  }, [q, values]);
+  const grouped = useMemo(
+    () =>
+      GROUPS.map((group) => ({
+        group,
+        leaves: LEAVES.filter((l) => l.path.split(".")[0] === group && matchedPaths.has(l.path)),
+      })).filter((g) => g.leaves.length > 0),
+    [matchedPaths]
+  );
 
   const isOpen = (group: string) => !!q || openGroups.has(group);
   const toggle = (group: string) =>

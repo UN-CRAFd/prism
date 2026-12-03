@@ -30,6 +30,26 @@ interface AdminComment {
   resolved: boolean;
   partner_addressed: boolean;
   archived?: boolean;
+  body?: string | null;
+  author?: string | null;
+  created_at?: string;
+}
+
+// An entry of /api/partner-feedback (admin list); the Home queue shows the unseen ones.
+interface FeedbackEntry {
+  id: number;
+  created_at: string;
+  seen_at: string | null;
+  what_was_easy: string | null;
+  what_was_hard: string | null;
+  suggestions: string | null;
+  report_id: number | null;
+  partner_short_name: string | null;
+  partner_long_name: string | null;
+  report_data_type: "report" | "prodoc" | "update" | null;
+  report_type: "annual" | "final" | null;
+  report_year: number | null;
+  project_title: string | null;
 }
 
 interface Counts {
@@ -48,8 +68,10 @@ interface QueueRow {
   meta: string;
   overdue?: boolean;
   pill: { label: string; className: string } | null;
-  action: "Review" | "Open" | "Read";
+  action: "Review" | "Open" | "Read" | "View";
   dot: string;
+  /** One-line preview shown under the meta line (feedback answer / comment text). */
+  preview?: string;
 }
 
 const PILL_BASE = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold shrink-0";
@@ -134,13 +156,13 @@ export default function AdminHomePage() {
   const [updates, setUpdates] = useState<Report[]>([]);
   const [prodocs, setProdocs] = useState<Report[]>([]);
   const [comments, setComments] = useState<AdminComment[]>([]);
-  const [unseenFeedback, setUnseenFeedback] = useState(0);
+  const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [greeting, setGreeting] = useState("Good day");
   const [today, setToday] = useState<Date | null>(null);
   const [org, setOrg] = useState("");
   // Pill filter for the Action queue (component state only; reload shows the normal view).
-  const [filter, setFilter] = useState<"review" | "due" | null>(null);
+  const [filter, setFilter] = useState<"review" | "due" | "feedback" | "comments" | null>(null);
 
   useEffect(() => {
     // Client-only, to avoid a hydration mismatch.
@@ -185,10 +207,10 @@ export default function AdminHomePage() {
     }
     load();
 
-    // Unseen partner feedback: its own fetch, so a failure here never touches the others.
-    fetch("/api/partner-feedback?count=unseen")
+    // Unseen partner feedback (seen_at is null): its own fetch, so a failure here never touches the others.
+    fetch("/api/partner-feedback")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { unseen?: number } | null) => setUnseenFeedback(typeof d?.unseen === "number" ? d.unseen : 0))
+      .then((d: FeedbackEntry[] | null) => setFeedback(Array.isArray(d) ? d.filter((f) => f.seen_at === null) : []))
       .catch(() => {});
   }, []);
 
@@ -286,20 +308,6 @@ export default function AdminHomePage() {
 
   // ── Recent edits ──
   const activityRows: QueueRow[] = [
-    ...(unseenFeedback > 0
-      ? [
-          {
-            key: "feedback",
-            href: "/admin/partner-feedback",
-            title: "New partner feedback",
-            partner: "",
-            meta: `${unseenFeedback} unread`,
-            pill: null,
-            action: "Read",
-            dot: "bg-crafd-yellow",
-          } as unknown as QueueRow,
-        ]
-      : []),
     ...recentEdits.map(
       (r): QueueRow => ({
         key: `activity-${r.data_type}-${r.id}`,
@@ -314,9 +322,54 @@ export default function AdminHomePage() {
     ),
   ];
 
+  // ── New partner feedback: one row per unseen entry ──
+  const plainText = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  const feedbackRows: QueueRow[] = feedback.map((f) => {
+    const answer = ([
+      ["What worked well?", f.what_was_easy],
+      ["What was difficult or unclear?", f.what_was_hard],
+      ["What would you improve?", f.suggestions],
+    ] as const).find(([, v]) => v && v.trim());
+    const doc =
+      f.report_id == null || !f.report_data_type
+        ? "General feedback"
+        : `${documentLabel({ data_type: f.report_data_type, report_type: f.report_type, year: f.report_year } as Report)}${f.project_title ? ` – ${f.project_title}` : ""}`;
+    return {
+      key: `feedback-${f.id}`,
+      href: "/admin/partner-feedback",
+      title: f.partner_long_name || shortName(f.partner_short_name) || "Partner",
+      partner: shortName(f.partner_short_name),
+      meta: `${doc}${today ? ` · ${timeAgo(f.created_at)}` : ""}`,
+      preview: answer ? `${answer[0]} ${plainText(answer[1] as string)}` : undefined,
+      pill: null,
+      action: "View",
+      dot: "bg-crafd-yellow",
+    };
+  });
+
+  // ── Open comments: the same set the pill counts (not resolved, not yet addressed) ──
+  const openCommentRows: QueueRow[] = comments
+    .filter((c) => !c.resolved && !c.partner_addressed)
+    .map((c) => {
+      const label = documentLabel({ data_type: c.data_type, report_type: c.report_type, year: c.year } as Report);
+      return {
+        key: `open-comment-${c.id}`,
+        href: "/admin/comments",
+        title: `${c.project_title} — ${label}`,
+        partner: shortName(c.partner_short_name),
+        meta: [shortName(c.partner_short_name), c.section, c.author, c.created_at && today ? timeAgo(c.created_at) : ""]
+          .filter(Boolean)
+          .join(" · "),
+        preview: c.body ? plainText(c.body) : undefined,
+        pill: null,
+        action: "View",
+        dot: "bg-crafd-grey-400",
+      };
+    });
+
   // Organisation filter applies to the queue rows only.
   const orgs = Array.from(
-    new Set([...reviewRows, ...dueRows, ...activityRows].map((r) => r.partner).filter(Boolean))
+    new Set([...reviewRows, ...dueRows, ...activityRows, ...feedbackRows, ...openCommentRows].map((r) => r.partner).filter(Boolean))
   ).sort();
   const inOrg = (r: QueueRow) => !org || r.partner === org;
   const groups = [
@@ -324,19 +377,26 @@ export default function AdminHomePage() {
     { id: "due" as const, title: "Due soon · with partner", rows: dueRows.filter(inOrg) },
   ].filter((g) => !filter || g.id === filter);
   // The pill filters show one group only, so Recent edits is hidden while one is active.
-  const visibleActivity = filter ? [] : activityRows.filter((r) => r.key === "feedback" ? !org : inOrg(r));
-  const allEmpty = groups.every((g) => g.rows.length === 0) && visibleActivity.length === 0;
+  const visibleActivity = filter ? [] : activityRows.filter(inOrg);
+  // Shown after Recent edits in the normal view, or alone when their pill is active.
+  const extraGroups = [
+    { id: "feedback" as const, title: "New partner feedback", rows: feedbackRows.filter(inOrg) },
+    { id: "comments" as const, title: "Open comments", rows: openCommentRows.filter(inOrg) },
+  ].filter((g) => !filter || g.id === filter);
+  const allEmpty =
+    groups.every((g) => g.rows.length === 0) && visibleActivity.length === 0 && extraGroups.every((g) => g.rows.length === 0);
 
   const toReview = reviewRows.length;
   const dueSoon = dueRows.length;
-  const openComments = comments.filter((c) => !c.resolved && !c.partner_addressed).length;
+  const openComments = openCommentRows.length;
+  const unseenFeedback = feedbackRows.length;
   const attention = toReview + dueSoon + (unseenFeedback > 0 ? 1 : 0);
 
-  const pills: { label: string; value: number; red?: boolean; href?: string; filter?: "review" | "due" }[] = [
+  const pills: { label: string; value: number; red?: boolean; filter: "review" | "due" | "feedback" | "comments" }[] = [
     { label: "To review", value: toReview, filter: "review" },
     { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue), filter: "due" },
-    { label: "New partner feedback", value: unseenFeedback, href: "/admin/partner-feedback" },
-    { label: "Open comments", value: openComments, href: "/admin/comments" },
+    { label: "New partner feedback", value: unseenFeedback, filter: "feedback" },
+    { label: "Open comments", value: openComments, filter: "comments" },
   ];
 
   const portfolio = [
@@ -376,6 +436,9 @@ export default function AdminHomePage() {
               r.meta
             )}
           </p>
+          {r.preview && (
+            <p className="text-xs text-crafd-grey-800 mt-0.5 truncate" title={r.preview}>{r.preview}</p>
+          )}
         </div>
         {r.pill && <span className={`${r.pill.className} hidden sm:inline-flex`}>{r.pill.label}</span>}
         <Button
@@ -447,7 +510,7 @@ export default function AdminHomePage() {
           {/* Filter pills: counts of what needs attention; each links to its page or jumps to the queue. */}
           <div className="flex flex-wrap gap-[10px] mb-4">
             {pills.map((t) => {
-              const active = t.filter != null && filter === t.filter;
+              const active = filter === t.filter;
               const cls = cn(
                 "inline-flex items-center gap-[10px] rounded-full border px-[18px] py-[10px] text-[15px] font-semibold text-black cursor-pointer transition-colors",
                 active
@@ -471,14 +534,12 @@ export default function AdminHomePage() {
                   </span>
                 </>
               );
-              return t.href ? (
-                <Link key={t.label} href={t.href} className={cls}>{body}</Link>
-              ) : (
+              return (
                 <button
                   key={t.label}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setFilter(active ? null : (t.filter ?? null))}
+                  onClick={() => setFilter(active ? null : t.filter)}
                   className={cls}
                 >
                   {body}
@@ -528,6 +589,15 @@ export default function AdminHomePage() {
                     {visibleActivity.map(renderRow)}
                   </div>
                 </div>
+              )}
+              {extraGroups.map(
+                (g) =>
+                  g.rows.length > 0 && (
+                    <div key={g.id}>
+                      <div className={header}>{g.title}</div>
+                      <div className="divide-y divide-crafd-grey-100">{g.rows.map(renderRow)}</div>
+                    </div>
+                  )
               )}
             </div>
           )}

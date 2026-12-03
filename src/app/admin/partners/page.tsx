@@ -37,6 +37,21 @@ interface Partner {
 const LOCKED_HINT =
   "Locked after 5 wrong passwords. Edit the partner, click \"Reset password\", then send them the setup link.";
 
+// A project tag that wraps inside its card/cell (max two lines, then "…"); the full title is the tooltip.
+function ProjectTag({ title, label, onOpen }: { title: string; label: string; onOpen: () => void }) {
+  return (
+    <Hint label={title}>
+      <Badge
+        variant="secondary"
+        className="h-auto max-w-full min-w-0 cursor-pointer whitespace-normal break-words text-left text-xs font-normal transition-colors hover:bg-secondary/80"
+        onClick={(e) => { e.stopPropagation(); onOpen(); }}
+      >
+        <span className="line-clamp-2 min-w-0">{label}</span>
+      </Badge>
+    </Hint>
+  );
+}
+
 function LockedBadge() {
   return (
     <Hint label={LOCKED_HINT}>
@@ -403,23 +418,24 @@ export default function PartnersPage() {
                       {p.locked && <LockedBadge />}
                     </span>
                   </TableCell>
-                  <TableCell className="font-medium">{p.long_name || <Dash />}</TableCell>
+                  <TableCell className="font-medium whitespace-normal break-words max-w-[22rem]">
+                    {p.long_name ? <Hint label={p.long_name}><span>{p.long_name}</span></Hint> : <Dash />}
+                  </TableCell>
                   <TableCell className="text-muted-foreground text-xs">{p.mail_account || <Dash />}</TableCell>
                   <TableCell>
                     {p.organization_website
                       ? <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
                           className={cn("inline-flex items-center gap-1 text-xs", LINK_CLASS)}>
                           Link <ExternalLink className="size-3" />
                         </a>
                       : <Dash />}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-normal max-w-[28rem]">
                     {p.projects.length > 0
                       ? <div className="flex flex-wrap gap-1">
                           {p.projects.map((pr) => (
-                            <Badge key={pr.id} variant="secondary" className="text-xs font-normal cursor-pointer hover:bg-secondary/80 transition-colors" onClick={(e) => { e.stopPropagation(); openProjectDoc(pr.project_title, pr.short_name); }}>
-                              {pr.short_name || pr.project_title}
-                            </Badge>
+                            <ProjectTag key={pr.id} title={pr.project_title} label={pr.short_name || pr.project_title} onOpen={() => openProjectDoc(pr.project_title, pr.short_name)} />
                           ))}
                         </div>
                       : <Dash />}
@@ -429,7 +445,7 @@ export default function PartnersPage() {
                       <Hint label="Copy setup link">
                         <button aria-label="Copy setup link"
                           type="button"
-                          onClick={() => handleCopySetupLink(p.id)}
+                          onClick={(e) => { e.stopPropagation(); handleCopySetupLink(p.id); }}
                           className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors"
                         >
                           <Link2 className="size-4" />
@@ -449,10 +465,12 @@ export default function PartnersPage() {
                 <div className="bg-muted w-24 flex-shrink-0 flex items-center justify-center p-3">
                   <PartnerLogo shortName={p.short_name} />
                 </div>
-                <div className="flex-1 flex flex-col gap-2 p-5">
+                <div className="flex-1 min-w-0 flex flex-col gap-2 p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-base font-semibold leading-snug line-clamp-2">{p.long_name || "—"}</p>
+                      <Hint label={p.long_name ?? undefined}>
+                        <p className="text-base font-semibold leading-snug line-clamp-2 break-words">{p.long_name || "—"}</p>
+                      </Hint>
                       {p.locked && <div className="mt-1"><LockedBadge /></div>}
                     </div>
                     <div className="flex items-center gap-1">
@@ -471,6 +489,7 @@ export default function PartnersPage() {
                   <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
                     {p.organization_website && (
                       <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
                         className={cn("inline-flex items-center gap-1.5 w-fit", LINK_CLASS)}>
                         <ExternalLink className="size-3" />
                         Website
@@ -480,9 +499,7 @@ export default function PartnersPage() {
                   {p.projects.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {p.projects.map((pr) => (
-                        <Badge key={pr.id} variant="secondary" className="text-xs font-normal cursor-pointer hover:bg-secondary/80 transition-colors" onClick={(e) => { e.stopPropagation(); openProjectDoc(pr.project_title, pr.short_name); }}>
-                          {pr.short_name || pr.project_title}
-                        </Badge>
+                        <ProjectTag key={pr.id} title={pr.project_title} label={pr.short_name || pr.project_title} onOpen={() => openProjectDoc(pr.project_title, pr.short_name)} />
                       ))}
                     </div>
                   )}

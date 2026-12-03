@@ -13,9 +13,8 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { CircleCheck, Download, Info, Loader2, Plus, Trash2, X } from "lucide-react";
+import { CircleCheck, Download, Loader2, Plus, Trash2, X } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import { useReadOnly } from "@/components/ui/read-only-context";
@@ -978,31 +977,20 @@ export function SectionTableEditor({
             {fields.map((f) => (
               <Fragment key={f.key}>
               <th className={cn("text-left px-4 py-3", HEAD_BG, HEAD_COLOR, HEAD_TEXT, f.headClass, f.spanCols && "whitespace-nowrap overflow-visible")}>
-                {/* Photo columns collect images — surface the CRAF'd image standards
-                    behind an info icon so contributors upload/label them correctly. */}
-                {f.type === "photo" || f.type === "testimonial-photos" ? (
-                  <span className="inline-flex items-center gap-1">
-                    <span>{f.header}{f.required && <RequiredMark />}</span>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="size-3.5 flex-shrink-0 cursor-help text-muted-foreground/70" aria-label="Image standards" />
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs whitespace-normal font-normal normal-case leading-relaxed">
-                        {labels.common.imageStandards}
-                      </TooltipContent>
-                    </Tooltip>
-                  </span>
-                ) : (
-                  <>
-                    {f.header}{f.required && <RequiredMark />}
-                    {/* The column's instruction / example, behind an info icon. */}
-                    {f.remark && (
-                      <span className="ml-1.5 inline-block align-middle">
-                        <InfoPopover description={f.remark} triggerTitle={f.header} descriptionHeading={labels.common.aboutColumn} />
-                      </span>
-                    )}
-                  </>
-                )}
+                {f.header}{f.required && <RequiredMark />}
+                {/* The column's instruction / example, behind an info icon. Photo columns
+                    append the CRAF'd image standards (after the column's own remark, if any). */}
+                {(() => {
+                  const isPhoto = f.type === "photo" || f.type === "testimonial-photos";
+                  const description = isPhoto
+                    ? [f.remark, labels.common.imageStandards].filter(Boolean).join("\n\n")
+                    : f.remark;
+                  return description ? (
+                    <span className="ml-1.5 inline-block align-middle">
+                      <InfoPopover description={description} triggerTitle={f.header} descriptionHeading={labels.common.aboutColumn} />
+                    </span>
+                  ) : null;
+                })()}
               </th>
               {f.spanCols?.map((c, ci) => (
                 <th key={ci} aria-hidden className={cn("px-4 py-3", HEAD_BG, c)} />

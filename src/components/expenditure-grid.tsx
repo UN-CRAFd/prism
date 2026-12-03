@@ -25,7 +25,7 @@ import { usePastYears, PastYearChips } from "@/components/report-editor/past-yea
 import { Hint } from "@/components/ui/hint";
 import { Textarea } from "@/components/ui/textarea";
 import { WordCounter } from "@/components/ui/word-counter";
-import { CollapsedTextarea, CollapsedText } from "@/components/ui/collapsed-textarea";
+import { CollapsedTextarea } from "@/components/ui/collapsed-textarea";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Expenditure reporting grid. Stored inputs are approved annual budgets (admin),
@@ -146,7 +146,7 @@ function AmountInput({
 // written down once.
 type FrozenKey = "cat" | "app" | "exp" | "diff" | "prop";
 const FCOL_WIDTH: Record<FrozenKey, number> = {
-  cat: 240, app: 130, exp: 130, diff: 120, prop: 140,
+  cat: 192, app: 130, exp: 130, diff: 120, prop: 140,
 };
 const PLAIN_COLS: FrozenKey[] = ["cat", "app", "exp", "diff"];
 const PROPOSED_COLS: FrozenKey[] = [...PLAIN_COLS, "prop"];
@@ -177,6 +177,11 @@ const EXTENSION_CELL = "bg-crafd-yellow-100";
 // A collapsed border vanishes under a sticky cell; redraw it with an inset shadow.
 const HEAD_SHADOW = `inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // bottom
 const HEAD_SHADOW_L = `inset 1px 0 0 ${HEAD_DIVIDER_COLOR}, inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // left + bottom
+// Category labels read as row headers (bold, dark grey, tinted background), so they
+// stand apart from the amounts and descriptions the partner types in. Opaque
+// (grey-100 at 50% on white): the report grid freezes this column, and a
+// translucent tint would let the scrolling year columns show through.
+const CATEGORY_BG = "bg-[#f3f3f3]";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Partner editor — enter the current report year's expenditure + comments
@@ -465,7 +470,6 @@ export function ExpenditurePartnerEditor({
 
   // ── Which version of the page this is ──────────────────────────────────────
   const isUpdate = data.isUpdate === true;
-  const noteByCat = new Map((data.categoryNotes ?? []).map((n) => [n.category_id, n.description?.trim() ?? ""]));
   const toDate = data.currentYearToDate === true;
   const showProposed = data.proposedBudget === true;
   // Budget revision: the requested total is ALWAYS computed — spent so far +
@@ -677,7 +681,7 @@ export function ExpenditurePartnerEditor({
       return (
         <tr className={cn("border-t", bg, strong && "font-semibold", flag === "error" && "text-red-900", flag === "warn" && "text-crafd-grey-800")}>
           {labelCell}
-          <td className={cn("border-l border-t", bg)} />
+          {isUpdate && <td className={cn("border-l border-t", bg)} />}
           <td className={cn("px-3 py-2 text-right border-l border-t", bg)}><Num value={approvedT} kind="approved" /></td>
           {expInput ? (
             <td className="px-1 py-1 text-right border-t bg-crafd-yellow/10">
@@ -705,7 +709,7 @@ export function ExpenditurePartnerEditor({
             </Hint>
           </>
         )}
-        <td className={cn("border-l border-t", bg)} />
+        {isUpdate && <td className={cn("border-l border-t", bg)} />}
         {columnYears.map((y) => {
           const ap = approvedYear(y);
           // Estimated year: approved | estimated | difference. The ISC row's
@@ -820,7 +824,7 @@ export function ExpenditurePartnerEditor({
                 return (
                   <>
                     <th style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left border-r", base, HEAD_BG, fillHeight && "sticky")}>Budget categories</th>
-                    <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>Description</th>
+                    {isUpdate && <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>Description</th>}
                     <th style={stick} className={cn("text-right border-l min-w-[130px]", base, HEAD_BG)}>Approved budget</th>
                     <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? "Expenditure (to date)" : "Expenditure"}</th>
                     <th style={stick} className={cn("text-right border-l min-w-[120px]", base, HEAD_BG)}>Difference</th>
@@ -833,6 +837,7 @@ export function ExpenditurePartnerEditor({
           <tr className="text-xs" ref={headRowRef}>
             <th rowSpan={2} style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left px-3 py-2 border-r border-b align-bottom", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "sticky")}>Budget categories</th>
             <th colSpan={showProposed ? 4 : 3} style={fillHeight ? { position: "sticky", top: 0, zIndex: 30 } : undefined} className={cn("px-2 py-2 text-center border-r border-b", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "h-8")}>Total</th>
+            {isUpdate && (
             <th
               rowSpan={2}
               className={cn(
@@ -846,6 +851,7 @@ export function ExpenditurePartnerEditor({
             >
               Description
             </th>
+            )}
             {/* nowrap: a year label that wrapped would make this row taller
                 than the row below expects, and the two would overlap. */}
             {columnYears.map((y) => (
@@ -901,7 +907,7 @@ export function ExpenditurePartnerEditor({
             const overspent = isUpdate && over > 0.005;
             return (
               <tr key={c.id}>
-                <td style={L.fz("cat")} className="px-3 py-2 border-r border-t bg-card">
+                <td style={L.fz("cat")} className={cn("px-3 py-2 border-r border-t align-top font-semibold text-crafd-grey-800", CATEGORY_BG)}>
                   <Hint label={
                       overspent
                         ? autoRequested
@@ -914,7 +920,7 @@ export function ExpenditurePartnerEditor({
                         : undefined
                     }>
                     <span
-                      className="inline-flex items-center gap-1"
+                      className="inline-flex items-start gap-1"
                     >
                       {overspent && <AlertTriangle className="size-3.5 shrink-0 text-crafd-yellow-900" aria-hidden />}
                       {c.name}
@@ -934,13 +940,7 @@ export function ExpenditurePartnerEditor({
                         />
                         <WordCounter value={edits[c.id]?.comment} limitKey="expenditure_entries.comment" />
                       </td>
-                    ) : (
-                      // Project report: the description is the one approved in the
-                      // project document, shown read-only.
-                      <td className="px-2 py-2 border-l border-t bg-card w-[280px] min-w-[280px] max-w-[280px] text-xs whitespace-pre-wrap align-top">
-                        <CollapsedText text={noteByCat.get(c.id) || "—"} />
-                      </td>
-                    )}
+                    ) : null}
                     <td className="px-2 py-2 text-right border-l border-t"><Num value={approvedT} kind="strong" /></td>
                     <td className="px-1 py-1 text-right border-t bg-crafd-yellow/10">
                       <AmountInput
@@ -981,13 +981,7 @@ export function ExpenditurePartnerEditor({
                     />
                     <WordCounter value={edits[c.id]?.comment} limitKey="expenditure_entries.comment" />
                   </td>
-                ) : (
-                  // Project report: the description is the one approved in the
-                  // project document, shown read-only.
-                  <td className="px-2 py-2 border-l border-t bg-card w-[280px] min-w-[280px] max-w-[280px] text-xs whitespace-pre-wrap align-top">
-                    <CollapsedText text={noteByCat.get(c.id) || "—"} />
-                  </td>
-                )}
+                ) : null}
                   </>
                 )}
                 {!singleYear && columnYears.map((y) => {
@@ -1491,7 +1485,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className={cn("border-b", HEAD_BG)}>
-                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 min-w-[220px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Budget categories</th>
+                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 w-48 min-w-[180px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Budget categories</th>
                   <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Total budgets</th>
                   <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-left border-l min-w-[200px] w-72", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Description</th>
                   {years.map((y) => (
@@ -1502,8 +1496,8 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
               <tbody>
                 {categories.map((c) => (
                   <tr key={c.id} className="border-t hover:bg-muted/10">
-                    <td className="px-3 py-2 border-r">
-                      <span className="inline-flex items-center gap-1">
+                    <td className={cn("px-3 py-2 border-r w-48 align-top font-semibold text-crafd-grey-800", CATEGORY_BG)}>
+                      <span className="inline-flex items-start gap-1">
                         {c.name}
                         <InfoPopover description={(labels.expenditure.categoryDescriptions as Record<string, string | undefined>)[c.name]} triggerTitle="Category description" descriptionHeading="About this category" />
                       </span>

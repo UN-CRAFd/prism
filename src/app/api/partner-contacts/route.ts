@@ -9,8 +9,8 @@ import { logger } from "@/lib/logger";
 //                       editors) that the caller may see, each tagged with its
 //                       owning partner. Used by the prodoc contact picker.
 //   GET               → all contacts with partner context (admin view)
-//   POST { partner_id, name, organization, job_title, email }
-//   PATCH { id, name, organization, job_title, email }
+//   POST { partner_id, name, organization, job_title, email } — all five required (400 if empty)
+//   PATCH { id, name, organization, job_title, email } — all four fields required (400 if empty)
 //   DELETE ?id=
 
 
@@ -138,8 +138,10 @@ export async function POST(req: NextRequest) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const organization = typeof body.organization === "string" ? body.organization.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
+  const jobTitle = typeof body.job_title === "string" ? body.job_title.trim() : "";
   if (!partnerId) return NextResponse.json({ error: "partner_id is required" }, { status: 400 });
   if (!name) return NextResponse.json({ error: "name is required" }, { status: 400 });
+  if (!jobTitle) return NextResponse.json({ error: "Job title is required." }, { status: 400 });
   if (!organization) return NextResponse.json({ error: "Organisation is required." }, { status: 400 });
   if (organization.length > 200) return NextResponse.json({ error: "Organisation must be 200 characters or fewer." }, { status: 400 });
   if (!email) return NextResponse.json({ error: "Email is required." }, { status: 400 });
@@ -160,7 +162,7 @@ export async function POST(req: NextRequest) {
       `INSERT INTO reporting_platform.partner_contacts (partner_id, name, organization, job_title, email, sort_order)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [partnerId, name, organization, body.job_title ?? null, email, nextOrder]
+      [partnerId, name, organization, jobTitle, email, nextOrder]
     );
     return NextResponse.json(rows[0], { status: 201 });
   } catch (err) {
@@ -180,16 +182,15 @@ export async function PATCH(req: NextRequest) {
   const { id } = body;
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
+  const patchName = typeof body.name === "string" ? body.name.trim() : "";
+  const patchJobTitle = typeof body.job_title === "string" ? body.job_title.trim() : "";
+  const patchEmail = typeof body.email === "string" ? body.email.trim() : "";
   const patchOrganization = typeof body.organization === "string" ? body.organization.trim() : "";
+  if (!patchName) return NextResponse.json({ error: "Name is required." }, { status: 400 });
+  if (!patchJobTitle) return NextResponse.json({ error: "Job title is required." }, { status: 400 });
+  if (!patchEmail) return NextResponse.json({ error: "Email is required." }, { status: 400 });
   if (!patchOrganization) return NextResponse.json({ error: "Organisation is required." }, { status: 400 });
   if (patchOrganization.length > 200) return NextResponse.json({ error: "Organisation must be 200 characters or fewer." }, { status: 400 });
-
-  // Only validate and update email when the client explicitly sends it as a string.
-  // null / absent → leave the existing DB value alone.
-  const emailProvided = typeof body.email === "string";
-  if (emailProvided && !(body.email as string).trim()) {
-    return NextResponse.json({ error: "Email is required." }, { status: 400 });
-  }
 
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
@@ -197,14 +198,8 @@ export async function PATCH(req: NextRequest) {
   if (gate) return gate;
 
   try {
-    const updateFields = ["name", "organization", "job_title", ...(emailProvided ? ["email"] : [])];
-    const values = [
-      typeof body.name === "string" ? body.name.trim() : body.name ?? null,
-      patchOrganization,
-      body.job_title ?? null,
-      ...(emailProvided ? [(body.email as string).trim()] : []),
-      id,
-    ];
+    const updateFields = ["name", "organization", "job_title", "email"];
+    const values = [patchName, patchOrganization, patchJobTitle, patchEmail, id];
     const setClause = updateFields.map((f, i) => `${f} = $${i + 1}`).join(", ");
     const rows = await query(
       `UPDATE reporting_platform.partner_contacts

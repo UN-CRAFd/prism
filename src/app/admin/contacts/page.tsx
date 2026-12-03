@@ -20,12 +20,14 @@ import {
   FilterBar, SearchInput,
 } from "@/components/admin/shared";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
-import { shortName } from "@/lib/utils";
+import { cn, shortName } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { CONTACT_ROLES } from "@/lib/contact-roles";
 import { Hint } from "@/components/ui/hint";
 
 const NONE = "none";
+// Table cells default to nowrap; let them wrap (and break long emails / names) instead of overflowing.
+const WRAP = "whitespace-normal break-words [overflow-wrap:anywhere] min-w-0";
 const g = labels.generalInfo;
 
 interface Partner {
@@ -61,6 +63,9 @@ interface PartnerContact {
   partner_long_name: string | null;
 }
 
+const CONTACT_ERROR_MSG = "Fill in all fields to save this contact.";
+const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
+
 export default function ContactsPage() {
   const [contacts, setContacts] = useState<PartnerContact[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
@@ -90,6 +95,8 @@ export default function ContactsPage() {
   const [organization, setOrganization] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [email, setEmail] = useState("");
+  // Set after a failed Save: empty required fields get a red outline until filled.
+  const [showErrors, setShowErrors] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,7 +124,7 @@ export default function ContactsPage() {
 
   function resetForm() {
     setPartnerId(""); setName(""); setOrganization(""); setJobTitle(""); setEmail("");
-    setEditId(null); setShowForm(false); setFormError(null);
+    setEditId(null); setShowForm(false); setFormError(null); setShowErrors(false);
   }
 
   function startEdit(c: PartnerContact) {
@@ -126,19 +133,18 @@ export default function ContactsPage() {
     setOrganization(c.organization || "");
     setJobTitle(c.job_title || "");
     setEmail(c.email || "");
-    setEditId(c.id); setShowForm(true); setFormError(null);
+    setEditId(c.id); setShowForm(true); setFormError(null); setShowErrors(false);
   }
 
   async function handleSubmit() {
-    if (!partnerId) { setFormError("Please select a partner"); return; }
-    if (!name.trim()) { setFormError("Name is required"); return; }
-    if (!organization.trim()) { setFormError("Organisation is required"); return; }
-    if (!email.trim()) { setFormError("Email is required"); return; }
+    if (!partnerId || !name.trim() || !organization.trim() || !jobTitle.trim() || !email.trim()) {
+      setShowErrors(true); setFormError(CONTACT_ERROR_MSG); return;
+    }
     setSaving(true); setFormError(null);
     try {
       const body = editId
-        ? { id: editId, name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim() || null, email: email.trim() || null }
-        : { partner_id: Number(partnerId), name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim() || null, email: email.trim() || null };
+        ? { id: editId, name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim(), email: email.trim() }
+        : { partner_id: Number(partnerId), name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim(), email: email.trim() };
       const res = await fetch("/api/partner-contacts", {
         method: editId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -251,7 +257,7 @@ export default function ContactsPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Field label="Partner" required>
                 <Select value={partnerId} onValueChange={setPartnerId} disabled={!!editId}>
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Select partner." /></SelectTrigger>
+                  <SelectTrigger className={cn("w-full", showErrors && !partnerId && ERR_INPUT)}><SelectValue placeholder="Select partner." /></SelectTrigger>
                   <SelectContent>
                     {partners.map((p) => (
                       <SelectItem key={p.id} value={String(p.id)}>
@@ -262,16 +268,16 @@ export default function ContactsPage() {
                 </Select>
               </Field>
               <Field label="Name" required>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
+                <Input value={name} className={cn(showErrors && !name.trim() && ERR_INPUT)} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
               </Field>
               <Field label="Organisation" required>
-                <Input value={organization} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
+                <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
               </Field>
-              <Field label="Job title">
-                <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Project Lead" />
+              <Field label="Job title" required>
+                <Input value={jobTitle} className={cn(showErrors && !jobTitle.trim() && ERR_INPUT)} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Project Lead" />
               </Field>
               <Field label="Email" required>
-                <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.org" type="email" />
+                <Input value={email} className={cn(showErrors && !email.trim() && ERR_INPUT)} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.org" type="email" />
               </Field>
             </div>
 
@@ -290,18 +296,18 @@ export default function ContactsPage() {
                   <p className="text-sm text-muted-foreground">Not linked to any projects yet.</p>
                 ) : (
                   <div className="rounded-lg border overflow-hidden">
-                    <Table>
+                    <Table className="table-fixed">
                       <TableHeader>
                         <TableRow>
                           <TableHead>Project</TableHead>
-                          <TableHead className="w-72">{g.columns.roles}</TableHead>
+                          <TableHead className="w-[40%]">{g.columns.roles}</TableHead>
                           <TableHead className="w-12" />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {editLinks.map((l) => (
                           <TableRow key={l.id}>
-                            <TableCell className="font-medium">{l.project_short_name || l.project_title}</TableCell>
+                            <TableCell className={cn(WRAP, "font-medium")}>{l.project_short_name || l.project_title}</TableCell>
                             <TableCell>
                               <MultiSelect
                                 staticItems={CONTACT_ROLES}
@@ -309,7 +315,8 @@ export default function ContactsPage() {
                                 onChange={(v) => patchProjectLink(l.id, { roles: v.length ? v.join("|") : null })}
                                 placeholder="No roles"
                                 triggerDisplay="text"
-                                className="h-8 text-sm"
+                                wrapText
+                                className="h-auto min-h-8 py-1 text-left text-sm"
                               />
                             </TableCell>
                             <TableCell className="text-right">
@@ -351,12 +358,12 @@ export default function ContactsPage() {
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[20%]">Name</TableHead>
+                  <TableHead className="w-[16%]">Name</TableHead>
                   <TableHead className="w-[18%]">Organisation</TableHead>
-                  <TableHead className="w-[14%]">Job title</TableHead>
-                  <TableHead className="w-[20%]">Email</TableHead>
-                  <TableHead>Projects</TableHead>
-                  <TableHead className="w-20" />
+                  <TableHead className="w-[16%]">Job title</TableHead>
+                  <TableHead className="w-[18%]">Email</TableHead>
+                  <TableHead className="w-[24%]">Projects</TableHead>
+                  <TableHead className="w-[8%]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -381,13 +388,13 @@ export default function ContactsPage() {
                       </TableRow>
                       {!isCollapsed && g.rows.map((c) => (
                         <TableRow key={c.id}>
-                          <TableCell className="font-medium">{c.name}</TableCell>
-                          <TableCell className="text-muted-foreground text-xs">{c.organization || <Dash />}</TableCell>
-                          <TableCell className="text-muted-foreground text-xs">{c.job_title || <Dash />}</TableCell>
-                          <TableCell className="text-muted-foreground text-xs break-all">
+                          <TableCell className={cn(WRAP, "font-medium")}>{c.name}</TableCell>
+                          <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.organization || <Dash />}</TableCell>
+                          <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.job_title || <Dash />}</TableCell>
+                          <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>
                             {c.email ? <a href={`mailto:${c.email}`} className="text-blue-600 hover:underline">{c.email}</a> : <Dash />}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className={WRAP}>
                             {(() => {
                               const cl = links.filter((l) => l.contact_id === c.id);
                               if (cl.length === 0) return <Dash />;
@@ -395,7 +402,7 @@ export default function ContactsPage() {
                                 <div className="flex flex-wrap gap-1">
                                   {cl.map((l) => (
                                     <Hint key={l.id} label={l.roles ?? undefined}>
-                                      <Badge variant="outline" className="text-xs font-normal">
+                                      <Badge variant="outline" className="h-auto max-w-full whitespace-normal break-words text-left text-xs font-normal">
                                         {l.project_short_name || l.project_title}
                                       </Badge>
                                     </Hint>

@@ -38,6 +38,8 @@ export function Combobox({
   value,
   onChange,
   onBlur,
+  skipChangeOnSelect,
+  inputClassName,
 }: {
   items: ComboboxItem[];
   placeholder?: string;
@@ -54,6 +56,11 @@ export function Combobox({
   value?: string;
   onChange?: (value: string) => void;
   onBlur?: () => void;
+  // Controlled mode only: when true, selecting an item calls onSelect but does NOT
+  // call onChange(item.label), so the caller decides what the input shows.
+  skipChangeOnSelect?: boolean;
+  // Extra classes for the <input> itself (e.g. to match a compact row height).
+  inputClassName?: string;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -111,7 +118,7 @@ export function Combobox({
   function choose(item: ComboboxItem) {
     onSelect?.(item);
     if (controlled) {
-      onChange?.(item.label);
+      if (!skipChangeOnSelect) onChange?.(item.label);
     } else {
       setQuery("");
     }
@@ -147,7 +154,7 @@ export function Combobox({
           }}
           placeholder={placeholder}
           disabled={disabled}
-          className="pl-8 pr-8 text-sm"
+          className={cn("pl-8 pr-8 text-sm", inputClassName)}
         />
         {busy && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 size-3.5 animate-spin text-muted-foreground" />}
       </div>

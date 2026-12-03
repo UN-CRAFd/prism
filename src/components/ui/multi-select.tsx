@@ -25,6 +25,7 @@ export function MultiSelect({
   className,
   disabled,
   triggerDisplay = "chips",
+  wrapText = false,
 }: {
   optionKey?: string;
   staticItems?: readonly string[];
@@ -34,6 +35,9 @@ export function MultiSelect({
   className?: string;
   disabled?: boolean;
   triggerDisplay?: "chips" | "text";
+  // With triggerDisplay="text": wrap the text onto several lines instead of
+  // truncating it (pair with a className like "h-auto min-h-8" so the trigger can grow).
+  wrapText?: boolean;
 }) {
   const items = staticItems
     ? staticItems.map((s) => ({ value: s, label: s }))
@@ -60,7 +64,7 @@ export function MultiSelect({
         )}
       >
         {triggerDisplay === "text" ? (
-          <span className={cn("flex-1 min-w-0 truncate text-left", value.length === 0 && "text-muted-foreground")}>
+          <span className={cn("flex-1 min-w-0 text-left", wrapText ? "whitespace-normal break-words" : "truncate", value.length === 0 && "text-muted-foreground")}>
             {value.length === 0
               ? placeholder
               : value.map((v) => items.find((it) => it.value === v)?.label ?? v).join(", ")}

@@ -13,6 +13,7 @@ import {
   Field, LoadingState, ErrorBanner, FormShell, HoverActions, PageHeader,
 } from "@/components/admin/shared";
 import labels from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
 interface Partner {
   id: number;
@@ -31,6 +32,9 @@ interface PartnerContact {
   projects?: { project_id: number; project_title: string; project_short_name: string | null; roles: string | null }[];
 }
 
+const CONTACT_ERROR_MSG = "Fill in all fields to save this contact.";
+const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
+
 export default function PartnerContactsPage() {
   const { user } = useAuth();
 
@@ -48,6 +52,8 @@ export default function PartnerContactsPage() {
   const [organization, setOrganization] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [email, setEmail] = useState("");
+  // Set after a failed Save: empty required fields get a red outline until filled.
+  const [showErrors, setShowErrors] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -83,7 +89,7 @@ export default function PartnerContactsPage() {
 
   function resetForm() {
     setName(""); setOrganization(""); setJobTitle(""); setEmail("");
-    setEditId(null); setShowForm(false); setFormError(null);
+    setEditId(null); setShowForm(false); setFormError(null); setShowErrors(false);
   }
 
   function startEdit(c: PartnerContact) {
@@ -91,19 +97,19 @@ export default function PartnerContactsPage() {
     setOrganization(c.organization || "");
     setJobTitle(c.job_title || "");
     setEmail(c.email || "");
-    setEditId(c.id); setShowForm(true); setFormError(null);
+    setEditId(c.id); setShowForm(true); setFormError(null); setShowErrors(false);
   }
 
   async function handleSubmit() {
-    if (!name.trim()) { setFormError("Name is required"); return; }
-    if (!organization.trim()) { setFormError("Organisation is required"); return; }
-    if (!email.trim()) { setFormError("Email is required"); return; }
+    if (!name.trim() || !organization.trim() || !jobTitle.trim() || !email.trim()) {
+      setShowErrors(true); setFormError(CONTACT_ERROR_MSG); return;
+    }
     if (!editId && partnerId == null) { setFormError("Organization not loaded yet"); return; }
     setSaving(true); setFormError(null);
     try {
       const body = editId
-        ? { id: editId, name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim() || null, email: email.trim() || null }
-        : { partner_id: partnerId, name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim() || null, email: email.trim() || null };
+        ? { id: editId, name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim(), email: email.trim() }
+        : { partner_id: partnerId, name: name.trim(), organization: organization.trim(), job_title: jobTitle.trim(), email: email.trim() };
       const res = await fetch("/api/partner-contacts", {
         method: editId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -181,16 +187,16 @@ export default function PartnerContactsPage() {
           >
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Field label="Name" required>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
+                <Input value={name} className={cn(showErrors && !name.trim() && ERR_INPUT)} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
               </Field>
               <Field label="Organisation" required>
-                <Input value={organization} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
+                <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
               </Field>
-              <Field label="Job title">
-                <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Project Lead" />
+              <Field label="Job title" required>
+                <Input value={jobTitle} className={cn(showErrors && !jobTitle.trim() && ERR_INPUT)} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Project Lead" />
               </Field>
               <Field label="Email" required>
-                <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.org" type="email" />
+                <Input value={email} className={cn(showErrors && !email.trim() && ERR_INPUT)} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.org" type="email" />
               </Field>
             </div>
           </FormShell>

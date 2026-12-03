@@ -110,6 +110,21 @@ function joinName(first: string, last: string): string {
   return [first.trim(), last.trim()].filter(Boolean).join(" ");
 }
 
+// Every contact field except roles is mandatory. Returns which ones are empty.
+interface ContactFields { first: string; last: string; jobTitle: string; email: string; org: string }
+function missingContactFields(f: ContactFields) {
+  return {
+    first: !f.first.trim(),
+    last: !f.last.trim(),
+    jobTitle: !f.jobTitle.trim(),
+    email: !f.email.trim(),
+    org: !f.org.trim(),
+  };
+}
+const anyMissing = (m: ReturnType<typeof missingContactFields>) => Object.values(m).some(Boolean);
+const CONTACT_ERROR_MSG = "Fill in all fields to save this contact.";
+const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
+
 // Parses a user-entered amount in US format (commas = thousands separators,
 // period = decimal). Strips commas then parses. Returns NaN for empty/invalid input.
 function parseAmount(s: string): number {
@@ -170,12 +185,17 @@ export function GeneralInfoAdminEditor({
   // one currently selected in the add-contact "belongs to" picker.
 
   const [addingContact, setAddingContact] = useState(false);
-  const [pendingContactName, setPendingContactName] = useState<string | null>(null);
-  const [pendingContactEmail, setPendingContactEmail] = useState("");
-  const [pendingContactOrg, setPendingContactOrg] = useState("");
-  const [pendingContactJobTitle, setPendingContactJobTitle] = useState("");
-  const [pendingContactRoles, setPendingContactRoles] = useState<string[]>([]);
-  const [pendingContactErrors, setPendingContactErrors] = useState({ name: false, email: false, organisation: false });
+  const [pendingFirst, setPendingFirst] = useState("");
+  const [pendingLast, setPendingLast] = useState("");
+  const [pendingJobTitle, setPendingJobTitle] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [pendingOrg, setPendingOrg] = useState("");
+  const [pendingRoles, setPendingRoles] = useState<string[]>([]);
+  // Set when an existing contact was picked from the First name suggestions: Save links it.
+  const [pendingExistingId, setPendingExistingId] = useState<number | null>(null);
+  const [pendingShowErrors, setPendingShowErrors] = useState(false);
+  // Edit mode (pencil): show red outlines after a failed Done / row switch.
+  const [editShowErrors, setEditShowErrors] = useState(false);
   const [showAddContactRow, setShowAddContactRow] = useState(false);
   const [participatingOrgs, setParticipatingOrgs] = useState<OrgRow[]>([]);
   const [implementingOrgs, setImplementingOrgs] = useState<OrgRow[]>([]);
@@ -434,83 +454,68 @@ export function GeneralInfoAdminEditor({
     return created;
   }
 
-  async function handleContactSelect(item: ComboboxItem) {
-    setAddingContact(true); setError(null);
-    try {
-      const linked = await linkContact(item.id);
-      if (linked) {
-        const linkAnchorId = linked.id;
-        const contactId = item.id;
-        pushCommand({
-          undo: async () => {
-            const liveId = resolveId(contactLinkAliasRef.current, linkAnchorId);
-            const r = await fetch(`/api/project-contacts?id=${liveId}`, { method: "DELETE" });
-            if (!r.ok) { setError("Failed to undo contact link"); return; }
-            setContacts((prev) => prev.filter((c) => c.id !== liveId));
-          },
-          redo: async () => {
-            const r = await fetch("/api/project-contacts", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ project_id: projectId, contact_id: contactId }),
-            });
-            if (!r.ok) { setError("Failed to redo contact link"); return; }
-            const recreated: ProjectContact = await r.json();
-            contactLinkAliasRef.current.set(resolveId(contactLinkAliasRef.current, linkAnchorId), recreated.id);
-            setContacts((prev) => [...prev, recreated]);
-          },
-        });
-      }
-      setShowAddContactRow(false);
-    } finally { setAddingContact(false); }
+  function resetPendingContact() {
+    setPendingFirst(""); setPendingLast(""); setPendingJobTitle(""); setPendingEmail(""); setPendingOrg("");
+    setPendingRoles([]); setPendingExistingId(null); setPendingShowErrors(false);
+  }
+
+  function openAddContact() {
+    resetPendingContact();
+    setError(null);
+    setShowAddContactRow(true);
   }
 
   function cancelAddContact() {
-    setPendingContactName(null);
-    setPendingContactEmail("");
-    setPendingContactOrg("");
-    setPendingContactJobTitle("");
-    setPendingContactRoles([]);
-    setPendingContactErrors({ name: false, email: false, organisation: false });
+    resetPendingContact();
     setShowAddContactRow(false);
   }
 
-  function handleContactCreate(name: string) {
-    setPendingContactName(name);
-    setPendingContactEmail("");
-    setPendingContactOrg("");
-    setPendingContactJobTitle("");
-    setPendingContactRoles([]);
-    setPendingContactErrors({ name: false, email: false, organisation: false });
-    setError(null);
+  // Picking a suggestion fills the identity fields from the existing contact.
+  function selectExistingContact(item: ComboboxItem) {
+    const oc = orgContacts.find((o) => o.id === item.id);
+    if (!oc) return;
+    const { first, last } = splitName(oc.name);
+    setPendingFirst(first); setPendingLast(last);
+    setPendingJobTitle(oc.job_title ?? ""); setPendingEmail(oc.email ?? ""); setPendingOrg(oc.organization ?? "");
+    setPendingExistingId(oc.id);
+    setPendingShowErrors(false);
+  }
+
+  function clearExistingContact() {
+    resetPendingContact();
   }
 
   async function commitPendingContact() {
-    const errs = {
-      name: !pendingContactName?.trim(),
-      email: !pendingContactEmail.trim(),
-      organisation: !pendingContactOrg.trim(),
-    };
-    if (errs.name || errs.email || errs.organisation) { setPendingContactErrors(errs); return; }
-    if (!pendingContactName) return;
+    const existingId = pendingExistingId;
+    // A picked existing contact is only linked, so there is nothing new to validate.
+    if (existingId == null) {
+      const missing = missingContactFields({ first: pendingFirst, last: pendingLast, jobTitle: pendingJobTitle, email: pendingEmail, org: pendingOrg });
+      if (anyMissing(missing)) { setPendingShowErrors(true); return; }
+    }
     const owningPartnerId = partnerId;
-    if (!owningPartnerId) return;
-    setAddingContact(true); setPendingContactErrors({ name: false, email: false, organisation: false }); setError(null);
+    if (existingId == null && !owningPartnerId) return;
+    setAddingContact(true); setPendingShowErrors(false); setError(null);
     try {
-      const res = await fetch("/api/partner-contacts", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          partner_id: owningPartnerId,
-          name: pendingContactName,
-          organization: pendingContactOrg.trim(),
-          job_title: pendingContactJobTitle.trim() || null,
-          email: pendingContactEmail.trim(),
-        }),
-      });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to add contact"); }
-      const created: OrgContact = await res.json();
-      setOrgContacts((prev) => [...prev, created]);
-      const capturedContactId = created.id;
-      const capturedRoles = pendingContactRoles.length ? pendingContactRoles.join("|") : null;
+      let capturedContactId: number;
+      if (existingId != null) {
+        capturedContactId = existingId;
+      } else {
+        const res = await fetch("/api/partner-contacts", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            partner_id: owningPartnerId,
+            name: joinName(pendingFirst, pendingLast),
+            organization: pendingOrg.trim(),
+            job_title: pendingJobTitle.trim(),
+            email: pendingEmail.trim(),
+          }),
+        });
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to add contact"); }
+        const created: OrgContact = await res.json();
+        setOrgContacts((prev) => [...prev, created]);
+        capturedContactId = created.id;
+      }
+      const capturedRoles = pendingRoles.length ? pendingRoles.join("|") : null;
       const linked = await linkContact(capturedContactId, { roles: capturedRoles });
       if (linked) {
         const linkAnchorId = linked.id;
@@ -532,8 +537,8 @@ export function GeneralInfoAdminEditor({
             setContacts((prev) => [...prev, recreated]);
           },
         });
+        cancelAddContact();
       }
-      cancelAddContact();
     } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
     finally { setAddingContact(false); }
   }
@@ -576,18 +581,25 @@ export function GeneralInfoAdminEditor({
     setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   }
 
-  async function commitContactIdentity(id: number) {
+  // Returns true when the contact is complete and saved. Blur passes showErrors=false so
+  // tabbing between fields never flashes red; Done / switching rows passes true.
+  async function commitContactIdentity(id: number, showErrors = false): Promise<boolean> {
     const c = contactsRef.current.find((x) => x.id === id);
-    if (!c) return;
-    if (!c.name.trim()) { setError("Contact name cannot be empty."); return; }
+    if (!c) return true;
+    const { first, last } = splitName(c.name);
+    if (anyMissing(missingContactFields({ first, last, jobTitle: c.job_title ?? "", email: c.email ?? "", org: c.organization ?? "" }))) {
+      if (showErrors) setEditShowErrors(true);
+      return false;
+    }
     setError(null);
     const res = await fetch("/api/partner-contacts", {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: c.contact_id, name: c.name.trim(), organization: c.organization, job_title: c.job_title, email: c.email }),
     });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to update contact"); return; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to update contact"); return false; }
     // Keep the linked-contact combobox list in sync with the edited identity.
     setOrgContacts((prev) => prev.map((oc) => (oc.id === c.contact_id ? { ...oc, name: c.name.trim(), organization: c.organization, job_title: c.job_title, email: c.email } : oc)));
+    return true;
   }
 
   async function unlinkContact(id: number) {
@@ -622,12 +634,10 @@ export function GeneralInfoAdminEditor({
     }
   }
 
-  // Candidate contacts to link: not already linked, and (when a "belongs to"
-  // partner is selected) restricted to that partner so the create-new action
-  // lands under the right org.
+  // First name suggestions: the partner's contacts not already linked to this project.
   const comboItems: ComboboxItem[] = orgContacts
     .filter((oc) => !contacts.some((c) => c.contact_id === oc.id))
-    .map((oc) => ({ id: oc.id, label: oc.name, hint: oc.job_title ?? undefined }));
+    .map((oc) => ({ id: oc.id, label: oc.name, hint: [oc.job_title, oc.email].filter(Boolean).join(" · ") || undefined }));
 
   if (loading) return <LoadingState className="py-8" />;
 
@@ -1018,39 +1028,46 @@ export function GeneralInfoAdminEditor({
           </div>
         ) : (
           <div className="rounded-xl border overflow-hidden">
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className={cn("border-b", HEAD_BG)}>
-                  <th className={cn("text-left px-4 py-3", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{g.columns.contact}</th>
-                  <th className={cn("text-left px-4 py-3 w-40", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{g.columns.organisation}</th>
-                  <th className={cn("text-left px-4 py-3 w-72", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{g.columns.roles}</th>
-                  <th className={cn("w-20 px-4 py-3", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
+                  <th className={cn("text-left px-4 py-3 w-[40%]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{g.columns.contact}</th>
+                  <th className={cn("text-left px-4 py-3 w-[22%]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{g.columns.organisation}</th>
+                  <th className={cn("text-left px-4 py-3 w-[28%]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{g.columns.roles}</th>
+                  <th className={cn("w-[10%] px-4 py-3", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {sortedContacts.map((c) => (
+                {sortedContacts.map((c) => {
+                  const editing = editingContactId === c.id;
+                  const { first: cFirst, last: cLast } = splitName(c.name);
+                  const miss = editing && editShowErrors
+                    ? missingContactFields({ first: cFirst, last: cLast, jobTitle: c.job_title ?? "", email: c.email ?? "", org: c.organization ?? "" })
+                    : null;
+                  const secondLine = [c.job_title, c.email].filter(Boolean).join(" · ");
+                  return (
                   <tr key={c.id} className="transition-colors hover:bg-muted/20">
                     <td className="px-4 py-3 align-middle">
-                      {editingContactId === c.id ? (
+                      {editing ? (
                         <div className="flex flex-col gap-2">
                           {/* Line 1: first + last name. Line 2: job title + email. The
                               organisation search sits in the Organisation column. */}
                           <div className="flex items-center gap-2">
                             <Input
-                              value={splitName(c.name).first}
-                              onChange={(e) => editContactField(c.id, { name: joinName(e.target.value, splitName(c.name).last) })}
+                              value={cFirst}
+                              onChange={(e) => editContactField(c.id, { name: joinName(e.target.value, cLast) })}
                               onBlur={() => commitContactIdentity(c.id)}
-                              placeholder={g.contactFirstName}
-                              className="h-8 flex-1 min-w-0 text-sm font-medium"
+                              placeholder={`${g.contactFirstName} *`}
+                              className={cn("h-8 flex-1 min-w-0 text-sm font-medium", miss?.first && ERR_INPUT)}
                               aria-label={g.contactFirstName}
                               autoFocus
                             />
                             <Input
-                              value={splitName(c.name).last}
-                              onChange={(e) => editContactField(c.id, { name: joinName(splitName(c.name).first, e.target.value) })}
+                              value={cLast}
+                              onChange={(e) => editContactField(c.id, { name: joinName(cFirst, e.target.value) })}
                               onBlur={() => commitContactIdentity(c.id)}
-                              placeholder={g.contactLastName}
-                              className="h-8 flex-1 min-w-0 text-sm font-medium"
+                              placeholder={`${g.contactLastName} *`}
+                              className={cn("h-8 flex-1 min-w-0 text-sm font-medium", miss?.last && ERR_INPUT)}
                               aria-label={g.contactLastName}
                             />
                           </div>
@@ -1059,43 +1076,44 @@ export function GeneralInfoAdminEditor({
                               value={c.job_title ?? ""}
                               onChange={(e) => editContactField(c.id, { job_title: e.target.value || null })}
                               onBlur={() => commitContactIdentity(c.id)}
-                              placeholder={g.contactRole}
-                              className="h-8 flex-1 min-w-0 text-sm"
+                              placeholder={`${g.contactRole} *`}
+                              className={cn("h-8 flex-1 min-w-0 text-sm", miss?.jobTitle && ERR_INPUT)}
                               aria-label={g.contactRole}
                             />
                             <Input
                               value={c.email ?? ""}
                               onChange={(e) => editContactField(c.id, { email: e.target.value })}
                               onBlur={() => commitContactIdentity(c.id)}
-                              placeholder={g.contactEmail}
+                              placeholder={`${g.contactEmail} *`}
                               type="email"
-                              className="h-8 flex-1 min-w-0 text-sm"
+                              className={cn("h-8 flex-1 min-w-0 text-sm", miss?.email && ERR_INPUT)}
                               aria-label={g.contactEmail}
                             />
                           </div>
+                          {miss && anyMissing(miss) && <p className="text-xs text-destructive">{CONTACT_ERROR_MSG}</p>}
                         </div>
                       ) : (
-                        <p className="truncate">
-                          <span className="font-medium">{c.name}</span>
-                          {(c.job_title || c.email) && (
-                            <span className="text-muted-foreground">
-                              {" · "}{[c.job_title, c.email].filter(Boolean).join(" · ")}
-                            </span>
+                        <>
+                          <p className="font-medium break-words [overflow-wrap:anywhere]">{c.name}</p>
+                          {secondLine && (
+                            <p className="text-muted-foreground break-words [overflow-wrap:anywhere]">{secondLine}</p>
                           )}
-                        </p>
+                        </>
                       )}
                     </td>
                     <td className="px-4 py-3 align-middle text-sm text-muted-foreground">
-                      {editingContactId === c.id ? (
-                        <Combobox
-                          items={orgSuggestions}
-                          value={c.organization ?? ""}
-                          onChange={(v) => editContactField(c.id, { organization: v || null })}
-                          onBlur={() => commitContactIdentity(c.id)}
-                          placeholder={g.placeholders.organization}
-                          className="min-w-0"
-                        />
-                      ) : (c.organization || "—")}
+                      {editing ? (
+                        <div className={cn(miss?.org && "rounded-md ring-1 ring-destructive")}>
+                          <Combobox
+                            items={orgSuggestions}
+                            value={c.organization ?? ""}
+                            onChange={(v) => editContactField(c.id, { organization: v || null })}
+                            onBlur={() => commitContactIdentity(c.id)}
+                            placeholder={`${g.placeholders.organization} *`}
+                            className="min-w-0"
+                          />
+                        </div>
+                      ) : (<span className="break-words [overflow-wrap:anywhere]">{c.organization || "—"}</span>)}
                     </td>
                     <td className="px-4 py-3 align-middle">
                       <MultiSelect
@@ -1104,30 +1122,33 @@ export function GeneralInfoAdminEditor({
                         onChange={(v) => patchContact(c.id, { roles: v.length ? v.join("|") : null })}
                         placeholder={g.placeholders.role}
                         triggerDisplay="text"
-                        className="h-8 text-sm"
+                        wrapText
+                        className="h-auto min-h-8 py-1 text-left text-sm"
                       />
                     </td>
                     <td className="px-4 py-3 align-middle">
                       <div className="flex items-center justify-end gap-3">
-                        <Hint label={editingContactId === c.id ? "Done" : "Edit"}>
+                        <Hint label={editing ? "Done" : "Edit"}>
                           <button
-                            onClick={() => {
-                              if (editingContactId === c.id) {
-                                commitContactIdentity(c.id);
-                                setEditingContactId(null);
-                              } else {
-                                setEditingContactId(c.id);
+                            onClick={async () => {
+                              // Leave the row being edited only once it is complete and saved.
+                              if (editingContactId != null) {
+                                const ok = await commitContactIdentity(editingContactId, true);
+                                if (!ok) return;
+                                if (editingContactId === c.id) { setEditShowErrors(false); setEditingContactId(null); return; }
                               }
+                              setEditShowErrors(false);
+                              setEditingContactId(c.id);
                             }}
                             className={cn(
                               "transition-colors",
-                              editingContactId === c.id
+                              editing
                                 ? "text-green-600 hover:text-green-700"
                                 : "text-muted-foreground hover:text-foreground"
                             )}
-                            aria-label={editingContactId === c.id ? "Done editing contact" : "Edit contact"}
+                            aria-label={editing ? "Done editing contact" : "Edit contact"}
                           >
-                            {editingContactId === c.id ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
+                            {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
                           </button>
                         </Hint>
                         <Hint label="Remove">
@@ -1142,91 +1163,96 @@ export function GeneralInfoAdminEditor({
                       </div>
                     </td>
                   </tr>
-                ))}
-                {showAddContactRow && (
+                  );
+                })}
+                {showAddContactRow && (() => {
+                  const missing = pendingShowErrors && pendingExistingId == null
+                    ? missingContactFields({ first: pendingFirst, last: pendingLast, jobTitle: pendingJobTitle, email: pendingEmail, org: pendingOrg })
+                    : null;
+                  const locked = pendingExistingId != null;
+                  const lockedCls = locked ? "bg-muted/40 text-muted-foreground" : "";
+                  const submitOnEnter = (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter") { e.preventDefault(); commitPendingContact(); }
+                    if (e.key === "Escape") cancelAddContact();
+                  };
+                  return (
                   <tr className="bg-muted/10">
                     <td className="px-4 py-3 align-top">
                       <div className="flex flex-col gap-2">
-                        {pendingContactName === null ? (
-                          <div className={cn(pendingContactErrors.name && "rounded-md ring-1 ring-destructive")}>
-                            <Combobox
-                              items={comboItems}
-                              placeholder={g.contactSearchPlaceholder}
-                              onSelect={handleContactSelect}
-                              onCreate={handleContactCreate}
-                              createLabel={g.createContact}
-                              busy={addingContact}
-                            />
-                          </div>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-2">
-                              <Input
-                                value={splitName(pendingContactName).first}
-                                onChange={(e) => { setPendingContactName(joinName(e.target.value, splitName(pendingContactName).last)); if (pendingContactErrors.name) setPendingContactErrors((p) => ({ ...p, name: false })); }}
-                                onKeyDown={(e) => { if (e.key === "Escape") cancelAddContact(); }}
-                                placeholder={g.contactFirstName}
-                                className={cn("h-8 flex-1 min-w-0 text-sm font-medium", pendingContactErrors.name && "border-destructive focus-visible:ring-destructive")}
-                                aria-label={g.contactFirstName}
-                                autoFocus
-                              />
-                              <Input
-                                value={splitName(pendingContactName).last}
-                                onChange={(e) => { setPendingContactName(joinName(splitName(pendingContactName).first, e.target.value)); if (pendingContactErrors.name) setPendingContactErrors((p) => ({ ...p, name: false })); }}
-                                onKeyDown={(e) => { if (e.key === "Escape") cancelAddContact(); }}
-                                placeholder={g.contactLastName}
-                                className={cn("h-8 flex-1 min-w-0 text-sm font-medium", pendingContactErrors.name && "border-destructive focus-visible:ring-destructive")}
-                                aria-label={g.contactLastName}
-                              />
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Input
-                                value={pendingContactJobTitle}
-                                onChange={(e) => setPendingContactJobTitle(e.target.value)}
-                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPendingContact(); } if (e.key === "Escape") cancelAddContact(); }}
-                                placeholder={`${g.contactRole} (optional)`}
-                                className="h-8 flex-1 min-w-0 text-sm"
-                                aria-label={g.contactRole}
-                              />
-                              <Input
-                                value={pendingContactEmail}
-                                onChange={(e) => { setPendingContactEmail(e.target.value); if (pendingContactErrors.email) setPendingContactErrors((p) => ({ ...p, email: false })); }}
-                                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitPendingContact(); } if (e.key === "Escape") cancelAddContact(); }}
-                                placeholder={`${g.contactEmail} *`}
-                                type="email"
-                                className={cn("h-8 flex-1 min-w-0 text-sm", pendingContactErrors.email && "border-destructive focus-visible:ring-destructive")}
-                                aria-label={g.contactEmail}
-                              />
-                            </div>
-                          </>
+                        <div className="flex items-center gap-2">
+                          <Combobox
+                            items={comboItems}
+                            value={pendingFirst}
+                            onChange={setPendingFirst}
+                            onSelect={selectExistingContact}
+                            skipChangeOnSelect
+                            disabled={locked}
+                            placeholder={`${g.contactFirstName} *`}
+                            className="flex-1 min-w-0"
+                            inputClassName={cn("h-8 font-medium", lockedCls, missing?.first && ERR_INPUT)}
+                          />
+                          <Input
+                            value={pendingLast}
+                            onChange={(e) => setPendingLast(e.target.value)}
+                            onKeyDown={submitOnEnter}
+                            readOnly={locked}
+                            placeholder={`${g.contactLastName} *`}
+                            className={cn("h-8 flex-1 min-w-0 text-sm font-medium", lockedCls, missing?.last && ERR_INPUT)}
+                            aria-label={g.contactLastName}
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={pendingJobTitle}
+                            onChange={(e) => setPendingJobTitle(e.target.value)}
+                            onKeyDown={submitOnEnter}
+                            readOnly={locked}
+                            placeholder={`${g.contactRole} *`}
+                            className={cn("h-8 flex-1 min-w-0 text-sm", lockedCls, missing?.jobTitle && ERR_INPUT)}
+                            aria-label={g.contactRole}
+                          />
+                          <Input
+                            value={pendingEmail}
+                            onChange={(e) => setPendingEmail(e.target.value)}
+                            onKeyDown={submitOnEnter}
+                            readOnly={locked}
+                            placeholder={`${g.contactEmail} *`}
+                            type="email"
+                            className={cn("h-8 flex-1 min-w-0 text-sm", lockedCls, missing?.email && ERR_INPUT)}
+                            aria-label={g.contactEmail}
+                          />
+                        </div>
+                        {locked && (
+                          <p className="text-xs text-muted-foreground">
+                            Existing contact ·{" "}
+                            <button type="button" onClick={clearExistingContact} className="underline hover:text-foreground cursor-pointer">Clear</button>
+                          </p>
                         )}
-                        {(pendingContactErrors.name || pendingContactErrors.email || pendingContactErrors.organisation) && (
-                          <p className="text-xs text-destructive">Add a name, email and organisation to save this contact.</p>
-                        )}
+                        {missing && anyMissing(missing) && <p className="text-xs text-destructive">{CONTACT_ERROR_MSG}</p>}
                       </div>
                     </td>
                     <td className="px-4 py-3 align-top">
-                      {pendingContactName !== null && (
-                        <div className={cn(pendingContactErrors.organisation && "rounded-md ring-1 ring-destructive")}>
-                          <Combobox
-                            items={orgSuggestions}
-                            value={pendingContactOrg}
-                            onChange={(v) => { setPendingContactOrg(v); if (pendingContactErrors.organisation) setPendingContactErrors((p) => ({ ...p, organisation: false })); }}
-                            placeholder={g.placeholders.organization}
-                          />
-                        </div>
-                      )}
+                      <div className={cn(missing?.org && "rounded-md ring-1 ring-destructive")}>
+                        <Combobox
+                          items={orgSuggestions}
+                          value={pendingOrg}
+                          onChange={setPendingOrg}
+                          disabled={locked}
+                          placeholder={`${g.placeholders.organization} *`}
+                          inputClassName={cn("h-8", lockedCls)}
+                        />
+                      </div>
                     </td>
                     <td colSpan={2} className="px-4 py-3 align-top">
                       <div className="space-y-2">
                         <MultiSelect
                           staticItems={CONTACT_ROLES}
-                          value={pendingContactRoles}
-                          onChange={setPendingContactRoles}
+                          value={pendingRoles}
+                          onChange={setPendingRoles}
                           placeholder={g.placeholders.role}
-                          className="h-8 text-sm"
+                          className="h-auto min-h-8 text-sm"
                         />
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <Button size="sm" variant="outline" onClick={commitPendingContact} disabled={addingContact}>
                             {addingContact ? <Loader2 className="size-4 animate-spin" /> : labels.adminEditor.save}
                           </Button>
@@ -1235,14 +1261,15 @@ export function GeneralInfoAdminEditor({
                       </div>
                     </td>
                   </tr>
-                )}
+                  );
+                })()}
               </tbody>
             </table>
           </div>
         )}
         {!showAddContactRow && !readOnly && (
           <div className="flex justify-end">
-            <Button type="button" variant="add" size="sm" onClick={() => setShowAddContactRow(true)} className="gap-1">
+            <Button type="button" variant="add" size="sm" onClick={openAddContact} className="gap-1">
               <Plus className="size-4" />Add contact
             </Button>
           </div>

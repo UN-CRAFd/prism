@@ -146,7 +146,7 @@ function AmountInput({
 // written down once.
 type FrozenKey = "cat" | "app" | "exp" | "diff" | "prop";
 const FCOL_WIDTH: Record<FrozenKey, number> = {
-  cat: 240, app: 130, exp: 130, diff: 120, prop: 140,
+  cat: 192, app: 130, exp: 130, diff: 120, prop: 140,
 };
 const PLAIN_COLS: FrozenKey[] = ["cat", "app", "exp", "diff"];
 const PROPOSED_COLS: FrozenKey[] = [...PLAIN_COLS, "prop"];
@@ -177,6 +177,11 @@ const EXTENSION_CELL = "bg-crafd-yellow-100";
 // A collapsed border vanishes under a sticky cell; redraw it with an inset shadow.
 const HEAD_SHADOW = `inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // bottom
 const HEAD_SHADOW_L = `inset 1px 0 0 ${HEAD_DIVIDER_COLOR}, inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // left + bottom
+// Category labels read as row headers (bold, dark grey, tinted background), so they
+// stand apart from the amounts and descriptions the partner types in. Opaque
+// (grey-100 at 50% on white): the report grid freezes this column, and a
+// translucent tint would let the scrolling year columns show through.
+const CATEGORY_BG = "bg-[#f3f3f3]";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Partner editor — enter the current report year's expenditure + comments
@@ -901,7 +906,7 @@ export function ExpenditurePartnerEditor({
             const overspent = isUpdate && over > 0.005;
             return (
               <tr key={c.id}>
-                <td style={L.fz("cat")} className="px-3 py-2 border-r border-t bg-card">
+                <td style={L.fz("cat")} className={cn("px-3 py-2 border-r border-t align-top font-semibold text-crafd-grey-800", CATEGORY_BG)}>
                   <Hint label={
                       overspent
                         ? autoRequested
@@ -914,7 +919,7 @@ export function ExpenditurePartnerEditor({
                         : undefined
                     }>
                     <span
-                      className="inline-flex items-center gap-1"
+                      className="inline-flex items-start gap-1"
                     >
                       {overspent && <AlertTriangle className="size-3.5 shrink-0 text-crafd-yellow-900" aria-hidden />}
                       {c.name}
@@ -1491,7 +1496,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className={cn("border-b", HEAD_BG)}>
-                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 min-w-[220px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Budget categories</th>
+                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 w-48 min-w-[180px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Budget categories</th>
                   <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Total budgets</th>
                   <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-left border-l min-w-[200px] w-72", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Description</th>
                   {years.map((y) => (
@@ -1502,8 +1507,8 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
               <tbody>
                 {categories.map((c) => (
                   <tr key={c.id} className="border-t hover:bg-muted/10">
-                    <td className="px-3 py-2 border-r">
-                      <span className="inline-flex items-center gap-1">
+                    <td className={cn("px-3 py-2 border-r w-48 align-top font-semibold text-crafd-grey-800", CATEGORY_BG)}>
+                      <span className="inline-flex items-start gap-1">
                         {c.name}
                         <InfoPopover description={(labels.expenditure.categoryDescriptions as Record<string, string | undefined>)[c.name]} triggerTitle="Category description" descriptionHeading="About this category" />
                       </span>

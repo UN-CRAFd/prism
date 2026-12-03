@@ -21,7 +21,7 @@ import { ItemComments } from "@/components/report-editor/comments-context";
 import { useReadOnly } from "@/components/ui/read-only-context";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { HEAD_BG, HEAD_COLOR, HEAD_TEXT } from "@/components/report-editor/matrix-table";
-import { cn } from "@/lib/utils";
+import { cn, LINK_CLASS } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { optionValues } from "@/lib/options";
 import { useAutosave, type SaveState } from "@/components/autosave";
@@ -521,7 +521,7 @@ function TestimonialPhotosField({
                   </div>
                 </div>
               ) : (
-                <a href={photo.photo_link ?? undefined} target="_blank" rel="noreferrer" className="text-xs text-primary underline underline-offset-2 break-all">
+                <a href={photo.photo_link ?? undefined} target="_blank" rel="noreferrer" className={cn("text-xs break-all", LINK_CLASS)}>
                   {photo.photo_link}
                 </a>
               )}

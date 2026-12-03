@@ -3,8 +3,8 @@
 // stored separately (app_settings "word_limits", see lib/word-limits.ts) and only for
 // values that differ from these defaults. Words are counted with lib/word-count.ts.
 //
-// NOT limited: names / titles (partner_organization, person_name, person_title,
-// risk_name, organization_name, contributor_name), photo caption / credits, URLs and
+// NOT limited: other names / titles (partner_organization, person_name, person_title,
+// risk_name, organization_name, contributor_name); the ProDoc project name is limited (15), photo caption / credits, URLs and
 // comment replies.
 
 export interface WordLimitDef {
@@ -41,6 +41,7 @@ const d = (label: string, section: string, def = 100): WordLimitDef => ({ label,
 
 export const WORD_LIMITS: Record<string, WordLimitDef> = {
   // ProDoc
+  "prodoc.project_title": d("Project name", SECTION_PRODOC_GENERAL, 15),
   "prodoc.description": d("Project description", SECTION_PRODOC_GENERAL, 500),
   "expenditure_budget_category_notes.description": d("Budget category description", SECTION_PRODOC_GENERAL, 200),
 

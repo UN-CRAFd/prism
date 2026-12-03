@@ -3,7 +3,7 @@
 import { type ReactNode } from "react";
 import { FileText, Layers, ShieldCheck } from "lucide-react";
 import { combinedUpdateNote } from "@/lib/update-justifications";
-import { formatDate, formatUsd } from "@/lib/utils";
+import { formatDate, formatUsd, LINK_CLASS, cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { Notice } from "@/components/ui/notice";
 import { RequiredMark } from "@/components/ui/required-mark";
@@ -99,7 +99,7 @@ export function OverviewSection({
           <ReadField
             label={labels.overviewFields.organizationWebsite}
             value={overview.organization_website ? (
-              <a href={overview.organization_website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all">
+              <a href={overview.organization_website} target="_blank" rel="noopener noreferrer" className={cn("break-all", LINK_CLASS)}>
                 {overview.organization_website}
               </a>
             ) : null}

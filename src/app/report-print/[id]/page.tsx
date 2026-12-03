@@ -1218,7 +1218,7 @@ function LinksCell({ value }: { value: string | null | undefined }) {
         return (
           <div key={i} style={{ marginBottom: 2, overflowWrap: "anywhere", wordBreak: "break-all", fontSize: 10 }}>
             {url
-              ? <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "#1d4ed8", textDecoration: "underline" }}>{l}</a>
+              ? <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "#3E3E3E", textDecoration: "underline" }}>{l}</a>
               : l}
           </div>
         );

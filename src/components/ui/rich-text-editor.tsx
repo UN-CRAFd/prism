@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useReadOnly } from "@/components/ui/read-only-context";
 import { toDisplayHtml, toWikiDisplayHtml } from "@/lib/richtext";
 import { wordCount } from "@/lib/word-count";
-import labels from "@/lib/labels";
+import { WordCountDisplay } from "@/components/ui/word-counter";
 import { Hint } from "@/components/ui/hint";
 import { UploadSuccess, useUploadSuccess } from "@/components/ui/upload-status";
 
@@ -284,17 +284,7 @@ export function RichTextEditor({
       {(remaining !== null || uploadError || uploadOk.shown) && !ro && (
         <div className="px-3 pb-2 space-y-0.5 select-none">
           {remaining !== null && (
-            <p
-              className={cn(
-                "text-xs text-right tabular-nums",
-                remaining < 0 ? "text-destructive font-medium" : "text-muted-foreground"
-              )}
-            >
-              {`${(maxWords! - remaining).toLocaleString()}/${maxWords!.toLocaleString()} words`}
-            </p>
-          )}
-          {remaining !== null && remaining < 0 && (
-            <p className="text-xs text-destructive">{labels.common.overLimitHint}</p>
+            <WordCountDisplay used={maxWords! - remaining} max={maxWords!} />
           )}
           <UploadSuccess show={uploadOk.shown} compact />
           {uploadError && (

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LINK_CLASS } from "@/lib/utils";
 
 // Renders an admin-editable instruction string as React nodes, supporting only
 //   **bold**            → <strong>
@@ -33,7 +34,7 @@ export function formatInstruction(text: string): ReactNode {
           href={m[3]}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-600 underline underline-offset-2 hover:text-blue-700"
+          className={LINK_CLASS}
         >
           {m[2]}
         </a>

@@ -5,6 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Hyperlink style used everywhere: CRAF'd dark grey (#3E3E3E), underlined, turning
+// brand dark yellow (#C98C0E) on hover. Combine with layout classes via cn().
+export const LINK_CLASS =
+  "text-crafd-grey-800 underline underline-offset-2 hover:text-crafd-yellow-900 transition-colors";
+
 // The one definition of the URL slug form for project names.
 export function projectSlug(shortName: string | null | undefined, title: string): string {
   const base = (shortName != null && shortName.trim() !== "" ? shortName : title);

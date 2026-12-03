@@ -32,7 +32,7 @@ import labels from "@/lib/labels";
 import { ReportProgressCell } from "@/components/admin/report-components";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { optionValues } from "@/lib/options";
-import { formatDate, projectSlug, timeAgo, formatUsd } from "@/lib/utils";
+import { formatDate, projectSlug, timeAgo, formatUsd, LINK_CLASS, cn } from "@/lib/utils";
 import { clampDuration, numericAmount } from "@/lib/numeric-input";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable } from "@/lib/report-status";
@@ -737,7 +737,7 @@ export default function ProjectsPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-0.5 text-blue-600 hover:underline"
+                          className={cn("inline-flex items-center gap-0.5", LINK_CLASS)}
                         >
                           {p.mptfo_project_number}
                           <ExternalLink className="size-3" />

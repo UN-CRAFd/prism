@@ -7,27 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
-import labels from "@/lib/labels";
 import { wordCount } from "@/lib/word-count";
+import { WordCountDisplay } from "@/components/ui/word-counter";
 
-// 150 words per question. The counter below copies WordCounter's display exactly
-// ("{used}/{max} words", red with the over-limit hint when over); WordCounter itself
-// reads its limit from the lib/limits.ts registry, which has no feedback key, so the
+// 150 words per question. Uses WordCountDisplay (the shared look of WordCounter); WordCounter
+// itself reads its limit from the lib/limits.ts registry, which has no feedback key, so the
 // fixed limit is applied here with the same word counting (lib/word-count).
 const MAX_WORDS = 150;
 
 function FeedbackWordCount({ value }: { value: string }) {
-  const used = wordCount(value);
-  const over = used > MAX_WORDS;
-  return (
-    <div className="text-right select-none">
-      <p className={cn("text-xs tabular-nums", over ? "text-destructive font-medium" : "text-muted-foreground")}>
-        {used.toLocaleString()}/{MAX_WORDS.toLocaleString()} words
-      </p>
-      {over && <p className="text-xs text-destructive">{labels.common.overLimitHint}</p>}
-    </div>
-  );
+  return <WordCountDisplay used={wordCount(value)} max={MAX_WORDS} />;
 }
 
 // Fixed 4-row box that scrolls inside: overrides Textarea's auto-grow on these three only.

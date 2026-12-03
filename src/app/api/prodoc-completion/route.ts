@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
     const prodocId = prodoc[0].id;
 
     const [general, narratives, indicators, risk, expenditure, workplan, documents] = await Promise.all([
-      // General — required fields present and description within its word limit.
+      // General — required fields present; project name and description within their word limits.
       query<Row>(
         `SELECT (p.project_title IS NOT NULL AND p.project_title <> ''
               AND p.grant_size_usd IS NOT NULL
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
               AND p.geographic_scope IS NOT NULL AND p.geographic_scope <> ''
               AND p.gender_equality_marker IS NOT NULL AND p.gender_equality_marker <> ''
               AND p.description IS NOT NULL AND p.description <> '') AS complete,
-              p.description
+              p.description, p.project_title
            FROM reporting_platform.projects p
           WHERE p.id = $1`,
         [projectId]
@@ -66,6 +66,7 @@ export async function GET(req: NextRequest) {
         const desc = r[0]?.description as string | null;
         if (r[0]?.complete !== true) return false;
         if (wordCount(desc) === 0) return false;
+        if (wordCount(r[0]?.project_title as string | null) > limits.limit("prodoc.project_title")) return false;
         return wordCount(desc) <= limits.limit("prodoc.description");
       }),
 

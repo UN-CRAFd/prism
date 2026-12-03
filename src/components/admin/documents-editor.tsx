@@ -9,7 +9,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, LINK_CLASS } from "@/lib/utils";
 import { HEAD_BG, HEAD_COLOR, HEAD_TEXT } from "@/components/report-editor/matrix-table";
 import { Loader2, Upload, FileText, Download, Trash2, CircleCheck } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
@@ -301,7 +301,7 @@ export function DocumentsEditor({
                   <td className="px-4 py-3">
                     <a
                       href={`/api/project-documents/${doc.id}`}
-                      className="inline-flex items-center gap-1.5 text-blue-600 hover:underline break-all"
+                      className={cn("inline-flex items-center gap-1.5 break-all", LINK_CLASS)}
                     >
                       <Download className="size-3.5 shrink-0" />
                       {doc.file_name}

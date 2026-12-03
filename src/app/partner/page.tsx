@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { cn, formatGreetingDate, shortName } from "@/lib/utils";
+import { cn, formatGreetingDate, shortName, LINK_CLASS } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
@@ -221,7 +221,7 @@ function ProjectBox({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="text-blue-600 hover:underline"
+                  className={LINK_CLASS}
                 >
                   {h.mptfo} {project.mptfo_project_number}
                 </a>

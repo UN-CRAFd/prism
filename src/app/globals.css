@@ -411,9 +411,14 @@ body::-webkit-scrollbar {
   list-style: decimal;
 }
 .rte-content a {
-  color: #1d4ed8;
+  color: #3e3e3e;
   text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
+  transition: color 0.15s;
+}
+.rte-content a:hover {
+  color: #c98c0e;
 }
 .rte-content img,
 .rich-html img {
@@ -472,8 +477,13 @@ body::-webkit-scrollbar {
   list-style: decimal;
 }
 .rich-html a {
-  color: #1d4ed8;
+  color: #3e3e3e;
   text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.15s;
+}
+.rich-html a:hover {
+  color: #c98c0e;
 }
 .rich-html h1,
 .rich-html h2,

@@ -17,7 +17,7 @@ import {
   Dash, Field, ViewToggle, LoadingState, ErrorBanner, FormShell, RowActions, PageHeader, HoverActions,
   FilterBar, SearchInput, SortSelect, sortBy, type SortDir,
 } from "@/components/admin/shared";
-import { projectSlug, shortName as displayShortName } from "@/lib/utils";
+import { projectSlug, shortName as displayShortName, LINK_CLASS, cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
 
 // -- Types ------------------------------------------------------------------
@@ -408,7 +408,7 @@ export default function PartnersPage() {
                   <TableCell>
                     {p.organization_website
                       ? <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                          className={cn("inline-flex items-center gap-1 text-xs", LINK_CLASS)}>
                           Link <ExternalLink className="size-3" />
                         </a>
                       : <Dash />}
@@ -471,7 +471,7 @@ export default function PartnersPage() {
                   <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
                     {p.organization_website && (
                       <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-blue-600 hover:underline w-fit">
+                        className={cn("inline-flex items-center gap-1.5 w-fit", LINK_CLASS)}>
                         <ExternalLink className="size-3" />
                         Website
                       </a>

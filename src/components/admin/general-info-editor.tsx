@@ -3,6 +3,7 @@
 import { Notice } from "@/components/ui/notice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { WordCounter } from "@/components/ui/word-counter";
 import { DateInput } from "@/components/ui/date-input";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
@@ -703,6 +704,7 @@ export function GeneralInfoAdminEditor({
             placeholder={g.placeholders.projectTitle}
             className="text-sm"
           />
+          <WordCounter value={form.project_title} limitKey="prodoc.project_title" />
         </div>
 
         <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-5"} gap-4 items-end`}>

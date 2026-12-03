@@ -9,6 +9,7 @@ import {
   defaultWordLimit, narrativeLimitKey,
 } from "@/lib/limits";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
+import { cn, LINK_CLASS } from "@/lib/utils";
 
 interface NarrativeQuestion {
   id: number;
@@ -144,7 +145,7 @@ export function WordLimitsEditor() {
                 </span>
                 <span className="w-10 shrink-0">
                   {differsFromDefault(key) && (
-                    <button className="text-xs text-blue-600 hover:underline" onClick={() => reset(key)}>
+                    <button className={cn("text-xs", LINK_CLASS)} onClick={() => reset(key)}>
                       Reset
                     </button>
                   )}

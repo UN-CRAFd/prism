@@ -102,6 +102,13 @@ export async function POST(request: NextRequest) {
 
     // Validate word limits.
     const limits = await getWordLimits();
+    const titleLimit = limits.limit("prodoc.project_title");
+    if (wordCount(proj.project_title) > titleLimit) {
+      return NextResponse.json(
+        { error: `Shorten the project name to ${titleLimit.toLocaleString("en-US")} words or fewer.` },
+        { status: 422 }
+      );
+    }
     if (proj.description) {
       const descLimit = limits.limit("prodoc.description");
       if (wordCount(proj.description) > descLimit) {

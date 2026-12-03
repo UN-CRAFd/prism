@@ -26,7 +26,7 @@ export async function GET(
          p.id                                            AS project_id,
          p.project_title, p.short_name AS project_short_name,
          p.description, p.status,
-         p.mptfo_project_number, p.grant_size_usd, p.geographic_scope,
+         p.mptfo_project_number, p.grant_size_usd, p.geographic_scope, p.gender_equality_marker,
          COALESCE(
            (SELECT json_agg(json_build_object('id', po.id, 'name', po.name) ORDER BY po.sort_order, po.id)
               FROM reporting_platform.project_organizations po

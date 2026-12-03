@@ -13,10 +13,11 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { CircleCheck, Download, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Download, Loader2, Plus, Trash2, X } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { ItemComments } from "@/components/report-editor/comments-context";
+import { NoRowsEmptyState } from "@/components/report-editor/no-rows-empty-state";
 import { useReadOnly } from "@/components/ui/read-only-context";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { HEAD_BG, HEAD_COLOR, HEAD_TEXT } from "@/components/report-editor/matrix-table";
@@ -850,6 +851,10 @@ export function SectionTableEditor({
   }
   function addRow() {
     if (max !== undefined && rows.length >= max) return;
+    // Adding a row ends "nothing to report": clear the saved flag now (not once the row is
+    // saved), so completion and the sidebar tick update straight away. A failure shows
+    // noRowsError but doesn't block the new row.
+    if (noRows && noRowsConfirmed) void setNoRowsFlag(false);
     const newRow = emptyRow(true);
     setRows((prev) => [...prev, newRow]);
     flashRow(newRow.key);
@@ -1079,7 +1084,23 @@ export function SectionTableEditor({
               </td>
             </tr>
           ))}
-          {rows.length === 0 && emptyText && (
+          {rows.length === 0 && noRows && (
+            // Inside the empty table: centred text + the "nothing to report" checkbox.
+            <tr>
+              <td colSpan={colCount} className="px-4">
+                <NoRowsEmptyState
+                  emptyText={emptyText}
+                  label={noRows.label}
+                  confirmedLabel={noRows.confirmedLabel}
+                  confirmed={noRowsConfirmed}
+                  saving={noRowsSaving}
+                  readOnly={readOnly}
+                  onChange={setNoRowsFlag}
+                />
+              </td>
+            </tr>
+          )}
+          {rows.length === 0 && !noRows && emptyText && (
             <tr>
               <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-muted-foreground">{emptyText}</td>
             </tr>
@@ -1088,32 +1109,12 @@ export function SectionTableEditor({
       </table>
     </div>
     {/* Below the table, right-aligned — like the project document's Add buttons.
-        With noRows, the "nothing to report" checkbox sits on the left while the
-        report has no rows (same layout as Transfers / Complementary Funding). */}
-    {(canAdd || (noRows && rows.length === 0)) && (
-      <div className={cn("flex items-center gap-3", noRows ? "justify-between" : "justify-end")}>
-        {noRows && rows.length === 0 && noRowsConfirmed && readOnly ? (
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700">
-            <CircleCheck className="size-4" />{noRows.confirmedLabel}
-          </span>
-        ) : noRows && rows.length === 0 && !readOnly ? (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={noRowsConfirmed}
-              disabled={noRowsSaving}
-              onChange={(e) => setNoRowsFlag(e.target.checked)}
-              className="size-4"
-            />
-            {noRows.label}
-            {noRowsSaving && <Loader2 className="size-3.5 animate-spin" />}
-          </label>
-        ) : noRows ? <span /> : null}
-        {canAdd && (
-          <Button onClick={addRow} variant="add" size="sm" className="gap-1">
-            <Plus className="size-4" />{addLabel}
-          </Button>
-        )}
+        (The "nothing to report" checkbox lives inside the empty table.) */}
+    {canAdd && (
+      <div className="flex items-center justify-end gap-3">
+        <Button onClick={addRow} variant="add" size="sm" className="gap-1">
+          <Plus className="size-4" />{addLabel}
+        </Button>
       </div>
     )}
     {noRowsError && <p className="text-xs text-destructive">{noRowsError}</p>}

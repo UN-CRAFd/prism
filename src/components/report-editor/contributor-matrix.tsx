@@ -5,13 +5,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { CircleCheck, Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { LoadingState } from "@/components/admin/shared";
 import { cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { useAutosave, type SaveState } from "@/components/autosave";
 import { ItemComments } from "@/components/report-editor/comments-context";
+import { NoRowsEmptyState } from "@/components/report-editor/no-rows-empty-state";
 import { MatrixTableShell } from "@/components/report-editor/matrix-table";
 import { usePastYears, PastYearChips } from "@/components/report-editor/past-year-chips";
 import { FALLBACK_COLORS } from "@/lib/risk";
@@ -595,28 +596,34 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
 
   // Add a blank row — the partner fills every field inline in the table. Sits directly
   // under the table (the shell's `footer` slot keeps it on the card's real bottom
-  // edge, gap-2 like the other tables), right-aligned, with the "nothing to report"
-  // checkbox on the left while the report has no rows of its own.
+  // edge, gap-2 like the other tables), right-aligned. The "nothing to report" checkbox
+  // lives in the empty state inside the table.
+  const emptyState = (
+    <NoRowsEmptyState
+      emptyText={config.labels.empty}
+      label={config.labels.noRows}
+      confirmedLabel={config.labels.noRowsConfirmed}
+      confirmed={noRowsConfirmed}
+      saving={noRowsSaving}
+      readOnly={readOnly}
+      onChange={setNoRows}
+    />
+  );
+  // Columns of the table below: frozen identity columns + every visible year + delete column.
+  const totalCols =
+    (showWebsite ? 3 : 2) +
+    visibleYears.reduce((n, y) => n + (y === currentYear ? 1 + (showActivities ? 1 : 0) : 1), 0) +
+    1;
+  // Adding a line ends "nothing to report": clear the saved flag now (not once the line is
+  // saved), so completion and the sidebar tick update straight away. A failure is reported
+  // through onError but doesn't block the new line.
+  const handleAdd = () => {
+    if (noRowsConfirmed) void setNoRows(false);
+    void onAdd();
+  };
   const addRow = (
-    <div className="flex shrink-0 items-center justify-between gap-3">
-      {lineCount === 0 && noRowsConfirmed && readOnly ? (
-        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700">
-          <CircleCheck className="size-4" />{config.labels.noRowsConfirmed}
-        </span>
-      ) : lineCount === 0 && !readOnly ? (
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground">
-          <input
-            type="checkbox"
-            checked={noRowsConfirmed}
-            disabled={noRowsSaving}
-            onChange={(e) => setNoRows(e.target.checked)}
-            className="size-4"
-          />
-          {config.labels.noRows}
-          {noRowsSaving && <Loader2 className="size-3.5 animate-spin" />}
-        </label>
-      ) : <span />}
-      <Button variant="add" onClick={onAdd} disabled={adding} size="sm" className="gap-1">
+    <div className="flex shrink-0 items-center justify-end gap-3">
+      <Button variant="add" onClick={handleAdd} disabled={adding} size="sm" className="gap-1">
         {adding ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4" />{config.labels.addEntry}</>}
       </Button>
     </div>
@@ -630,9 +637,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
 
       {rows.length === 0 ? (
         <div className="flex flex-col gap-2">
-          <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-            {config.labels.empty}
-          </div>
+          <div className="rounded-lg border">{emptyState}</div>
           {addRow}
         </div>
       ) : (
@@ -754,6 +759,14 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                   </tr>
                 );
               })}
+              {/* The report has no lines of its own (only other years' organisations, shown
+                  as context above): the empty state follows them, as plain full-width cell
+                  (not sticky), so the frozen columns never clip it. */}
+              {lineCount === 0 && (
+                <tr>
+                  <td colSpan={totalCols} className="border-t px-4">{emptyState}</td>
+                </tr>
+              )}
             </tbody>
             <tfoot>
               <tr className="text-sm font-semibold">

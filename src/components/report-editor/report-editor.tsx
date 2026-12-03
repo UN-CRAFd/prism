@@ -46,6 +46,7 @@ import { useReportLock } from "@/components/report-editor/use-report-lock";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable, isFinalStatus } from "@/lib/report-status";
 import { SectionNavBar } from "@/components/ui/section-nav-bar";
+import { ReviewActions } from "@/components/admin/review-actions";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
 function viewOnlyText(status: string | null | undefined, noun: string): string {
@@ -1188,6 +1189,14 @@ export function ReportEditor({
                 </p>
               )}
             </div>
+          ) : mode === "admin" && !isUpdateDoc && selectedReport?.status === "Under Review" ? (
+            <ReviewActions
+              kind="report"
+              docId={selectedReport.id}
+              currentStatus={selectedReport.status}
+              onStatusChanged={(status) => setReports((prev) => prev.map((r) => (r.id === selectedReport.id ? { ...r, status } : r)))}
+              onError={setError}
+            />
           ) : null}
         </SectionNavBar>
       )}

@@ -43,6 +43,7 @@ import { type ContributorActivity } from "@/components/report-editor/contributor
 import { isPartnerEditable, isFinalStatus } from "@/lib/report-status";
 import { Tag } from "@/components/ui/tag";
 import { SectionNavBar } from "@/components/ui/section-nav-bar";
+import { ReviewActions } from "@/components/admin/review-actions";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
 function viewOnlyText(status: string | null | undefined, noun: string): string {
@@ -1833,6 +1834,14 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                 </p>
               )}
             </div>
+          ) : !isPartner && selectedDoc?.status === "Under Review" ? (
+            <ReviewActions
+              kind="prodoc"
+              docId={selectedDoc.id}
+              currentStatus={selectedDoc.status}
+              onStatusChanged={(status) => setDocs((prev) => prev.map((d) => (d.id === selectedDoc.id ? { ...d, status } : d)))}
+              onError={setError}
+            />
           ) : null}
         </SectionNavBar>
       )}

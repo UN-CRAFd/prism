@@ -287,6 +287,13 @@
     "adminChangeNote": "Description changes show in all projects straight away. Label changes and removed questions only affect new projects.",
     "empty": "No project selected."
   },
+  "reviewActions": {
+    "updateLead": "Update:",
+    "updateText": "Resend to partner for review",
+    "approveLead": "Approve:",
+    "approveProdocText": "Sign the ProDoc",
+    "approveReportText": "Sign the Report"
+  },
   "assessment": {
     "min": "Not at all",
     "max": "To a very great extent",

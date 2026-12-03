@@ -67,11 +67,9 @@ export function timeAgo(date: string | Date): string {
   return formatDate(d);
 }
 
-// "Thursday, December 3rd": weekday, full month, day with ordinal suffix, no year.
+// "Thursday, December 3": weekday, full month, day number, no year.
 export function formatGreetingDate(date: Date): string {
-  const n = date.getDate();
-  const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10 > 3 ? 0 : n % 10]);
   const weekday = date.toLocaleDateString("en-US", { weekday: "long" });
   const month = date.toLocaleDateString("en-US", { month: "long" });
-  return `${weekday}, ${month} ${n}${suffix}`;
+  return `${weekday}, ${month} ${date.getDate()}`;
 }

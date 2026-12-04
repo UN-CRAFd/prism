@@ -684,7 +684,7 @@ export default function ProjectsPage() {
                 <SortableHead label="MPTFO #" column="mptfo_project_number" {...sortProps} />
                 <SortableHead label="Grant size" column="grant_size_usd" align="right" className="text-right" {...sortProps} />
                 <SortableHead label="Start date" column="project_start_date" {...sortProps} />
-                <SortableHead label="Duration" column="project_duration_months" {...sortProps} />
+                <SortableHead label="Duration" column="project_duration_months" align="right" className="text-right" {...sortProps} />
                 <SortableHead label="Scope" column="geographic_scope" {...sortProps} />
                 <SortableHead label="Workflow" column="prodoc" {...sortProps} />
                 <SortableHead label="Progress" column="progress" {...sortProps} />
@@ -749,7 +749,7 @@ export default function ProjectsPage() {
                   <TableCell className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
                     {p.project_start_date ? formatDate(p.project_start_date) : <Dash />}
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
+                  <TableCell className="text-right text-muted-foreground text-xs tabular-nums">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                       {durationLabel(p.project_duration_months) || <Dash />}
                       {p.extension_count > 0 && (

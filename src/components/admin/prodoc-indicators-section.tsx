@@ -340,9 +340,9 @@ export function ProdocIndicatorsSection({
             <tr>
               <th className={headCell + " w-8 text-right pr-3"} style={headShadow}>#</th>
               <th className={headCell + " w-full"} style={headShadow}>Indicator</th>
-              <th className={headCell + " w-32"} style={headShadow}>{labels.indicators.columns.baselineValue}<RequiredMark /></th>
+              <th className={headCell.replace(" text-left ", " text-right ") + " w-32"} style={headShadow}>{labels.indicators.columns.baselineValue}<RequiredMark /></th>
               <th className={headCell + " w-24"} style={headShadow}>{labels.indicators.columns.baselineYear}</th>
-              <th className={headCell + " w-32"} style={headShadow}>{labels.indicators.columns.targetValue}<RequiredMark /></th>
+              <th className={headCell.replace(" text-left ", " text-right ") + " w-32"} style={headShadow}>{labels.indicators.columns.targetValue}<RequiredMark /></th>
               <th className={headCell + " w-24"} style={headShadow}>{labels.indicators.columns.targetYear}</th>
               <th className={headCell + " w-48"} style={headShadow}>Linked outcome / output<RequiredMark /></th>
               <th className={headCellTight + " w-16 text-right"} style={headShadow} />
@@ -401,7 +401,7 @@ export function ProdocIndicatorsSection({
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <Input inputMode="decimal" value={values.baseline_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { baseline_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8" />
+                    <Input inputMode="decimal" value={values.baseline_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { baseline_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8 text-right tabular-nums" />
                   </td>
                   <td className="px-4 py-3">
                     <div>
@@ -420,7 +420,7 @@ export function ProdocIndicatorsSection({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <Input inputMode="decimal" value={values.target_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { target_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8" />
+                    <Input inputMode="decimal" value={values.target_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { target_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8 text-right tabular-nums" />
                   </td>
                   <td className="px-4 py-3">
                     <div>

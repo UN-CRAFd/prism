@@ -285,7 +285,7 @@ export function DocumentsEditor({
                 <th className={cn("px-4 py-3", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.name}</th>
                 <th className={cn("px-4 py-3 w-32", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.date}</th>
                 <th className={cn("px-4 py-3", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.file}</th>
-                <th className={cn("px-4 py-3 w-24", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.size}</th>
+                <th className={cn("px-4 py-3 w-24 text-right", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.size}</th>
                 <th className={cn("px-4 py-3 w-40", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.uploaded}</th>
                 <th className={cn("px-4 py-3 w-20 text-right", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{d.columns.actions}</th>
               </tr>
@@ -307,7 +307,7 @@ export function DocumentsEditor({
                       {doc.file_name}
                     </a>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{formatFileSize(doc.size_bytes)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{formatFileSize(doc.size_bytes)}</td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {formatDate(doc.created_at)}
                     {doc.uploaded_by ? <span className="block">{doc.uploaded_by}</span> : null}

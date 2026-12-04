@@ -85,6 +85,7 @@ interface ColumnDef {
   header: string;
   headClass?: string;
   center?: boolean;
+  right?: boolean;
   cell: (row: DataRow, ctx: CellCtx) => ReactNode;
 }
 
@@ -267,9 +268,9 @@ const SECTION_CONFIGS: SectionConfig[] = [
       { header: "Category", headClass: "w-[130px]", cell: (r) => { const v = r.category as string | null; return v ? <Tag value={optionLabel("surveyCategory", v)} /> : DASH; } },
       { header: "Question", headClass: "w-[260px]", cell: (r) => <p className="break-words">{r.question as string}</p> },
       {
-        header: "Rating", headClass: "w-[100px]", center: true, cell: (r) => {
+        header: "Rating", headClass: "w-[100px]", right: true, cell: (r) => {
           const a = r.assessment as number | null;
-          return <div className="flex justify-center pt-0.5">{a != null ? <ValueBadge value={a === 0 ? "N/A" : String(a)} colors={ASSESSMENT_COLORS[a] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex justify-end pt-0.5">{a != null ? <ValueBadge value={a === 0 ? "N/A" : String(a)} colors={ASSESSMENT_COLORS[a] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       { header: "Context", cell: (r, ctx) => trunc(r.context, `ctx-${r.id}`, ctx) },
@@ -345,39 +346,39 @@ const SECTION_CONFIGS: SectionConfig[] = [
         },
       },
       {
-        header: "Appr. Likelihood", headClass: "w-[120px]", center: true, cell: (r) => {
+        header: "Appr. Likelihood", headClass: "w-[120px]", cell: (r) => {
           const v = r.likelihood as number | null;
-          return <div className="flex justify-center pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Likelihood", headClass: "w-[110px]", center: true, cell: (r) => {
+        header: "Upd. Likelihood", headClass: "w-[110px]", cell: (r) => {
           const v = r.updated_likelihood as number | null;
-          return <div className="flex justify-center pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Appr. Impact", headClass: "w-[100px]", center: true, cell: (r) => {
+        header: "Appr. Impact", headClass: "w-[100px]", cell: (r) => {
           const v = r.impact as number | null;
-          return <div className="flex justify-center pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Impact", headClass: "w-[90px]", center: true, cell: (r) => {
+        header: "Upd. Impact", headClass: "w-[90px]", cell: (r) => {
           const v = r.updated_impact as number | null;
-          return <div className="flex justify-center pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Appr. Level", headClass: "w-[90px]", center: true, cell: (r) => {
+        header: "Appr. Level", headClass: "w-[90px]", cell: (r) => {
           const key = computeRiskLevelKey(r.likelihood as number | null, r.impact as number | null);
-          return <div className="flex justify-center pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
+          return <div className="flex pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Level", headClass: "w-[90px]", center: true, cell: (r) => {
+        header: "Upd. Level", headClass: "w-[90px]", cell: (r) => {
           const key = computeRiskLevelKey(r.updated_likelihood as number | null, r.updated_impact as number | null);
-          return <div className="flex justify-center pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
+          return <div className="flex pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
         },
       },
       { header: "Approved Mitigation", headClass: "w-[190px]", cell: (r, ctx) => trunc(r.approved_mitigation, `am-${r.id}`, ctx) },
@@ -404,11 +405,11 @@ const SECTION_CONFIGS: SectionConfig[] = [
       { header: "Category", headClass: "w-[120px]", cell: (r) => <Tag value={r.category as string | null} /> },
       // Value and year in separate columns (not "12 (2024)") so a copy into
       // Excel gives clean number columns to analyse.
-      { header: "Baseline", headClass: "w-[90px]", cell: (r) => plainValue(r.baseline_value) },
+      { header: "Baseline", headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.baseline_value) },
       { header: "Baseline Year", headClass: "w-[80px]", cell: (r) => plainValue(r.baseline_year) },
-      { header: "Target", headClass: "w-[90px]", cell: (r) => plainValue(r.target_value) },
+      { header: "Target", headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.target_value) },
       { header: "Target Year", headClass: "w-[80px]", cell: (r) => plainValue(r.target_year) },
-      { header: "Achieved", headClass: "w-[90px]", cell: (r) => plainValue(r.achieved_value) },
+      { header: "Achieved", headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.achieved_value) },
       {
         header: "Status", headClass: "w-[130px]", cell: (r) => {
           const s = r.status as string | null;
@@ -435,8 +436,8 @@ const SECTION_CONFIGS: SectionConfig[] = [
     columns: [
       ...leadCols,
       { header: "Category", headClass: "w-[220px]", cell: (r) => <p className="break-words font-medium">{r.category_name as string}</p> },
-      { header: "Approved Budget", headClass: "w-[150px]", cell: (r) => money(r.approved_amount) },
-      { header: "Expenditure", headClass: "w-[150px]", cell: (r) => money(r.annual_expenditure) },
+      { header: "Approved Budget", headClass: "w-[150px]", right: true, cell: (r) => money(r.approved_amount) },
+      { header: "Expenditure", headClass: "w-[150px]", right: true, cell: (r) => money(r.annual_expenditure) },
       { header: "Description", cell: (r, ctx) => trunc(r.comment, `ecom-${r.id}`, ctx) },
     ],
   },
@@ -447,7 +448,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
       { header: "Organization", headClass: "w-[180px]", cell: (r) => <p className="break-words font-medium">{(r.organization_name as string) || "—"}</p> },
       { header: "Type", headClass: "w-[150px]", cell: (r) => <Tag value={r.partner_type as string | null} /> },
       { header: "Website", headClass: "w-[160px]", cell: (r) => <LinksList raw={r.website as string | null} /> },
-      { header: "Amount", headClass: "w-[120px]", cell: (r) => money(r.amount_transferred) },
+      { header: "Amount", headClass: "w-[120px]", right: true, cell: (r) => money(r.amount_transferred) },
       { header: "Linked Activities", cell: (r, ctx) => trunc(r.linked_activities, `tact-${r.id}`, ctx) },
     ],
   },
@@ -463,7 +464,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
         },
       },
       { header: "Website", headClass: "w-[160px]", cell: (r) => <LinksList raw={r.website as string | null} /> },
-      { header: "Amount", headClass: "w-[120px]", cell: (r) => money(r.contribution_amount) },
+      { header: "Amount", headClass: "w-[120px]", right: true, cell: (r) => money(r.contribution_amount) },
       { header: "Linked Activities", cell: (r, ctx) => trunc(r.linked_activities, `cact-${r.id}`, ctx) },
     ],
   },
@@ -666,7 +667,7 @@ export default function AdminFullDataPage() {
               <TableHeader>
                 <TableRow>
                   {config.columns.map((col, i) => (
-                    <TableHead key={i} className={cn(col.headClass, col.center && "text-center")}>
+                    <TableHead key={i} className={cn(col.headClass, col.center && "text-center", col.right && "text-right")}>
                       {col.header}
                     </TableHead>
                   ))}
@@ -676,7 +677,7 @@ export default function AdminFullDataPage() {
                 {filtered.map((row) => (
                   <TableRow key={row.id}>
                     {config.columns.map((col, i) => (
-                      <TableCell key={i} className={cn("text-sm align-top overflow-hidden whitespace-normal", col.center && "text-center")}>
+                      <TableCell key={i} className={cn("text-sm align-top overflow-hidden whitespace-normal", col.center && "text-center", col.right && "text-right")}>
                         {col.cell(row, ctx)}
                       </TableCell>
                     ))}

@@ -477,6 +477,12 @@
   },
   "workplanHelp": {
     "heading": "Definition",
+    "latestApprovedPlan": "Latest approved plan",
+    "updatedPlan": "Updated plan",
+    "planApprovedOn": "approved {date}",
+    "planSubmittedOn": "submitted {date}",
+    "planInProgress": "in progress",
+    "planNotApproved": "not yet approved",
     "selectPartner": "Select partner",
     "explanationHeader": "Explanation",
     "progressUpdate": "Select \"At Risk\" if the activity is delayed significantly and leads to a project revision (No-Cost Extension, Budget Revision, and Scope Reprogramming).",

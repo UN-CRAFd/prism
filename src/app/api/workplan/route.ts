@@ -5,7 +5,18 @@ import { requireSession, requireAdmin, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { sectionExtensionMonths } from "@/lib/update-modules";
-import { isPartnerEditable } from "@/lib/report-status";
+import { isPartnerEditable, STATUS_APPROVED, STATUS_CLOSED } from "@/lib/report-status";
+import { hasUpdateIndex } from "@/lib/report-conflict";
+import { documentTitle } from "@/lib/project-updates";
+
+// The document a timeline comes from, as named on the work plan grid.
+interface WindowDocument {
+  title: string;
+  approvedAt: string | null; // YYYY-MM-DD, only once the document is Approved / Closed
+  submittedAt: string | null; // YYYY-MM-DD
+}
+
+const isApprovedStatus = (s: string) => s === STATUS_APPROVED || s === STATUS_CLOSED;
 
 // ── Workplan progress, keyed by admin-managed update windows ─────────────────
 //
@@ -160,6 +171,59 @@ export async function GET(req: NextRequest) {
     const ownTypeCode = workplanTypeCode(reportDataType, report_type);
     const activeUpdateId = updates.find((u) => u.year === reportYear && u.type_code === ownTypeCode)?.id ?? null;
 
+    // The document behind each window, and behind the baseline (the ProDoc), so
+    // the grid can say WHICH plan a timeline comes from and when it was approved
+    // ("Annual Report 2025 · approved 14/03/2026"). A window is matched to its
+    // documents by year + type code. Several project updates in one year share
+    // the PU window: the latest approved one names it. For this report's own
+    // window it is this report.
+    const docCols = [
+      ...(moduleCols ? ["r.update_types"] : []),
+      ...((await hasUpdateIndex()) ? ["r.update_index"] : []),
+    ];
+    const docRows = await query<{
+      id: number;
+      year: number;
+      data_type: string;
+      report_type: string | null;
+      update_types?: string[] | null;
+      update_index?: string | null;
+      status: string;
+      submitted_at: string | null;
+      approved_at: string | null;
+    }>(
+      `SELECT r.id, r.year, r.data_type, r.report_type, r.status,
+              ${docCols.length ? docCols.join(", ") + "," : ""}
+              TO_CHAR(r.submitted_at, 'YYYY-MM-DD') AS submitted_at,
+              (SELECT TO_CHAR(MAX(vl.created_at), 'YYYY-MM-DD')
+                 FROM reporting_platform.version_log vl
+                WHERE vl.entity_id = r.id
+                  AND vl.entity_type IN ('prodoc', 'report', 'update')
+                  AND vl.to_status IN ('Approved', 'Closed')) AS approved_at
+         FROM reporting_platform.reports r
+        WHERE r.project_id = $1
+          AND r.year <= $2`,
+      [project_id, reportYear]
+    );
+    const toDoc = (d: (typeof docRows)[number]): WindowDocument => ({
+      title: documentTitle(d),
+      approvedAt: isApprovedStatus(d.status) ? d.approved_at : null,
+      submittedAt: d.submitted_at,
+    });
+    const prodoc = docRows.find((d) => d.data_type === "prodoc");
+    const windowDocs: Record<number, WindowDocument> = {};
+    for (const u of updates) {
+      const own = u.id === activeUpdateId ? docRows.find((d) => String(d.id) === String(reportId)) : undefined;
+      const candidates = docRows
+        .filter((d) => d.data_type !== "prodoc" && d.year === u.year && workplanTypeCode(d.data_type, d.report_type) === u.type_code)
+        .sort((a, b) =>
+          Number(isApprovedStatus(b.status)) - Number(isApprovedStatus(a.status))
+          || (b.approved_at ?? "").localeCompare(a.approved_at ?? "")
+          || b.id - a.id);
+      const doc = own ?? candidates[0];
+      if (doc) windowDocs[u.id] = toDoc(doc);
+    }
+
     // Every window's progress entry, pivoted per activity/window.
     const entryRows = await query<{
       activity_id: number;
@@ -189,7 +253,8 @@ export async function GET(req: NextRequest) {
       // be non-zero with no column to show for it when the extra time stays
       // inside the project's final quarter.
       extension: { months: extensionMonths > 0 ? extensionMonths : null, quarters: extensionQuarters },
-      updates,
+      updates: updates.map((u) => ({ ...u, document: windowDocs[u.id] ?? null })),
+      baselineDocument: prodoc ? toDoc(prodoc) : null,
       activeUpdateId,
       activities: activities.map((a) => ({ ...a, byUpdate: byActivity.get(a.id) ?? {} })),
     });

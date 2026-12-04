@@ -566,7 +566,7 @@ export default function ReportPrintPage() {
                 <thead>
                   <tr>
                     <Th align="left" width="38%">Question</Th>
-                    <Th align="center" width="17%">Rating</Th>
+                    <Th align="right" width="17%">Rating</Th>
                     <Th align="left" width="45%">Context</Th>
                   </tr>
                 </thead>
@@ -574,7 +574,7 @@ export default function ReportPrintPage() {
                   {rows.map((x) => (
                     <tr key={x.id}>
                       <Td>{x.question || "—"}</Td>
-                      <Td align="center">
+                      <Td align="right">
                         {x.assessment != null ? (
                           <span>
                             <strong>{x.assessment === 0 ? "N/A" : x.assessment}</strong>
@@ -729,7 +729,7 @@ export default function ReportPrintPage() {
                         {g.year}
                       </th>
                     ))}
-                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "center", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>Status</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>Status</th>
                     <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", borderLeft: `1px solid ${LINE}` }}>Description</th>
                   </tr>
                   <tr>
@@ -792,7 +792,7 @@ export default function ReportPrintPage() {
                                     <QBox on={planned.has(qk)} size={wpCompact ? 9 : 11} />
                                   </td>
                                 ))}
-                                <td style={{ ...TD_STYLE, textAlign: "center", padding: "6px 4px", borderLeft: `1px solid ${LINE}`, fontSize: 10 }}>
+                                <td style={{ ...TD_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}`, fontSize: 10 }}>
                                   {upd?.status || "—"}
                                 </td>
                                 <td style={{ ...TD_STYLE, borderLeft: `1px solid ${LINE}`, fontSize: 10, color: "#374151" }}>
@@ -974,7 +974,7 @@ export default function ReportPrintPage() {
               <tbody>
                 {risks.map((r, idx) => (
                   <tr key={r.id}>
-                    <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap" }}>{idx + 1}</td>
+                    <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums", color: MUTED, whiteSpace: "nowrap" }}>{idx + 1}</td>
                     <Td>
                       <div style={{ fontWeight: 600 }}>{r.risk_name}</div>
                       {r.risk_description && (
@@ -1168,7 +1168,7 @@ function Td({
 }: {
   children: React.ReactNode; align?: "left" | "center" | "right"; style?: React.CSSProperties;
 }) {
-  return <td style={{ ...TD_STYLE, textAlign: align, ...extraStyle }}>{children}</td>;
+  return <td style={{ ...TD_STYLE, textAlign: align, ...(align === "right" ? { fontVariantNumeric: "tabular-nums" } : {}), ...extraStyle }}>{children}</td>;
 }
 
 // Budget rows (approved / expenditure / difference). "subtotal": bold on grey; "category": normal
@@ -1185,9 +1185,9 @@ function BudgetRow({
   return (
     <tr style={rowStyle}>
       <td style={cs}>{label}</td>
-      <td style={{ ...cs, textAlign: "right" }}>{formatUsd(budget)}</td>
-      <td style={{ ...cs, textAlign: "right" }}>{formatUsd(spent)}</td>
-      <td style={{ ...cs, textAlign: "right", color: diff < 0 ? "#b91c1c" : undefined }}>{formatUsd(diff)}</td>
+      <td style={{ ...cs, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(budget)}</td>
+      <td style={{ ...cs, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(spent)}</td>
+      <td style={{ ...cs, textAlign: "right", fontVariantNumeric: "tabular-nums", color: diff < 0 ? "#b91c1c" : undefined }}>{formatUsd(diff)}</td>
     </tr>
   );
 }
@@ -1243,11 +1243,11 @@ function IndicatorTable({
         <thead>
           <tr>
             <Th align="left" width="22%">Indicator</Th>
-            <Th align="left" width="8%">Baseline</Th>
+            <Th align="right" width="8%">Baseline</Th>
             <Th align="left" width="8%">Baseline year</Th>
-            <Th align="left" width="8%">Target</Th>
+            <Th align="right" width="8%">Target</Th>
             <Th align="left" width="8%">Target year</Th>
-            <Th align="left" width="9%">Achieved</Th>
+            <Th align="right" width="9%">Achieved</Th>
             <Th align="left" width="9%">Status</Th>
             <Th align="left" width="28%">Description / linked outcome</Th>
           </tr>
@@ -1262,11 +1262,11 @@ function IndicatorTable({
                   <div style={{ fontWeight: 600 }}>{r.indicator_name}</div>
                 </Td>
                 {/* Value and year in separate columns, empty left blank: copies into Excel as clean numbers. */}
-                <Td>{r.baseline_value ?? ""}</Td>
+                <Td align="right">{r.baseline_value ?? ""}</Td>
                 <Td>{r.baseline_year ?? ""}</Td>
-                <Td>{r.target_value ?? ""}</Td>
+                <Td align="right">{r.target_value ?? ""}</Td>
                 <Td>{r.target_year ?? ""}</Td>
-                <Td>{yearData?.achieved_value || "—"}</Td>
+                <Td align="right">{yearData?.achieved_value || "—"}</Td>
                 <Td>{yearData?.status ? statusLabel(yearData.status) : "—"}</Td>
                 <Td>
                   {yearData?.comment && (

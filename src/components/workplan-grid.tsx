@@ -25,7 +25,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, Trash2, Check, FileQuestion, ChevronRight, ChevronDown } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import { HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR, HEAD_TEXT, SUBHEAD_TEXT } from "@/components/report-editor/matrix-table";
@@ -351,6 +351,28 @@ interface UpdateWindow {
   sort_order: number;
   is_active: boolean;
   hidden: boolean;
+  // The document behind the window (API-resolved): its name and approval date.
+  document?: PlanDocument | null;
+}
+
+// A plan's source document, as named on the grid ("Annual Report 2025").
+interface PlanDocument {
+  title: string;
+  approvedAt: string | null; // YYYY-MM-DD, once Approved / Closed
+  submittedAt: string | null; // YYYY-MM-DD
+}
+
+// "Annual Report 2025 · approved 14/03/2026": the source document and how far
+// it has got. Used for the summary above the grid.
+function planSourceLine(doc: PlanDocument | null | undefined, fallback: string): string {
+  if (!doc) return fallback;
+  const h = labels.workplanHelp;
+  const state = doc.approvedAt
+    ? h.planApprovedOn.replace("{date}", formatDate(doc.approvedAt))
+    : doc.submittedAt
+      ? h.planSubmittedOn.replace("{date}", formatDate(doc.submittedAt))
+      : h.planInProgress;
+  return `${doc.title} · ${state}`;
 }
 
 function sortUpdates(updates: UpdateWindow[]): UpdateWindow[] {
@@ -408,6 +430,7 @@ interface WorkplanMatrix {
   range: Range;
   extension?: WorkplanExtension;
   updates: UpdateWindow[];
+  baselineDocument?: PlanDocument | null;
   activeUpdateId: number | null;
   activities: MatrixActivity[];
 }
@@ -583,6 +606,14 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const { activities, activeUpdateId } = data;
   const updates = sortUpdates(data.updates);
   const activeUpdate = updates.find((u) => u.id === activeUpdateId) ?? null;
+  const baselineDoc = data.baselineDocument ?? null;
+  // The summary's "Latest approved plan": the most recent APPROVED document
+  // before this one, else the project document.
+  const activeIdx = updates.findIndex((u) => u.id === activeUpdateId);
+  const latestApprovedDoc =
+    [...(activeIdx === -1 ? updates : updates.slice(0, activeIdx))]
+      .reverse()
+      .find((u) => u.document?.approvedAt)?.document ?? baselineDoc;
 
   // Picking a progress status. Leaving the delays (Delayed / At Risk /
   // Suspended) closes the second row, so the timeline goes back to the last
@@ -607,6 +638,18 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
 
   return (
     <div className={cn(fillHeight ? "flex flex-col flex-1 min-h-0" : "")}>
+      {/* Which plans the two timeline rows compare: source document + date. */}
+      <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs">
+        <span className="text-muted-foreground">{labels.workplanHelp.latestApprovedPlan}:</span>
+        <span className="text-crafd-grey-800">{planSourceLine(latestApprovedDoc, labels.workplanHelp.planNotApproved)}</span>
+        {activeUpdate && (
+          <>
+            <span aria-hidden className="text-muted-foreground/50">|</span>
+            <span className="text-muted-foreground">{labels.workplanHelp.updatedPlan}:</span>
+            <span className="text-crafd-grey-800">{planSourceLine(activeUpdate.document, workplanUpdateWindowLabel(activeUpdate))}</span>
+          </>
+        )}
+      </p>
       <div className="mb-3">
         {!onSaveStateChange && <AutosaveIndicator state={saveState} />}
       </div>
@@ -635,8 +678,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
             leadCols={
               <>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW, width: "45%" }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[440px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}</th>
+                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>
+                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}</th>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 w-[72px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Timeline</th>
               </>
             }
@@ -748,7 +791,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                         <span className="text-muted-foreground/40 text-xs">—</span>
                       )}
                     </td>
-                    <td className="px-2 py-2 border-l text-xs text-muted-foreground whitespace-nowrap">Latest approved plan</td>
+                    <td className="px-2 py-2 border-l text-xs text-muted-foreground whitespace-nowrap">{labels.workplanHelp.latestApprovedPlan}</td>
                     {quarters.map((q) => (
                       <td key={q} className={cn("px-0.5 py-1.5", quarterEdge(q, quarters, yearStart, true, false), extensionKeys.has(q) && EXTENSION_CELL)}>
                         <QuarterCell checked={prev.quarters.includes(q)} variant="baseline" />
@@ -760,7 +803,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     <tr className={cn("border-t", lastInOutput && "[&>td]:border-b")}>
                       {/* Light orange across the open timeline row while editable
                           (extension quarters keep their own tint). */}
-                      <td className={cn("px-2 py-2 border-l text-xs font-medium text-neutral-800 whitespace-nowrap", editable && ACTION_BG)}>Updated plan</td>
+                      <td className={cn("px-2 py-2 border-l text-xs font-medium text-neutral-800 whitespace-nowrap", editable && ACTION_BG)}>{labels.workplanHelp.updatedPlan}</td>
                       {quarters.map((q) => (
                         <td key={q} className={cn("px-0.5 py-1.5", quarterEdge(q, quarters, yearStart, true, false), extensionKeys.has(q) ? EXTENSION_CELL : editable && ACTION_BG)}>
                           <QuarterCell
@@ -1471,14 +1514,14 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
               leadCols={
                 <>
                   <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[360px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
-                  <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Project partner</th>
+                  <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Project partner</th>
                   {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Timeline</th>}
                 </>
               }
               trailCols={
                 <>
-                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 min-w-[110px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>}
-                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 min-w-[160px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Description</th>}
+                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[110px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>}
+                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[160px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Description</th>}
                   <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 w-10 align-bottom", HEAD_BG)} />
                 </>
               }

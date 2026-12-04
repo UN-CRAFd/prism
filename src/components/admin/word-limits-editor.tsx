@@ -133,7 +133,7 @@ export function WordLimitsEditor() {
                   type="number"
                   min={1}
                   max={MAX_WORD_LIMIT}
-                  className="w-28 text-right"
+                  className="w-28 text-right tabular-nums"
                   value={values[key] ?? ""}
                   onChange={(e) => {
                     setValues((prev) => ({ ...prev, [key]: e.target.value }));

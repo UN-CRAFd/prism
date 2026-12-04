@@ -643,9 +643,9 @@ export function GeneralInfoAdminEditor({
   if (loading) return <LoadingState className="py-8" />;
 
   // Gender Equality Marker field — rendered in the project data card for everyone,
-  // under Description.
+  // in the field grid right after Geographic scope (before Description).
   const gemField = (
-    <div className="space-y-1.5">
+    <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-1.5">
         <label className="text-sm text-muted-foreground">{g.fields.genderEqualityMarker}<RequiredMark /></label>
         <InfoPopover
@@ -707,7 +707,7 @@ export function GeneralInfoAdminEditor({
           <WordCounter value={form.project_title} limitKey="prodoc.project_title" />
         </div>
 
-        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-5"} gap-4 items-end`}>
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-6"} gap-4 items-end`}>
           {isAdmin && (
             <div className="flex flex-col gap-1.5">
               <label className="text-sm text-muted-foreground">{g.fields.mptfoNumber}</label>
@@ -820,6 +820,7 @@ export function GeneralInfoAdminEditor({
             </Select>
           </div>
 
+          {gemField}
         </div>
 
         <div className="space-y-1.5">
@@ -839,9 +840,6 @@ export function GeneralInfoAdminEditor({
             maxWords={wordLimits.limit("prodoc.description")}
           />
         </div>
-
-        {/* Partners: Gender Equality Marker sits here (no Classification card). */}
-        {gemField}
 
         {/* Participating Organizations list */}
         <div className="space-y-2">

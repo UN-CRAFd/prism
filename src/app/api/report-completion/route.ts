@@ -192,9 +192,9 @@ export async function GET(req: NextRequest) {
       ).then((r) => !!r[0]?.ok),
 
       // Testimonials — a leadership row must have quote, person_name and
-      // person_title filled. Partner/user quotes are optional, but no
-      // started-but-incomplete row of either kind is allowed; and every photo
-      // must have caption and credits.
+      // person_title filled, and every photo must have caption and credits.
+      // (Old partner/user quote rows — kind 'partner', a removed sub-section —
+      // are ignored throughout.)
       // "Photos from Project Implementation" (kind='ground') are optional, but a started entry
       // needs its description & caption and at least one photo; like every
       // testimonial photo, each needs a caption and credits.
@@ -207,7 +207,7 @@ export async function GET(req: NextRequest) {
                NOT EXISTS (
                  SELECT 1 FROM reporting_platform.testimonials
                   WHERE report_id = $1
-                    AND kind IN ('leadership', 'partner')
+                    AND kind = 'leadership'
                     AND (COALESCE(trim(quote), '') <> '' OR COALESCE(trim(person_name), '') <> '' OR COALESCE(trim(person_title), '') <> '')
                     AND (COALESCE(trim(quote), '') = '' OR COALESCE(trim(person_name), '') = '' OR COALESCE(trim(person_title), '') = '')
                ) AS fields_ok,
@@ -227,6 +227,7 @@ export async function GET(req: NextRequest) {
                    FROM reporting_platform.testimonial_photos p
                    JOIN reporting_platform.testimonials t ON t.id = p.testimonial_id
                   WHERE t.report_id = $1
+                    AND t.kind <> 'partner'
                     AND (COALESCE(trim(p.photo_label), '') = '' OR COALESCE(trim(p.photo_credits), '') = '')
                ) AS photos_ok`,
         [reportId]
@@ -298,7 +299,6 @@ export async function GET(req: NextRequest) {
         rows.some((t) => {
           const key =
             t.kind === "leadership" ? "testimonials.leadership_quote"
-            : t.kind === "partner" ? "testimonials.partner_quote"
             : t.kind === "ground" ? "testimonials.ground_description"
             : null;
           return key !== null && wordCount(t.quote as string | null) > wl.limit(key);

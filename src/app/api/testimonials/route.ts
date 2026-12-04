@@ -5,7 +5,8 @@ import { logger } from "@/lib/logger";
 
 // Testimonials section (qualitative). Two kinds, each with its own per-report cap:
 //   • leadership — exactly one quote from the organisation's leadership (max 1)
-//   • partner    — up to three quotes from partners or users (max 3)
+//   (partner/user quotes, kind 'partner', were removed: old rows stay readable
+//    and editable by id, but no new ones can be added)
 //   • ground     — "Photos from Project Implementation": up to five implementation photos
 //                  (max 5 rows); `quote` holds the description & caption,
 //                  and its one photo (upload or link, with caption and
@@ -16,22 +17,21 @@ import { logger } from "@/lib/logger";
 // /api/testimonial-photos list endpoint).
 
 const FIELDS = ["quote", "person_name", "person_title"] as const;
-const KIND_MAX: Record<string, number> = { leadership: 1, partner: 3, ground: 5 };
+const KIND_MAX: Record<string, number> = { leadership: 1, ground: 5 };
 
 const RETURN_COLS = `id, report_id, kind, ${FIELDS.join(", ")}, sort_order`;
 
 const PHOTO_COLS =
   "id, testimonial_id, photo_link, photo_file_name, photo_mime_type, photo_size_bytes, (photo_content IS NOT NULL) AS has_file, photo_label, photo_credits, sort_order";
 
-type Kind = "leadership" | "partner" | "ground";
+type Kind = "leadership" | "ground";
 
 function isKind(v: unknown): v is Kind {
-  return v === "leadership" || v === "partner" || v === "ground";
+  return v === "leadership" || v === "ground";
 }
 
 const KIND_NOUN: Record<Kind, [string, string]> = {
   leadership: ["leadership quote", "leadership quotes"],
-  partner: ["partner quote", "partner quotes"],
   ground: ["project implementation photo", "project implementation photos"],
 };
 
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
 
   const { reportId, kind } = body;
   if (!reportId) return NextResponse.json({ error: "reportId is required" }, { status: 400 });
-  if (!isKind(kind)) return NextResponse.json({ error: "kind must be 'leadership', 'partner' or 'ground'" }, { status: 400 });
+  if (!isKind(kind)) return NextResponse.json({ error: "kind must be 'leadership' or 'ground'" }, { status: 400 });
 
   const session = await requireSession();
   if (session instanceof NextResponse) return session;

@@ -391,9 +391,7 @@
   },
   "testimonials": {
     "leadershipInstruction": "Use this sub-section to provide one quote from your organization's leadership reflecting on the project's results and the contribution of CRAF'd support. Also, submit a high-quality photo of the person quoted here and label them accordingly.",
-    "partnerInstruction": "Use this sub-section to provide up to three quotes from partners or users of the project's data or insights. Quotes should describe how partners contributed to the project or how they used the data or insights in practice, particularly for crisis anticipation, prevention, or response. Provide properly labelled photos of the person quoted here if available.",
     "leadershipHeading": "Leadership Quote",
-    "partnerHeading": "Partner / User Quotes (optional)",
     "groundHeading": "Photos from Project Implementation (optional)",
     "groundInstruction": "Use this sub-section to submit up to five photos that show how the project was implemented or how its data and insights were used in practice during the reporting period, e.g. data collection or validation, data analysis or use of tools and dashboards, collaboration with implementing or ecosystem partners, or decision-making informed by project data. Photos should reflect real project implementation and use. For each photo, add a short description, then upload the photo or add a link, with a photo caption and photo credits.",
     "columns": {
@@ -632,7 +630,6 @@
     "addLesson": "Add lesson",
     "emptyCoverage": "No external coverage added yet. Click below to add your first.",
     "addCoverage": "Add coverage",
-    "emptyTestimonials": "No partner or user quotes added yet. Click below to add your first.",
     "addTestimonial": "Add quote",
     "emptyGroundPhotos": "No photos added yet. Click below to add your first.",
     "addGroundPhoto": "Add photo",

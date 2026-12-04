@@ -7,6 +7,8 @@ import { applyLabelOverrides } from "@/lib/labels";
 import { getOptionOverrides } from "@/lib/option-settings";
 import { applyOptionOverrides } from "@/lib/options";
 import { ScrollFadeObserver } from "@/components/ui/scroll-fade-observer";
+import { getHiddenReportSections } from "@/lib/section-settings";
+import { setHiddenReportSections } from "@/lib/report-sections";
 
 const roboto = Roboto({
   subsets: ["latin"],
@@ -34,12 +36,27 @@ export default async function RootLayout({
   // Load admin label overrides once per full page render: patch the server-side
   // labels singleton (for SSR) and inject the same overrides as a global so the
   // client patches its copy before hydration — server and client render match.
-  const [labelOverrides, optionOverrides] = await Promise.all([
+  // Final reports and project updates have their own copy of the report-form
+  // labels and dropdowns (lib/report-variant.ts); they are injected alongside
+  // and switched in on the client while such a document is open.
+  const [labelOverrides, optionOverrides, finalLabels, updateLabels, finalOptions, updateOptions, hiddenSections] = await Promise.all([
     getLabelOverrides(),
     getOptionOverrides(),
+    getLabelOverrides("final"),
+    getLabelOverrides("update"),
+    getOptionOverrides("final"),
+    getOptionOverrides("update"),
+    getHiddenReportSections(),
   ]);
   applyLabelOverrides(labelOverrides);
   applyOptionOverrides(optionOverrides);
+  setHiddenReportSections(hiddenSections);
+  // `<` is escaped so the JSON can never break out of the script tag.
+  const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const variantScript =
+    `window.__LABEL_VARIANT_OVERRIDES__=${json({ final: finalLabels, update: updateLabels })};` +
+    `window.__OPTION_VARIANT_OVERRIDES__=${json({ final: finalOptions, update: updateOptions })};` +
+    `window.__REPORT_HIDDEN_SECTIONS__=${json(hiddenSections)};`;
   const hasLabelOverrides = Object.keys(labelOverrides).length > 0;
   const hasOptionOverrides = Object.keys(optionOverrides).length > 0;
 
@@ -63,6 +80,7 @@ export default async function RootLayout({
             }}
           />
         )}
+        <script dangerouslySetInnerHTML={{ __html: variantScript }} />
         <AuthProvider>{children}</AuthProvider>
         <ScrollFadeObserver />
       </body>

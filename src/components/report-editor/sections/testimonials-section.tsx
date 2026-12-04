@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import labels from "@/lib/labels";
 import { SectionTableEditor, buildTestimonialSpecs } from "@/components/section-table-editor";
 import { type SaveState } from "@/components/autosave";
+import { useActiveReportVariant } from "@/lib/use-report-variant";
 
 export interface TestimonialsSectionProps {
   reportId: number;
@@ -15,7 +16,10 @@ export interface TestimonialsSectionProps {
 }
 
 export function TestimonialsSection({ reportId, readOnly, onSaveStateChange, pushCommand }: TestimonialsSectionProps) {
-  const specs = useMemo(() => buildTestimonialSpecs(), []);
+  // Rebuilt when the report variant switches, so the labels it reads are current.
+  const variant = useActiveReportVariant();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const specs = useMemo(() => buildTestimonialSpecs(), [variant]);
   return (
     <div className="space-y-8">
       <div className="space-y-3">

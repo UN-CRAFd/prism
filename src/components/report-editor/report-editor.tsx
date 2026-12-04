@@ -18,7 +18,9 @@ import { SectionTableEditor, buildSectionSpecs } from "@/components/section-tabl
 import { ExpenditurePartnerEditor } from "@/components/expenditure-grid";
 import { useAutosave, AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { LoadingState } from "@/components/admin/shared";
-import { REPORT_SECTIONS } from "@/lib/report-sections";
+import { reportSectionsFor } from "@/lib/report-sections";
+import { reportVariant } from "@/lib/report-variant";
+import { useReportVariant } from "@/lib/use-report-variant";
 import { CommentsProvider, ItemComments } from "@/components/report-editor/comments-context";
 import type { Report } from "@/lib/types";
 import { DOC_ID_PARAM, documentPath, documentTitle, resolveDocument } from "@/lib/project-updates";
@@ -89,9 +91,6 @@ export function ReportEditor({
   const confirm = useConfirm();
   const router = useRouter();
 
-  // Built once per mount so the labels the specs read reflect admin overrides
-  // (see buildSectionSpecs); identity stays stable across re-renders.
-  const sectionSpecs = useMemo(() => buildSectionSpecs(), []);
 
   const [reports, setReports] = useState<Report[]>([]);
   const [reportId, setReportId] = useState<number | null>(null);
@@ -164,14 +163,26 @@ export function ReportEditor({
   // which pages exist and which version each one renders.
   const activeUpdate = dataType === "update" ? selectedReport : undefined;
 
+  // Annual report, final report or project update: each has its own copy of the
+  // report-form wording, dropdowns, word limits and (reports) visible sections
+  // (lib/report-variant.ts). Switched in while this document is open.
+  const variant = selectedReport ? reportVariant(dataType, selectedReport.report_type) : null;
+  useReportVariant(variant);
+
+  // Built once per variant so the labels the specs read reflect admin overrides
+  // (see buildSectionSpecs); identity stays stable across re-renders.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sectionSpecs = useMemo(() => buildSectionSpecs(), [variant]);
+
   // For updates: pages come from UPDATE_SECTIONS (which includes the update-only
   // Justification and HACT pages), narrowed to the ones this update unlocked.
-  // For reports: the full REPORT_SECTIONS and REPORT_SECTION_GROUPS.
+  // For reports: REPORT_SECTIONS minus those hidden for this report type in
+  // Admin › Settings.
   const sections = useMemo(() => {
-    if (dataType !== "update") return REPORT_SECTIONS;
+    if (dataType !== "update") return reportSectionsFor(variant ?? "annual");
     const unlocked = activeUpdate?.unlocked_sections ?? [];
     return UPDATE_SECTIONS.filter((s) => unlocked.includes(s.value));
-  }, [dataType, activeUpdate]);
+  }, [dataType, activeUpdate, variant]);
 
   // ── What this document is called ───────────────────────────────────────────
   // The editor serves reports and project updates from the same component, so
@@ -718,9 +729,10 @@ export function ReportEditor({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedReport?.id, pinnedId, params.section]);
 
-  // Redirect to the first unlocked section if the current section isn't available for updates.
+  // Redirect to the first available section if the current one isn't on this
+  // document (not unlocked on an update; hidden for this report type).
   useEffect(() => {
-    if (dataType !== "update" || !selectedReport || sections.length === 0) return;
+    if (!selectedReport || sections.length === 0) return;
     if (params.section && !sections.find((s) => s.value === params.section)) {
       router.replace(documentPath(basePath, selectedReport, toSlug(selectedReport), sections[0].value));
     }

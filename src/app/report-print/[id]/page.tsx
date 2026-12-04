@@ -9,6 +9,9 @@ import { statusLabel } from "@/lib/indicators";
 import { partnerStatusLabel } from "@/lib/report-status";
 import { documentTitle } from "@/lib/project-updates";
 import labels from "@/lib/labels";
+import { reportVariant } from "@/lib/report-variant";
+import { useReportVariant } from "@/lib/use-report-variant";
+import { hiddenSectionsFor } from "@/lib/report-sections";
 import { resultLabel, quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } from "@/lib/workplan";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -261,6 +264,13 @@ export default function ReportPrintPage() {
       setLoading(false);
     });
   }, [id]);
+
+  // Annual report, final report or project update: the PDF uses that type's own
+  // wording and dropdown labels, and leaves out sections hidden for it in
+  // Admin › Settings (lib/report-variant.ts).
+  const variant = report ? reportVariant(report.data_type, report.report_type) : null;
+  useReportVariant(variant);
+  const hiddenSections = hiddenSectionsFor(variant ?? "annual");
 
   // Preload org logo.
   useEffect(() => {
@@ -527,7 +537,7 @@ export default function ReportPrintPage() {
         </div>
 
         {/* ── Overview ── */}
-        <Section title={labels.sections.overview} error={sectionErrors["overview"]}>
+        <Section title={labels.sections.overview} error={sectionErrors["overview"]} hide={hiddenSections.includes("overview")}>
           {overview && (
             <>
               <div style={{ marginBottom: 10 }}>
@@ -557,7 +567,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Surveys ── */}
-        <Section title={labels.sections.surveys} error={sectionErrors["surveys"]}>
+        <Section title={labels.sections.surveys} error={sectionErrors["surveys"]} hide={hiddenSections.includes("surveys")}>
           {(() => {
             const rows = (surveys ?? []).filter((x) => x.assessment != null || (x.context ?? "").trim());
             if (!surveys) return null;
@@ -594,7 +604,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Results ── */}
-        <Section title={labels.sections.results} error={sectionErrors["results"]}>
+        <Section title={labels.sections.results} error={sectionErrors["results"]} hide={hiddenSections.includes("results")}>
           {(() => {
             if (!results) return null;
             const rows = results.filter((r) => hasText(r.context, r.data_driven_decision, r.resulting_impact, r.links));
@@ -624,7 +634,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Key Achievements ── */}
-        <Section title={labels.sections.keyAchievements} error={sectionErrors["achievements"]}>
+        <Section title={labels.sections.keyAchievements} error={sectionErrors["achievements"]} hide={hiddenSections.includes("achievements")}>
           {(() => {
             if (!achievements) return null;
             const rows = achievements.filter((x) => hasText(x.achievement, x.significance, x.links));
@@ -652,7 +662,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Partnerships ── */}
-        <Section title={labels.sections.partnerships} error={sectionErrors["partnerships"]}>
+        <Section title={labels.sections.partnerships} error={sectionErrors["partnerships"]} hide={hiddenSections.includes("partnerships")}>
           {(() => {
             if (!partnerships) return null;
             const rows = partnerships.filter((x) => hasText(x.partner_organization, x.result, x.links));
@@ -680,7 +690,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Lessons Learned ── */}
-        <Section title={labels.sections.lessons} error={sectionErrors["lessons"]}>
+        <Section title={labels.sections.lessons} error={sectionErrors["lessons"]} hide={hiddenSections.includes("lessons")}>
           {(() => {
             if (!lessons) return null;
             const rows = lessons.filter((x) => hasText(x.category, x.lesson_learned, x.adjustment_informed));
@@ -709,7 +719,7 @@ export default function ReportPrintPage() {
 
         {/* ── Workplan ── */}
         <div className={wpLandscape ? "wp-landscape" : undefined}>
-        <Section title={labels.sections.workplan} error={sectionErrors["workplan"]}>
+        <Section title={labels.sections.workplan} error={sectionErrors["workplan"]} hide={hiddenSections.includes("workplan")}>
           {wpActivities.length > 0 ? (
             wpQuarters.length > 0 ? (
               <table style={{ ...TABLE_STYLE, fontSize: wpCompact ? 9.5 : 10.5 }}>
@@ -854,7 +864,7 @@ export default function ReportPrintPage() {
         </div>
 
         {/* ── Indicators ── */}
-        <Section title={labels.sections.indicators} error={sectionErrors["indicators"]}>
+        <Section title={labels.sections.indicators} error={sectionErrors["indicators"]} hide={hiddenSections.includes("indicators")}>
           {indicators ? (
             <>
               {indStandard.length > 0 && (
@@ -880,7 +890,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Expenditure ── */}
-        <Section title={labels.sections.expenditure} error={sectionErrors["expenditure"]}>
+        <Section title={labels.sections.expenditure} error={sectionErrors["expenditure"]} hide={hiddenSections.includes("expenditure")}>
           {expenditure && expCats.length > 0 && expCurrentYear != null ? (() => {
             const totalBudget = expCats.reduce((sum, c) => sum + approvedFor(c.id), 0);
             const totalSpent = expCats.reduce((sum, c) => sum + spentFor(c.id), 0);
@@ -958,7 +968,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Risk ── */}
-        <Section title={labels.sections.risk} error={sectionErrors["risk"]}>
+        <Section title={labels.sections.risk} error={sectionErrors["risk"]} hide={hiddenSections.includes("risk")}>
           {risks && risks.length > 0 ? (
             <table style={TABLE_STYLE}>
               <thead>
@@ -1005,7 +1015,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Complementary Funding ── */}
-        <Section title={labels.sections.complementary} error={sectionErrors["complementary"]}>
+        <Section title={labels.sections.complementary} error={sectionErrors["complementary"]} hide={hiddenSections.includes("complementary")}>
           {complementaryRows.length > 0 && complementaryCurrentYear != null ? (
             <>
             <table style={TABLE_STYLE}>
@@ -1050,10 +1060,13 @@ export default function ReportPrintPage() {
 // ── Presentational helpers ────────────────────────────────────────────────────
 
 function Section({
-  title, children, error,
+  title, children, error, hide,
 }: {
   title: string; children: React.ReactNode; error?: string;
+  /** Hidden for this report type in Admin › Settings. */
+  hide?: boolean;
 }) {
+  if (hide) return null;
   return (
     <div style={{ marginTop: 26 }}>
       <h2

@@ -42,6 +42,8 @@ import {
   workplanUpdateWindowLabel,
   type WorkplanStatus,
   workplanStatusNeedsDetail,
+  workplanStatusNeedsExplanation,
+  WORKPLAN_STATUS_NOT_COMPLETED,
 } from "@/lib/workplan";
 import { WordCounter } from "@/components/ui/word-counter";
 
@@ -599,9 +601,14 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   let lastObjective: string | null = null;
   let outcomeOrdinal = 0;
 
-  // Any activity needing detail (Delayed / At Risk / Suspended) opens the
-  // Description column: Progress update narrows and hands it the space.
-  const anyDetail = activeUpdate != null && activities.some((a) => workplanStatusNeedsDetail(progress[a.id]?.status ?? null));
+  // A final report's own window (type code FR) asks only Completed / Not
+  // completed — "Not completed" wants an explanation but no updated timeline.
+  const isFinal = activeUpdate?.type_code === "FR";
+
+  // Any activity needing an explanation (Delayed / At Risk / Suspended, or Not
+  // completed) opens the Description column: Progress update narrows and hands
+  // it the space.
+  const anyDetail = activeUpdate != null && activities.some((a) => workplanStatusNeedsExplanation(progress[a.id]?.status ?? null));
   const PROGRESS_W = anyDetail ? 140 : 160;
   const DESC_W = anyDetail ? 240 : 110;
 
@@ -665,6 +672,9 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               const prev = lastSubmittedTimeline(a, updates, activeUpdateId);
               const status = ps?.status ?? null;
               const split = activeUpdate != null && workplanStatusNeedsDetail(status);
+              // The explanation opens with the delays and, on a final report,
+              // with "Not completed" (which has no updated timeline).
+              const explain = activeUpdate != null && workplanStatusNeedsExplanation(status);
               const rowSpan = split ? 2 : 1;
               const editable = activeUpdate != null && !readOnly;
               // Spanning cells close the output off themselves when split (the
@@ -722,7 +732,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
-                            {workplanStatuses().map((st) => (
+                            {workplanStatuses(isFinal).map((st) => (
                               <SelectItem key={st} value={st}><StatusOption value={st} /></SelectItem>
                             ))}
                           </SelectContent>
@@ -732,12 +742,12 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                       )}
                     </td>
                     <td rowSpan={rowSpan} className={cn("px-2 py-2 border-l", closeSpan)}>
-                      {!split ? null : editable ? (
+                      {!explain ? null : editable ? (
                         <>
                           <Textarea
                             value={ps?.comment ?? ""}
                             onChange={(e) => updateProgress(a.id, { comment: e.target.value })}
-                            placeholder={labels.workplanHelp.explanationPlaceholder}
+                            placeholder={status === WORKPLAN_STATUS_NOT_COMPLETED ? labels.workplanHelp.notCompletedPlaceholder : labels.workplanHelp.explanationPlaceholder}
                             className={cn("text-xs min-h-[56px] resize-none border-crafd-yellow-400 placeholder:text-muted-foreground/60", ACTION_BG)}
                           />
                           <WordCounter value={ps?.comment} limitKey="workplan_entries.comment" />

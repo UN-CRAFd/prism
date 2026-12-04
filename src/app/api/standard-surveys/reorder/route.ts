@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { requireAdmin } from "@/lib/authz";
 import { logger } from "@/lib/logger";
-import { loadOptionOverrides } from "@/lib/option-settings";
-import { optionValues } from "@/lib/options";
+import { loadOptionOverrides, getOptionOverrides } from "@/lib/option-settings";
+import { reportVariant } from "@/lib/report-variant";
+import { optionValues, variantOptionItems } from "@/lib/options";
 import { isReportType } from "@/app/api/standard-surveys/route";
 
 // PUT /api/standard-surveys/reorder — { report_type, items: [{ id, category }] }
@@ -30,7 +31,14 @@ export async function PUT(req: NextRequest) {
   }
   const items = body.items as unknown[];
 
-  const validCategories = new Set(optionValues("surveyCategory"));
+  // Annual and final reports each have their own survey categories (per report
+  // type in Admin › Settings); validate against the list of this report type.
+  const variant = reportVariant("report", reportType);
+  const validCategories = new Set(
+    variant === "annual"
+      ? optionValues("surveyCategory")
+      : variantOptionItems("surveyCategory", await getOptionOverrides(variant)).map((i) => i.value)
+  );
   const typedItems: Array<{ id: number; category: string | null }> = [];
   for (const item of items) {
     if (!item || typeof item !== "object") {

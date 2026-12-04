@@ -1,4 +1,5 @@
 import base from "./labels.json";
+import { LABEL_VARIANT_GROUPS, pickGroups, type ReportVariant } from "./report-variant";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Runtime-editable UI labels.
@@ -53,18 +54,61 @@ function mergeInPlace(target: Record<string, unknown>, source: unknown): void {
   }
 }
 
-/** Apply admin overrides onto the live labels object (idempotent). */
+/** The main ("annual") overrides last applied — the report-form groups fall
+ *  back to these when switching back to the annual variant. */
+let mainOverrides: unknown = {};
+
+/** Apply admin overrides onto the live labels object (idempotent). These are
+ *  the main set: annual reports and everything outside the report form. */
 export function applyLabelOverrides(overrides: unknown): void {
   if (overrides && typeof overrides === "object") {
+    mainOverrides = overrides;
     mergeInPlace(labels as Record<string, unknown>, overrides);
   }
+}
+
+// ── Report variants (see lib/report-variant.ts) ─────────────────────────────
+// Final reports and project updates have their own copy of the report-form
+// label groups. Switching variant resets those groups to the defaults and
+// applies the variant's copy; every other group keeps the main overrides.
+// Client-only: the server singleton always holds the main set.
+
+const variantOverrides: Partial<Record<ReportVariant, unknown>> = {};
+let activeVariant: ReportVariant = "annual";
+
+/** Register a variant's stored overrides (only its report-form groups count). */
+export function registerLabelVariantOverrides(variant: ReportVariant, overrides: unknown): void {
+  variantOverrides[variant] = overrides;
+  if (variant === activeVariant && variant !== "annual") {
+    activeVariant = "annual";
+    setLabelVariant(variant);
+  }
+}
+
+/** Point the report-form label groups at a variant's copy. */
+export function setLabelVariant(variant: ReportVariant): void {
+  if (variant === activeVariant) return;
+  activeVariant = variant;
+  const live = labels as unknown as Record<string, Record<string, unknown>>;
+  const defaults = baseLabels as unknown as Record<string, Record<string, unknown>>;
+  for (const g of LABEL_VARIANT_GROUPS) {
+    if (live[g] && defaults[g]) mergeInPlace(live[g], clone(defaults[g]));
+  }
+  const source = variant === "annual" ? mainOverrides : (variantOverrides[variant] ?? mainOverrides);
+  mergeInPlace(labels as Record<string, unknown>, pickGroups(source, LABEL_VARIANT_GROUPS));
 }
 
 // On the client the server injects overrides as a global before the app bundle
 // runs, so patch the singleton at module init — before any component renders.
 if (typeof window !== "undefined") {
-  const injected = (window as unknown as { __LABEL_OVERRIDES__?: unknown }).__LABEL_OVERRIDES__;
-  if (injected) applyLabelOverrides(injected);
+  const w = window as unknown as {
+    __LABEL_OVERRIDES__?: unknown;
+    __LABEL_VARIANT_OVERRIDES__?: Partial<Record<ReportVariant, unknown>>;
+  };
+  if (w.__LABEL_OVERRIDES__) applyLabelOverrides(w.__LABEL_OVERRIDES__);
+  for (const [v, o] of Object.entries(w.__LABEL_VARIANT_OVERRIDES__ ?? {})) {
+    variantOverrides[v as ReportVariant] = o;
+  }
 }
 
 // ── Helpers for the admin labels editor ─────────────────────────────────────

@@ -8,16 +8,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { baseLabels, flattenLabelLeaves, setNested, type LabelLeaf } from "@/lib/labels";
+import {
+  baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, setNested, type LabelLeaf,
+} from "@/lib/labels";
+import { LABEL_VARIANT_GROUPS, type ReportVariant } from "@/lib/report-variant";
 
 // All editable label leaves (dot paths), computed once from the compiled-in
 // defaults. Overrides only ever change these same leaves.
-const LEAVES: LabelLeaf[] = flattenLabelLeaves(baseLabels);
-const LEAF_BY_PATH = new Map(LEAVES.map((l) => [l.path, l]));
-const GROUPS = Array.from(new Set(LEAVES.map((l) => l.path.split(".")[0])));
+const ALL_LEAVES: LabelLeaf[] = flattenLabelLeaves(baseLabels);
+const LEAF_BY_PATH = new Map(ALL_LEAVES.map((l) => [l.path, l]));
+const groupOf = (l: LabelLeaf) => l.path.split(".")[0];
 
-function baseValues(): Record<string, string> {
-  return Object.fromEntries(LEAVES.map((l) => [l.path, l.base]));
+// Final reports and project updates only keep their own copy of the
+// report-form groups; every other group always comes from the main (annual) set.
+const VARIANT_GROUP_SET = new Set<string>(LABEL_VARIANT_GROUPS);
+const VARIANT_LEAVES = ALL_LEAVES.filter((l) => VARIANT_GROUP_SET.has(groupOf(l)));
+const ALL_GROUPS = Array.from(new Set(ALL_LEAVES.map(groupOf)));
+const VARIANT_GROUPS = Array.from(new Set(VARIANT_LEAVES.map(groupOf)));
+
+function baseValues(leaves: LabelLeaf[]): Record<string, string> {
+  return Object.fromEntries(leaves.map((l) => [l.path, l.base]));
 }
 
 // Split an edited multi-line value back into a clean string array (drops blank
@@ -26,8 +36,12 @@ function toArray(value: string): string[] {
   return value.split("\n").map((s) => s.trim()).filter((s) => s.length > 0);
 }
 
-export function LabelsEditor() {
-  const [values, setValues] = useState<Record<string, string>>(baseValues);
+// The parent remounts the editor (key={variant}) when the variant changes, so
+// `variant` is fixed for the lifetime of an instance.
+export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }) {
+  const LEAVES = variant === "annual" ? ALL_LEAVES : VARIANT_LEAVES;
+  const GROUPS = variant === "annual" ? ALL_GROUPS : VARIANT_GROUPS;
+  const [values, setValues] = useState<Record<string, string>>(() => baseValues(LEAVES));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +54,11 @@ export function LabelsEditor() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/admin/settings/labels");
+        const res = await fetch(`/api/admin/settings/labels?variant=${variant}`);
         if (!res.ok) throw new Error("Failed to load labels");
         const data = await res.json();
         if (cancelled) return;
-        const next = baseValues();
+        const next = baseValues(LEAVES);
         for (const leaf of flattenLabelLeaves(data.overrides ?? {})) {
           if (leaf.path in next) next[leaf.path] = leaf.base;
         }
@@ -56,12 +70,12 @@ export function LabelsEditor() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [LEAVES, variant]);
 
   const q = search.trim().toLowerCase();
   const modifiedCount = useMemo(
     () => LEAVES.reduce((n, l) => (values[l.path] !== l.base ? n + 1 : n), 0),
-    [values]
+    [values, LEAVES]
   );
 
   // Which labels match the search is worked out when the SEARCH TEXT changes (or the stored
@@ -81,7 +95,7 @@ export function LabelsEditor() {
       ) matched.add(l.path);
     }
     return matched;
-  }, [q, loading]);
+  }, [q, loading, LEAVES]);
 
   // Leaves grouped by top-level section, filtered by the search query.
   const grouped = useMemo(
@@ -90,7 +104,7 @@ export function LabelsEditor() {
         group,
         leaves: LEAVES.filter((l) => l.path.split(".")[0] === group && matchedPaths.has(l.path)),
       })).filter((g) => g.leaves.length > 0),
-    [matchedPaths]
+    [matchedPaths, LEAVES, GROUPS]
   );
 
   const isOpen = (group: string) => !!q || openGroups.has(group);
@@ -116,13 +130,19 @@ export function LabelsEditor() {
       const res = await fetch("/api/admin/settings/labels", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrides }),
+        body: JSON.stringify({ overrides, variant }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data?.error ?? "Failed to save labels"); return; }
       setSuccess(true);
-      // Reload so the new labels are re-injected and applied app-wide.
-      setTimeout(() => window.location.reload(), 600);
+      if (variant === "annual") {
+        // Reload so the new main labels are re-injected and applied app-wide.
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        // A variant copy only affects that report type's form: register it on
+        // the client (never touch the main set) and stay on this variant.
+        registerLabelVariantOverrides(variant, overrides);
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -141,7 +161,7 @@ export function LabelsEditor() {
   };
 
   const handleResetAll = () => {
-    setValues(baseValues());
+    setValues(baseValues(LEAVES));
     save({});
   };
 
@@ -186,7 +206,7 @@ export function LabelsEditor() {
       {success && (
         <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
           <CheckCircle2 className="size-4 mt-0.5 shrink-0" />
-          <span>Labels saved. Reloading to apply…</span>
+          <span>{variant === "annual" ? "Labels saved. Reloading to apply…" : "Labels saved."}</span>
         </div>
       )}
 

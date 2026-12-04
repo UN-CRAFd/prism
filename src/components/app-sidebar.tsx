@@ -35,7 +35,9 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { REPORT_SECTIONS, REPORT_SECTION_GROUPS, GROUP_STYLES, parseReportPath, parseUpdatePath, countsTowardProgress } from "@/lib/report-sections";
+import { reportSectionGroupsFor, GROUP_STYLES, parseReportPath, parseUpdatePath, countsTowardProgress } from "@/lib/report-sections";
+import { reportVariant } from "@/lib/report-variant";
+import { useActiveReportVariant } from "@/lib/use-report-variant";
 import { UPDATE_SECTIONS, updateSectionGroups } from "@/lib/update-sections";
 import { DOC_ID_PARAM, documentPath, documentTitle, firstUnlockedSection, resolveDocument } from "@/lib/project-updates";
 import { PRODOC_SECTIONS, partnerProdocSections } from "@/lib/prodoc-sections";
@@ -155,6 +157,9 @@ interface UpdateSidebarReport {
 export function AppSidebar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  // Re-render when an open final report / project update switches the
+  // report-form labels to its own copy (lib/use-report-variant.ts).
+  useActiveReportVariant();
   const searchParams = useSearchParams();
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(true);
@@ -504,7 +509,7 @@ export function AppSidebar() {
   // with completion ticks. Shared by the partner and admin sidebars.
   const renderReportSections = (basePath: string, slug: string, year: number | string, activeSection: string) => (
     <div className="mt-0.5 ml-3 flex flex-col gap-0.5 border-l border-border/60 pl-2">
-      {REPORT_SECTION_GROUPS.map((grp, gi) => (
+      {reportSectionGroupsFor(reportVariant("report", activeReportRow?.report_type)).map((grp, gi) => (
         <div key={grp.label} className="flex flex-col gap-0.5">
           <p className={cn(
             "px-3 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wider",

@@ -92,6 +92,62 @@ export const REPORT_SECTION_GROUPS: { label: ReportSectionGroup; sections: Repor
   { label: "Quantitative", sections: REPORT_SECTIONS.filter((s) => s.group === "Quantitative") },
 ];
 
+// ── Sections hidden per report type ─────────────────────────────────────────
+// Admin › Settings can hide whole sections from annual or final reports
+// (project updates choose their pages through the update-module matrix
+// instead). Stored in app_settings "report_hidden_sections" (lib/section-settings.ts),
+// set on the server during the root layout render and injected into the page as
+// `window.__REPORT_HIDDEN_SECTIONS__` for the client. A hidden section drops out of
+// the tabs, the sidebar, the progress count, the completion check and the PDF;
+// its data stays in the database. Overview can't be hidden: it holds the
+// authorization the report is submitted under.
+
+export type HideableVariant = "annual" | "final";
+export type HiddenReportSections = Partial<Record<HideableVariant, string[]>>;
+export const NEVER_HIDDEN_SECTIONS = ["overview"];
+
+let hiddenSections: HiddenReportSections = {};
+
+/** Keep only known, hideable section values per variant. */
+export function cleanHiddenSections(raw: unknown): HiddenReportSections {
+  const out: HiddenReportSections = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const known = new Set(REPORT_SECTIONS.map((s) => s.value));
+  for (const v of ["annual", "final"] as const) {
+    const list = (raw as Record<string, unknown>)[v];
+    if (!Array.isArray(list)) continue;
+    out[v] = [...new Set(list.filter((x): x is string =>
+      typeof x === "string" && known.has(x) && !NEVER_HIDDEN_SECTIONS.includes(x)))];
+  }
+  return out;
+}
+
+export function setHiddenReportSections(raw: unknown): void {
+  hiddenSections = cleanHiddenSections(raw);
+}
+
+export function hiddenSectionsFor(variant: string, source: HiddenReportSections = hiddenSections): string[] {
+  return variant === "annual" || variant === "final" ? source[variant] ?? [] : [];
+}
+
+/** The sections a report of this variant shows, in order. */
+export function reportSectionsFor(variant: string): ReportSection[] {
+  const hidden = hiddenSectionsFor(variant);
+  return hidden.length ? REPORT_SECTIONS.filter((s) => !hidden.includes(s.value)) : REPORT_SECTIONS;
+}
+
+/** reportSectionsFor, grouped for the sidebar; empty groups are dropped. */
+export function reportSectionGroupsFor(variant: string): { label: ReportSectionGroup; sections: ReportSection[] }[] {
+  const visible = new Set(reportSectionsFor(variant).map((s) => s.value));
+  return REPORT_SECTION_GROUPS
+    .map((g) => ({ label: g.label, sections: g.sections.filter((s) => visible.has(s.value)) }))
+    .filter((g) => g.sections.length > 0);
+}
+
+if (typeof window !== "undefined") {
+  setHiddenReportSections((window as unknown as { __REPORT_HIDDEN_SECTIONS__?: unknown }).__REPORT_HIDDEN_SECTIONS__);
+}
+
 // Given a pathname, return the report context when the user is inside the
 // report editor (/partner/report-editor/{project}/{year}/{section}), else null.
 export function parseReportPath(pathname: string): { project: string; year: string; section: string } | null {

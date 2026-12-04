@@ -479,6 +479,7 @@
     "explanationHeader": "Explanation",
     "progressUpdate": "Select \"At Risk\" if the activity is delayed significantly and leads to a project revision (No-Cost Extension, Budget Revision, and Scope Reprogramming).",
     "explanationPlaceholder": "Explain why and what you'll do next.",
+    "notCompletedPlaceholder": "Explain why this activity was not completed.",
     "selectStatus": "Select status",
     "outcome": "The longer-term change the project contributes to. Example: humanitarian actors use timely displacement data in their planning.",
     "output": "A concrete product or service the project delivers. Example: a quarterly displacement dataset is published.",

@@ -76,6 +76,14 @@ export const NARRATIVE_LIMIT_PREFIX = "narrative.";
 export const NARRATIVE_DEFAULT_WORDS = 500;
 export const narrativeLimitKey = (narrativeKey: string) => `${NARRATIVE_LIMIT_PREFIX}${narrativeKey}`;
 
+/** Whether a limit belongs to the report / project-update form, and so is kept
+ *  separately for annual reports, final reports and project updates (see
+ *  lib/report-variant.ts). ProDoc limits and narrative questions are shared. */
+export function isVariantWordLimitKey(key: string): boolean {
+  const def = WORD_LIMITS[key];
+  return !!def && def.section !== SECTION_PRODOC_GENERAL && def.section !== SECTION_PRODOC_NARRATIVES;
+}
+
 /** Default limit for a key, or null when the key isn't a registered limit. */
 export function defaultWordLimit(key: string): number | null {
   if (key in WORD_LIMITS) return WORD_LIMITS[key].default;

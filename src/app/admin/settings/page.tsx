@@ -3,16 +3,26 @@
 export const dynamic = "force-dynamic";
 
 import { useState } from "react";
-import { KeyRound, Loader2, CheckCircle2, AlertCircle, Tag, List, Type } from "lucide-react";
+import { KeyRound, Loader2, CheckCircle2, AlertCircle, Tag, List, Type, LayoutList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LabelsEditor } from "@/components/admin/labels-editor";
 import { OptionsEditor } from "@/components/admin/options-editor";
 import { WordLimitsEditor } from "@/components/admin/word-limits-editor";
+import { ReportSectionsEditor } from "@/components/admin/report-sections-editor";
 import { PASSWORD_RULES, passwordPolicyError } from "@/lib/password-policy";
+import { REPORT_VARIANTS, type ReportVariant } from "@/lib/report-variant";
+import { cn } from "@/lib/utils";
 
 export default function AdminSettingsPage() {
+  // Which report type's copy of the labels / options / word limits is edited.
+  const [variant, setVariant] = useState<ReportVariant>("annual");
+  const variantLabel = REPORT_VARIANTS.find((v) => v.value === variant)?.label ?? "";
+  const appliesTo =
+    variant === "annual"
+      ? "Changes apply to annual reports and to the rest of the platform (admin pages, project document, home pages)"
+      : `Changes apply to ${variantLabel.toLowerCase()}s only`;
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -145,36 +155,79 @@ export default function AdminSettingsPage() {
           </div>
         </form>
 
+        {/* Report type switch: drives the labels / options / word-limits cards below */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-medium" id="settings-variant-label">Settings for:</span>
+            <div
+              role="radiogroup"
+              aria-labelledby="settings-variant-label"
+              className="inline-flex rounded-lg border bg-card p-1"
+            >
+              {REPORT_VARIANTS.map((v) => {
+                const active = v.value === variant;
+                return (
+                  <button
+                    key={v.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setVariant(v.value)}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer",
+                      active
+                        ? "bg-crafd-grey-900 text-white"
+                        : "text-crafd-grey-800 hover:bg-muted"
+                    )}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Each report type has its own copy of the labels, dropdown options and word limits.
+            Changes apply only to the type selected. Annual report also covers everything outside
+            the reports (admin pages, project document, home pages).
+          </p>
+        </div>
+
         {/* Interface labels (left) + Dropdown options (right) */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
           <div className="rounded-xl border bg-card p-6">
             <div className="flex items-center gap-3 mb-1">
               <Tag className="size-5 text-crafd-yellow-900 shrink-0" />
               <h2 className="t-heading-section">Interface labels</h2>
+              <span className="text-xs text-muted-foreground">{variantLabel}</span>
             </div>
             <p className="text-sm text-muted-foreground mb-6">
-              Override any user-facing text across the platform (field names, headings,
-              instructions, placeholders). Edited values apply everywhere on the next page
-              load; leave a field untouched to keep the default. Use{" "}
-              <span className="font-medium">Reset</span> to restore a single default or{" "}
+              {variant === "annual"
+                ? "Override any user-facing text (field names, headings, instructions, placeholders). "
+                : "Override the wording of the report form (field names, headings, instructions, placeholders). "}
+              {appliesTo}, from the next page load. Leave a field untouched to keep the default.
+              Use <span className="font-medium">Reset</span> to restore a single default or{" "}
               <span className="font-medium">Reset all</span> to clear every override.
             </p>
-            <LabelsEditor />
+            <LabelsEditor key={variant} variant={variant} />
           </div>
 
           <div className="rounded-xl border bg-card p-6">
             <div className="flex items-center gap-3 mb-1">
               <List className="size-5 text-crafd-yellow-900 shrink-0" />
               <h2 className="t-heading-section">Dropdown options</h2>
+              <span className="text-xs text-muted-foreground">{variantLabel}</span>
             </div>
             <p className="text-sm text-muted-foreground mb-6">
-              Add, edit, reorder, or remove the choices in the platform&apos;s dropdowns
-              (statuses, categories, types, and more). Changes apply everywhere on the next
-              page load. Renaming an option does not change values already saved on existing
-              records. Use <span className="font-medium">Reset to default</span> on a dropdown
-              or <span className="font-medium">Reset all</span> to restore the originals.
+              {variant === "annual"
+                ? "Add, edit, reorder, or remove the choices in the platform's dropdowns (statuses, categories, types, and more). "
+                : "Add, edit, reorder, or remove the choices in the report form's dropdowns. "}
+              {appliesTo}, from the next page load. Renaming an option does not change values
+              already saved on existing records. Use{" "}
+              <span className="font-medium">Reset to default</span> on a dropdown or{" "}
+              <span className="font-medium">Reset all</span> to restore the originals.
             </p>
-            <OptionsEditor />
+            <OptionsEditor key={variant} variant={variant} />
           </div>
         </div>
 
@@ -183,17 +236,38 @@ export default function AdminSettingsPage() {
           <div className="flex items-center gap-3 mb-1">
             <Type className="size-5 text-crafd-yellow-900 shrink-0" />
             <h2 className="t-heading-section">Word limits</h2>
+            <span className="text-xs text-muted-foreground">{variantLabel}</span>
           </div>
           <p className="text-sm text-muted-foreground mb-1">
-            Set the maximum number of words for each free-text field in the project document, the
-            reports and the project updates. Narrative questions added later default to 500 words.
+            {variant === "annual"
+              ? "Set the maximum number of words for each free-text field in the project document and annual reports. The project document limits are shared by all report types. Narrative questions added later default to 500 words."
+              : `Set the maximum number of words for each free-text field in ${variantLabel.toLowerCase()}s. These apply to ${variantLabel.toLowerCase()}s only; the project document limits are edited under Annual report.`}
           </p>
           <p className="text-sm text-muted-foreground mb-6">
             <span className="font-medium">Note:</span> Lowering a limit does not change existing
             text. Over-limit text is flagged in the editor and must be shortened before the
             section counts as complete (and before submitting).
           </p>
-          <WordLimitsEditor />
+          <WordLimitsEditor key={variant} variant={variant} />
+        </div>
+
+        {/* Report sections shown per report type (not affected by the switch above) */}
+        <div className="rounded-xl border bg-card p-6">
+          <div className="flex items-center gap-3 mb-1">
+            <LayoutList className="size-5 text-crafd-yellow-900 shrink-0" />
+            <h2 className="t-heading-section">Report sections</h2>
+          </div>
+          <p className="text-sm text-muted-foreground mb-1">
+            Choose which sections annual and final reports show (checked = shown). Overview is
+            always shown. Project update pages are chosen per update type in the update-module
+            matrix.
+          </p>
+          <p className="text-sm text-muted-foreground mb-6">
+            <span className="font-medium">Note:</span> Hiding a section removes it from the tabs,
+            sidebar, progress, completion check and PDF for that report type. Data already entered
+            is kept.
+          </p>
+          <ReportSectionsEditor />
         </div>
       </div>
     </div>

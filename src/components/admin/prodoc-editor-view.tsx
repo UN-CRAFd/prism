@@ -45,6 +45,7 @@ import { Tag } from "@/components/ui/tag";
 import { SectionNavBar } from "@/components/ui/section-nav-bar";
 import { ReviewActions } from "@/components/admin/review-actions";
 import { useActivityTracker } from "@/lib/use-activity-tracker";
+import { ReviewSubmitPage } from "@/components/review-submit-page";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
 function viewOnlyText(status: string | null | undefined, noun: string): string {
@@ -963,17 +964,62 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
     lockPhase === "blocked" || lockPhase === "available" || lockPhase === "acquiring" || lockPhase === "timed-out" || lockPhase === "lock-error";
   const readOnly = statusReadOnly || lockBlocking;
 
-  // Reasons the Submit button should be disabled (UX guard; server re-validates).
-  const incompleteSections =
-    sectionComplete !== null
-      ? Object.entries(sectionComplete)
-          .filter(([, done]) => done === false)
-          .map(([value]) => PRODOC_SECTIONS.find((s) => s.value === value)?.label ?? value)
-      : [];
 
-  const submitBlockers: string[] = [];
-  if (incompleteSections.length > 0)
-    submitBlockers.push(`Complete ${incompleteSections.length === 1 ? "this section" : "these sections"} first: ${incompleteSections.join(", ")}.`);
+  // ── Review & Submit tab ──────────────────────────────────────────────────
+  // The incomplete sections as links, the data-use agreement (reports.authorized
+  // on the prodoc row, read and written through /api/overview like a report's),
+  // and the server's own pre-submit check (check_only) for blockers that aren't
+  // a section tick — e.g. tranche / budget totals that don't match the funding.
+  const incompleteForReview =
+    sectionComplete !== null
+      ? sections
+          .filter((s) => sectionComplete[s.value] === false)
+          .map((s) => ({ value: s.value, label: s.label }))
+      : [];
+  const [agreed, setAgreed] = useState(false);
+  const [serverIssues, setServerIssues] = useState<string[]>([]);
+  const [checkingSubmit, setCheckingSubmit] = useState(false);
+
+  useEffect(() => {
+    if (!selectedProdocId) return;
+    let cancelled = false;
+    fetch(`/api/overview?reportId=${selectedProdocId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled) setAgreed(d?.authorized === true); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [selectedProdocId]);
+
+  const submitOpen = isPartnerEditable(selectedDoc?.status);
+  useEffect(() => {
+    if (selectedSection !== "review" || completionProjectId == null || !submitOpen) { setServerIssues([]); return; }
+    let cancelled = false;
+    setCheckingSubmit(true);
+    fetch("/api/prodoc-submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project_id: completionProjectId, check_only: true }),
+    })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!cancelled) setServerIssues(!r.ok && typeof d?.error === "string" ? [d.error] : []);
+      })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setCheckingSubmit(false); });
+    return () => { cancelled = true; };
+  }, [selectedSection, completionProjectId, submitOpen, sectionComplete]);
+
+  async function handleAgreedChange(next: boolean) {
+    if (!selectedProdocId) return;
+    setAgreed(next);
+    const res = await fetch("/api/overview", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId: Number(selectedProdocId), authorized: next }),
+    }).catch(() => null);
+    if (!res?.ok) { setAgreed(!next); setError("Failed to save the data-use agreement. Please try again."); }
+  }
+
 
   // Called by every handler that writes data. Resets the inactivity clock and
   // clears the expiry warning if it was showing.
@@ -1792,6 +1838,33 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               </div>
             )}
 
+            {visitedRef.current.has("review") && (
+              <div hidden={selectedSection !== "review"}>
+                {selectedDoc ? (
+                  <ReviewSubmitPage
+                    incomplete={incompleteForReview}
+                    issues={serverIssues}
+                    checking={sectionComplete === null || checkingSubmit}
+                    onGoTo={handleSectionChange}
+                    agreed={agreed}
+                    onAgreedChange={handleAgreedChange}
+                    agreementEditable={submitOpen && !readOnly}
+                    onPrint={() => window.open(`/prodoc-print/${selectedProdocId}?auto=1`, "_blank")}
+                    nextSteps={labels.reviewPage.nextStepsProdoc}
+                    submit={{
+                      open: submitOpen,
+                      allowed: isPartner,
+                      notAllowedNote: "Only the partner can submit the project document.",
+                      loading: submitLoading,
+                      error: submitError,
+                      onSubmit: handleSubmit,
+                    }}
+                    feedback={isPartner ? { reportId: selectedDoc.id, documentLabel: `Project Document – ${selectedDoc.project_title}` } : undefined}
+                  />
+                ) : null}
+              </div>
+            )}
+
             {visitedRef.current.has("documents") && (
               <div hidden={selectedSection !== "documents"}>
                 {selectedDoc ? <DocumentsEditor projectId={selectedDoc.project_id} readOnly={readOnly} /> : null}
@@ -1827,19 +1900,8 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           back={prevSection ? { label: prevSection.label, onClick: () => handleSectionChange(prevSection.value) } : null}
           next={nextSection ? { label: nextSection.label, onClick: () => handleSectionChange(nextSection.value) } : null}
         >
-          {isPartner && isPartnerEditable(selectedDoc?.status) ? (
-            <div className="flex flex-col items-end gap-2">
-              <Button onClick={handleSubmit} disabled={submitLoading || submitBlockers.length > 0}>
-                {submitLoading && <Loader2 className="size-4 mr-1.5 animate-spin" />}
-                Submit
-              </Button>
-              {(submitBlockers.length > 0 || submitError) && (
-                <p className="text-xs text-crafd-grey-800 max-w-[420px] text-right leading-snug">
-                  {submitError ?? submitBlockers.join(" ")}
-                </p>
-              )}
-            </div>
-          ) : !isPartner && selectedDoc?.status === "Under Review" ? (
+          {/* Partners submit from the last tab, Review & Submit. */}
+          {!isPartner && selectedDoc?.status === "Under Review" ? (
             <ReviewActions
               kind="prodoc"
               docId={selectedDoc.id}

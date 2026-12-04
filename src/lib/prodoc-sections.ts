@@ -12,6 +12,10 @@ export const PRODOC_SECTIONS: { value: string; label: string; muted?: boolean; a
   { value: "expenditure", get label() { return labels.sections.expenditure; } },
   { value: "signatures", get label() { return labels.sections.signatures; }, adminOnly: true },
   { value: "documents", get label() { return labels.sections.documents; } },
+  // Last tab: what's still missing, the data-use agreement, print, submit,
+  // feedback (components/review-submit-page.tsx). Not a content section, so it
+  // has no completion tick.
+  { value: "review", get label() { return labels.sections.review; } },
 ];
 
 export function partnerProdocSections() {

@@ -1,15 +1,14 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Loader2, Printer } from "lucide-react";
 import { formatDate, shortName, formatUsd } from "@/lib/utils";
 import { likelihoodLabel, impactLabel } from "@/lib/risk";
 import { statusLabel } from "@/lib/indicators";
-import { partnerStatusLabel } from "@/lib/report-status";
 import { documentTitle } from "@/lib/project-updates";
 import labels from "@/lib/labels";
-import { resultLabel, quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } from "@/lib/workplan";
+import { quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } from "@/lib/workplan";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Report / project update print view. Renders the report sections as a styled A4 document.
@@ -22,9 +21,35 @@ const MUTED = "#6b7280";
 const LINE = "#e5e7eb";
 const SOFT = "#f8f8f6";
 
-const PRINT_CSS = `
+const BODY_LINE_HEIGHT = 1.4;
+
+// Print rules: strip the on-screen chrome, let the document fill the page, and control where
+// page breaks fall. The @page margin boxes replace the browser's own header/footer: no header,
+// and a footer with "CRAF'd · {docName}" on the left and "Page X of Y" on the right (none on the
+// cover). docName differs per document, so the CSS is built per render. Same approach as the ProDoc print.
+function makePrintCss(docName: string): string {
+  const name = docName.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
+  const footer = `
+    @top-left { content: ""; }
+    @top-center { content: ""; }
+    @top-right { content: ""; }
+    @bottom-left { content: "CRAF'd · ${name}"; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
+    @bottom-center { content: ""; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }`;
+  return `
 @media print {
-  @page { size: A4; margin: 14mm; }
+  @page {
+    size: A4; margin: 14mm 14mm 16mm 14mm;${footer}
+  }
+  @page :first {
+    @top-left { content: ""; }
+    @top-center { content: ""; }
+    @top-right { content: ""; }
+    @bottom-left { content: ""; }
+    @bottom-center { content: ""; }
+    @bottom-right { content: ""; }
+  }
+  .cover-page { break-after: page; margin-bottom: 0 !important; }
   /* The app's global css makes html/body scroll containers (overflow-y: scroll), which
      pins the print layout to the first page width and clips wider pages. */
   html, body { background: #ffffff !important; overflow: visible !important; height: auto !important; scrollbar-gutter: auto !important; }
@@ -35,17 +60,28 @@ const PRINT_CSS = `
   h1, h2 { break-after: avoid-page; }
   thead { display: table-header-group; }
   tr, [data-trow], .avoid-break { break-inside: avoid; }
+  /* Work Plan activity rows can be long (Description): they may split across pages, while
+     the Outcome / Output header rows stay with the row that follows. */
+  .wp-row { break-inside: auto; }
+  .wp-head-row { break-after: avoid-page; }
   /* Long text flows across pages; headings stay with the first lines after them. */
   .rich-html p, .rich-html li { orphans: 3; widows: 3; }
   .keep-with-next { break-after: avoid-page; }
-  /* A Work Plan with many quarter columns gets its own landscape page (named page);
-     whatever follows returns to portrait. Same rule as the ProDoc print. */
-  @page wp-landscape { size: A4 landscape; margin: 14mm; }
+  /* The Work Plan always gets its own landscape page (named page); whatever follows
+     returns to portrait. Same rule as the ProDoc print. */
+  @page wp-landscape {
+    size: A4 landscape; margin: 14mm 14mm 16mm 14mm;${footer}
+  }
   .wp-landscape { page: wp-landscape; break-before: page; }
+  /* Every top-level section starts a new page. After the cover (break-after) and inside a
+     landscape wrapper (break-before) the breaks must not stack into a blank page. */
+  .print-section { break-before: page; }
+  .wp-landscape .print-section { break-before: auto; }
   /* Nothing may be wider than the page. */
   .report-doc { max-width: 100% !important; }
 }
 `;
+}
 
 // ── Data types ────────────────────────────────────────────────────────────────
 
@@ -187,6 +223,13 @@ const ASSESSMENT_LABEL: Record<number, string> = {
   5: "To a very great extent",
 };
 
+// Title by document type: Annual Report {year}, Final Report, or a project update's own name.
+function docNameOf(report: ReportMeta): string {
+  return report.data_type === "update" ? documentTitle(report)
+    : report.report_type === "final" ? "Final Report"
+    : `Annual Report ${report.year}`;
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function ReportPrintPage() {
@@ -214,6 +257,9 @@ export default function ReportPrintPage() {
   const [exporting, setExporting] = useState(false);
 
   const id = params.id;
+
+  // Footer text depends on the document, so the print CSS is built from it.
+  const printCss = useMemo(() => makePrintCss(report ? docNameOf(report) : ""), [report]);
 
   useEffect(() => {
     setLoading(true);
@@ -337,11 +383,11 @@ export default function ReportPrintPage() {
     </div>;
   }
 
-  // Title by document type: Annual Report {year}, Final Report, or a project update's own name.
-  const docName =
-    report.data_type === "update" ? documentTitle(report)
-    : report.report_type === "final" ? "Final Report"
-    : `Annual Report ${report.year}`;
+  const docName = docNameOf(report);
+
+  // Top-level section numbers, in render order (every section always renders).
+  let sectionNo = 0;
+  const nextNo = () => ++sectionNo;
 
   // ── Workplan helpers ─────────────────────────────────────────────────────────
 
@@ -357,15 +403,14 @@ export default function ReportPrintPage() {
     ...quartersAfter(wpBaseQuarters[wpBaseQuarters.length - 1], workplan?.extension?.quarters ?? 0),
   ];
   const wpYearGroups = groupQuartersByYear(wpQuarters);
-  // More than 12 quarter columns → the Work Plan goes on its own landscape page. Quarter
-  // columns are a share of the table width (so the grid fits portrait preview and the
-  // landscape page) and shrink for very long projects instead of being cut off.
+  // The Work Plan always prints on its own landscape page. Description 40%, Status 7%,
+  // the quarter columns share 28% (shrinking for very long projects instead of being cut
+  // off), and Activity takes the rest.
   const wpCount = wpQuarters.length;
-  const wpLandscape = wpCount > 12;
-  const wpColPct = wpLandscape ? Math.min(2.4, 50 / wpCount) : 3.2;
-  const wpCompact = wpLandscape && wpColPct < 1.9;
-  const wpStatusPct = wpLandscape ? 7 : 9;
-  const wpDescPct = wpLandscape ? 18 : 22;
+  const wpColPct = Math.min(1.9, 28 / Math.max(wpCount, 1));
+  const wpCompact = wpColPct < 1.6; // same ~18-quarter threshold as before
+  const wpDescPct = 40;
+  const wpStatusPct = 7;
 
   // Group activities by outcome → objective
   const outcomeGroups = (() => {
@@ -402,13 +447,6 @@ export default function ReportPrintPage() {
   const indStandard = indRows.filter((r) => r.is_standard);
   const indCustom = indRows.filter((r) => !r.is_standard);
 
-  // Use workplan activities for resultLabel lookups.
-  const wpActivitiesForLabels = wpActivities.map((a) => ({
-    outcome: a.outcome,
-    objective_num: a.objective_num,
-    objective_text: a.objective_text,
-  }));
-
   // ── Expenditure helpers ──────────────────────────────────────────────────────
 
   const expCats = (expenditure?.categories ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
@@ -442,9 +480,18 @@ export default function ReportPrintPage() {
       const ys = (expenditure?.budgets ?? []).filter((x) => num(x.approved_amount) > 0).map((x) => x.year);
       if (ys.length) { a = Math.min(...ys); b = Math.max(...ys); }
     }
-    return a != null && b != null && Number.isFinite(a) && Number.isFinite(b) ? `${a}–${b}` : null;
+    return a != null && b != null && Number.isFinite(a) && Number.isFinite(b) ? a === b ? String(a) : `${a}–${b}` : null;
   })();
   const periodNote = periodLabel ? `Covers the full project period, ${periodLabel}.` : "Covers the full project period.";
+
+  // MPTFO number links to the MPTF gateway page (same as the ProDoc print).
+  const mptfoNumber = (overview?.mptfo_project_number ?? "").trim();
+  const mptfoNode: React.ReactNode = mptfoNumber
+    ? <a href={`https://mptf.undp.org/project/${encodeURIComponent(mptfoNumber)}`} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>{mptfoNumber}</a>
+    : "—";
+  const leadOrg = report.partner_long_name
+    ? `${report.partner_long_name}${report.partner_short_name ? ` (${shortName(report.partner_short_name)})` : ""}`
+    : shortName(report.partner_short_name);
 
   // ── Transfer helpers ─────────────────────────────────────────────────────────
 
@@ -459,7 +506,7 @@ export default function ReportPrintPage() {
 
   return (
     <div className="report-screen" style={{ background: "#525659", minHeight: "100vh", padding: "24px 0", fontFamily: "var(--font-roboto)" }}>
-      <style>{PRINT_CSS}</style>
+      <style>{printCss}</style>
 
       {/* Floating print button (screen only) */}
       {!auto && (
@@ -484,11 +531,11 @@ export default function ReportPrintPage() {
         className="report-doc"
         style={{
           width: 794, margin: "0 auto", background: "#ffffff", color: INK,
-          padding: "12px 56px", boxSizing: "border-box", fontSize: 12.5, lineHeight: 1.55,
+          padding: "12px 56px", boxSizing: "border-box", fontSize: 12.5, lineHeight: BODY_LINE_HEIGHT,
         }}
       >
-        {/* ── Cover header ── */}
-        <div className="avoid-break" style={{ position: "relative", borderTop: `6px solid ${BRAND}`, paddingTop: 22, marginBottom: 28, overflow: "hidden" }}>
+        {/* ── Cover page ── (no footer on the first printed page; Overview starts on page 2) */}
+        <div className="cover-page" style={{ position: "relative", borderTop: `6px solid ${BRAND}`, paddingTop: 22, marginBottom: 56, overflow: "hidden" }}>
           <img
             src="/images/crafd-symbol-black.svg"
             alt=""
@@ -496,25 +543,8 @@ export default function ReportPrintPage() {
             style={{ position: "absolute", top: -16, right: -12, width: 150, height: "auto", opacity: 0.05, pointerEvents: "none" }}
           />
           <div style={{ position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 20 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: MUTED, fontWeight: 600, marginTop: 4 }}>
-                Complex Risk Analytics Fund (CRAF'd) · {docName}
-              </div>
-              <h1 style={{ fontFamily: "var(--font-roboto)", fontWeight: 700, fontSize: 28, lineHeight: 1.1, margin: "10px 0 8px" }}>
-                {report.project_title}
-              </h1>
-              <div style={{ fontSize: 14, color: MUTED, lineHeight: 1.2, margin: "0 0 6px" }}>
-                {report.partner_long_name || shortName(report.partner_short_name)}
-                {report.partner_short_name && report.partner_long_name ? ` (${shortName(report.partner_short_name)})` : ""}
-              </div>
-              <div style={{ fontSize: 12, color: MUTED }}>
-                <span style={{ marginRight: 16 }}>
-                  <LabelText>Status:</LabelText> {partnerStatusLabel(report.status)}
-                </span>
-                {report.report_submission_date && (
-                  <span><LabelText>Due date:</LabelText> {fmtDate(report.report_submission_date)}</span>
-                )}
-              </div>
+            <div style={{ fontSize: 11, letterSpacing: 1.5, color: MUTED, fontWeight: 600, marginTop: 4 }}>
+              Complex Risk Analytics Fund (CRAF'd)
             </div>
             {orgLogo && (
               <img
@@ -524,40 +554,71 @@ export default function ReportPrintPage() {
               />
             )}
           </div>
+
+          {/* Title block, pushed down the page */}
+          <div style={{ position: "relative", paddingTop: 200 }}>
+            <h1 style={{ fontFamily: "var(--font-roboto)", fontWeight: 700, fontSize: 32, lineHeight: 1.1, margin: "0 0 14px" }}>
+              {report.project_title}
+            </h1>
+            <div style={{ fontSize: 14, color: MUTED, lineHeight: 1.3, margin: "0 0 18px" }}>{leadOrg}</div>
+            <div style={{ fontSize: 13, letterSpacing: 1.5, color: MUTED, fontWeight: 600 }}>{docName}</div>
+          </div>
+
+          {/* Summary table */}
+          <table style={{ position: "relative", width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 64, tableLayout: "fixed", border: `1px solid ${LINE}` }}>
+            <tbody>
+              {([
+                ["Fund", "MPTF_00249: Complex Risk Analytics Fund (CRAF'd)"],
+                ["MPTFO project number", mptfoNode],
+                ["Lead organisation", leadOrg],
+                ["Reporting period", isFinalReport ? (periodLabel ?? "—") : String(report.year)],
+                ["Requested funding amount (USD)", formatUsd(overview?.grant_size_usd ?? null)],
+                ["Due date (DD/MM/YYYY)", fmtDate(report.report_submission_date)],
+              ] as [string, React.ReactNode][]).map(([label, value]) => (
+                <tr key={label}>
+                  <td style={{ color: LABEL_COLOR, fontWeight: 600, width: "35%", background: SOFT, padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top" }}>{label}</td>
+                  <td style={{ padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top", overflowWrap: "break-word" }}>{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
         {/* ── Overview ── */}
-        <Section title={labels.sections.overview} error={sectionErrors["overview"]}>
+        <Section num={nextNo()} title={labels.sections.overview} error={sectionErrors["overview"]}>
           {overview && (
             <>
-              <div style={{ marginBottom: 10 }}>
+              <div data-block className="avoid-break">
                 <MetaGrid items={[
-                  [labels.overviewFields.mptfoProjectNumber, overview.mptfo_project_number || "—"],
-                  [labels.overviewFields.grantSizeUsd, formatUsd(overview.grant_size_usd)],
-                  [labels.overviewFields.geographicScope, overview.geographic_scope || "—"],
-                  [labels.overviewFields.startDate, fmtDate(overview.project_start_date)],
+                  ["Start date (DD/MM/YYYY)", fmtDate(overview.project_start_date)],
                   [labels.overviewFields.durationMonths, overview.project_duration_months ? String(overview.project_duration_months) : "—"],
-                  [labels.overviewFields.reportSubmissionDate, fmtDate(overview.report_submission_date)],
-                ]} />
+                  ["Requested funding amount (USD)", formatUsd(overview.grant_size_usd)],
+                  ["Geographic scope", overview.geographic_scope || "—"],
+                ]} cols={4} />
               </div>
-              {Array.isArray(overview.participating_organizations) && overview.participating_organizations.length > 0 && (
-                <div style={{ fontSize: 12, marginTop: 6 }}>
-                  <LabelText>{labels.overviewFields.participatingOrganizations}: </LabelText>
-                  {overview.participating_organizations.map((o) => o.name).join(", ")}
-                </div>
-              )}
-              {Array.isArray(overview.implementing_partners) && overview.implementing_partners.length > 0 && (
-                <div style={{ fontSize: 12, marginTop: 4 }}>
-                  <LabelText>{labels.overviewFields.implementingPartners}: </LabelText>
-                  {overview.implementing_partners.map((o) => o.name).join(", ")}
-                </div>
-              )}
+              {(() => {
+                const names = (v: unknown) =>
+                  Array.isArray(v) ? (v as { name: string }[]).map((o) => o.name).join(", ") : "";
+                const partnersText = names(overview.participating_organizations);
+                const implementingText = names(overview.implementing_partners);
+                return partnersText || implementingText ? (
+                  <div data-block className="avoid-break" style={{ marginTop: 16 }}>
+                    <MetaGrid
+                      cols={2}
+                      items={[
+                        [labels.overviewFields.participatingOrganizations, partnersText || "—"],
+                        [labels.overviewFields.implementingPartners, implementingText || "—"],
+                      ]}
+                    />
+                  </div>
+                ) : null;
+              })()}
             </>
           )}
         </Section>
 
         {/* ── Surveys ── */}
-        <Section title={labels.sections.surveys} error={sectionErrors["surveys"]}>
+        <Section num={nextNo()} title={labels.sections.surveys} error={sectionErrors["surveys"]}>
           {(() => {
             const rows = (surveys ?? []).filter((x) => x.assessment != null || (x.context ?? "").trim());
             if (!surveys) return null;
@@ -565,9 +626,9 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="38%">Question</Th>
-                    <Th align="center" width="17%">Rating</Th>
-                    <Th align="left" width="45%">Context</Th>
+                    <Th align="left" width="30%">Question</Th>
+                    <Th align="center" width="14%">Rating</Th>
+                    <Th align="left" width="56%">Context</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -594,7 +655,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Results ── */}
-        <Section title={labels.sections.results} error={sectionErrors["results"]}>
+        <Section num={nextNo()} title={labels.sections.results} error={sectionErrors["results"]}>
           {(() => {
             if (!results) return null;
             const rows = results.filter((r) => hasText(r.context, r.data_driven_decision, r.resulting_impact, r.links));
@@ -624,7 +685,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Key Achievements ── */}
-        <Section title={labels.sections.keyAchievements} error={sectionErrors["achievements"]}>
+        <Section num={nextNo()} title={labels.sections.keyAchievements} error={sectionErrors["achievements"]}>
           {(() => {
             if (!achievements) return null;
             const rows = achievements.filter((x) => hasText(x.achievement, x.significance, x.links));
@@ -652,7 +713,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Partnerships ── */}
-        <Section title={labels.sections.partnerships} error={sectionErrors["partnerships"]}>
+        <Section num={nextNo()} title={labels.sections.partnerships} error={sectionErrors["partnerships"]}>
           {(() => {
             if (!partnerships) return null;
             const rows = partnerships.filter((x) => hasText(x.partner_organization, x.result, x.links));
@@ -680,7 +741,7 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Lessons Learned ── */}
-        <Section title={labels.sections.lessons} error={sectionErrors["lessons"]}>
+        <Section num={nextNo()} title={labels.sections.lessons} error={sectionErrors["lessons"]}>
           {(() => {
             if (!lessons) return null;
             const rows = lessons.filter((x) => hasText(x.category, x.lesson_learned, x.adjustment_informed));
@@ -708,12 +769,13 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Workplan ── */}
-        <div className={wpLandscape ? "wp-landscape" : undefined}>
-        <Section title={labels.sections.workplan} error={sectionErrors["workplan"]}>
+        <div className="wp-landscape">
+        <Section num={nextNo()} title={labels.sections.workplan} error={sectionErrors["workplan"]}>
           {wpActivities.length > 0 ? (
             wpQuarters.length > 0 ? (
               <table style={{ ...TABLE_STYLE, fontSize: wpCompact ? 9.5 : 10.5 }}>
                 <colgroup>
+                  {/* Activity: no width, takes the rest */}
                   <col />
                   {wpQuarters.map((q) => <col key={q} style={{ width: `${wpColPct}%` }} />)}
                   <col style={{ width: `${wpStatusPct}%` }} />
@@ -749,7 +811,7 @@ export default function ReportPrintPage() {
                 <tbody>
                   {outcomeGroups.map(({ outcome, objectives }, outcomeIdx) => (
                     <Fragment key={outcome}>
-                      <tr>
+                      <tr className="wp-head-row">
                         <td colSpan={3 + wpQuarters.length} style={{
                           fontWeight: 700, fontSize: 11, color: "#374151", background: SOFT,
                           padding: "6px 8px", borderBottom: `1px solid ${LINE}`, borderTop: `1px solid ${LINE}`,
@@ -761,7 +823,7 @@ export default function ReportPrintPage() {
                       {objectives.map((obj, oi) => (
                         <Fragment key={oi}>
                           {(obj.num || obj.text) && (
-                            <tr>
+                            <tr className="wp-head-row">
                               <td colSpan={3 + wpQuarters.length} style={{
                                 fontWeight: 600, fontSize: 10.5, color: "#374151", background: "#f0f0ee",
                                 padding: "6px 8px 6px 20px", borderBottom: `1px solid ${LINE}`,
@@ -775,7 +837,7 @@ export default function ReportPrintPage() {
                             const planned = new Set(a.planned_quarters ?? []);
                             const upd = activeUpdateId != null ? a.byUpdate[String(activeUpdateId)] : null;
                             return (
-                              <tr key={ai}>
+                              <tr key={ai} className="wp-row">
                                 <td style={{ ...TD_STYLE, paddingLeft: 32 }}>
                                   <div style={{ fontWeight: 600 }}>
                                     {a.activity_num ? `${a.activity_num} ` : ""}{a.activity_text || "—"}
@@ -854,23 +916,25 @@ export default function ReportPrintPage() {
         </div>
 
         {/* ── Indicators ── */}
-        <Section title={labels.sections.indicators} error={sectionErrors["indicators"]}>
+        {(() => {
+          const secNo = nextNo();
+          const both = indStandard.length > 0 && indCustom.length > 0;
+          return (
+        <Section num={secNo} title={labels.sections.indicators} error={sectionErrors["indicators"]}>
           {indicators ? (
             <>
               {indStandard.length > 0 && (
                 <IndicatorTable
                   rows={indStandard}
                   currentYear={indCurrentYear}
-                  activities={wpActivitiesForLabels}
-                  title={indCustom.length > 0 ? "Standard indicators" : undefined}
+                  title={both ? `${secNo}.1 Standard indicators` : undefined}
                 />
               )}
               {indCustom.length > 0 && (
                 <IndicatorTable
                   rows={indCustom}
                   currentYear={indCurrentYear}
-                  activities={wpActivitiesForLabels}
-                  title="Custom project indicators"
+                  title={both ? `${secNo}.2 Custom project indicators` : undefined}
                   style={{ marginTop: 16 }}
                 />
               )}
@@ -878,51 +942,58 @@ export default function ReportPrintPage() {
             </>
           ) : null}
         </Section>
+          );
+        })()}
 
-        {/* ── Expenditure ── */}
-        <Section title={labels.sections.expenditure} error={sectionErrors["expenditure"]}>
-          {expenditure && expCats.length > 0 && expCurrentYear != null ? (() => {
-            const totalBudget = expCats.reduce((sum, c) => sum + approvedFor(c.id), 0);
-            const totalSpent = expCats.reduce((sum, c) => sum + spentFor(c.id), 0);
-            const catRow = (cat: { id: number; name: string }) => {
-              const budget = approvedFor(cat.id);
-              const spent = spentFor(cat.id);
-              return <BudgetRow key={cat.id} kind="category" label={cat.name} budget={budget} spent={spent} />;
-            };
-            return (
-              <>
-              <table style={TABLE_STYLE}>
-                <thead>
-                  <tr>
-                    <Th align="left" width="34%">Budget category</Th>
-                    <Th align="right" width="22%">{isFinalReport ? "Approved budget (USD)" : `Approved budget ${expCurrentYear} (USD)`}</Th>
-                    <Th align="right" width="22%">{isFinalReport ? "Total expenditure (USD)" : "Annual expenditure (USD)"}</Th>
-                    <Th align="right" width="22%">Difference (USD)</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expCats.slice(0, -1).map(catRow)}
-                </tbody>
-                {/* The last category and the summary rows stay together, so Total is never alone. */}
-                <tbody className="avoid-break">
-                  {expCats.slice(-1).map(catRow)}
-                  <BudgetRow kind="subtotal" label="Sub-total" budget={totalBudget} spent={totalSpent} />
-                  {expRate > 0 && (
-                    <BudgetRow kind="category" label={`Indirect support costs (${Math.round(expRate * 100)}%)`}
-                      budget={totalBudget * expRate} spent={totalSpent * expRate} />
-                  )}
-                  <BudgetRow kind="total" label="Total" budget={totalBudget * (1 + expRate)} spent={totalSpent * (1 + expRate)} />
-                </tbody>
-              </table>
-              {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
-              </>
-            );
-          })() : (
-            expenditure && <Empty />
-          )}
+        {/* ── Expenditure (Budget, Transfers, Complementary Funding) ── */}
+        {(() => {
+          const secNo = nextNo();
+          return (
+        <Section num={secNo} title="Expenditure">
+          <SubSection title={`${secNo}.1 Budget`} error={sectionErrors["expenditure"]} first>
+            {expenditure && expCats.length > 0 && expCurrentYear != null ? (() => {
+              const totalBudget = expCats.reduce((sum, c) => sum + approvedFor(c.id), 0);
+              const totalSpent = expCats.reduce((sum, c) => sum + spentFor(c.id), 0);
+              const catRow = (cat: { id: number; name: string }) => {
+                const budget = approvedFor(cat.id);
+                const spent = spentFor(cat.id);
+                return <BudgetRow key={cat.id} kind="category" strong label={cat.name} budget={budget} spent={spent} />;
+              };
+              return (
+                <>
+                <table style={TABLE_STYLE}>
+                  <thead>
+                    <tr>
+                      <Th align="left" width="34%">Budget category</Th>
+                      <Th align="right" width="22%">{isFinalReport ? "Approved budget (USD)" : `Approved budget ${expCurrentYear} (USD)`}</Th>
+                      <Th align="right" width="22%">{isFinalReport ? "Total expenditure (USD)" : "Annual expenditure (USD)"}</Th>
+                      <Th align="right" width="22%">Difference (USD)</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {expCats.slice(0, -1).map(catRow)}
+                  </tbody>
+                  {/* The last category and the summary rows stay together, so Total is never alone. */}
+                  <tbody className="avoid-break">
+                    {expCats.slice(-1).map(catRow)}
+                    <BudgetRow kind="subtotal" label="Sub-total" budget={totalBudget} spent={totalSpent} />
+                    {expRate > 0 && (
+                      <BudgetRow kind="category" label={`Indirect support costs (${Math.round(expRate * 100)}%)`}
+                        budget={totalBudget * expRate} spent={totalSpent * expRate} />
+                    )}
+                    <BudgetRow kind="total" label="Total" budget={totalBudget * (1 + expRate)} spent={totalSpent * (1 + expRate)} />
+                  </tbody>
+                </table>
+                {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
+                </>
+              );
+            })() : (
+              expenditure && <Empty />
+            )}
+          </SubSection>
 
           {/* ── Transfers to Implementing Partners (part of Budget) ── */}
-          <SubSection title={labels.sections.transfers} error={sectionErrors["transfers"]}>
+          <SubSection title={`${secNo}.2 ${labels.sections.transfers}`} error={sectionErrors["transfers"]}>
             {transferRows.length > 0 && transferCurrentYear != null ? (
               <>
               <table style={TABLE_STYLE}>
@@ -955,20 +1026,57 @@ export default function ReportPrintPage() {
               transfers && <Empty text={labels.transfers.empty} />
             )}
           </SubSection>
+
+          {/* ── Complementary Funding (moved into Expenditure) ── */}
+          <SubSection title={`${secNo}.3 ${labels.sections.complementary}`} error={sectionErrors["complementary"]}>
+            {complementaryRows.length > 0 && complementaryCurrentYear != null ? (
+              <>
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="52%">Organisation</Th>
+                    <Th align="left" width="22%">Type</Th>
+                    <Th align="right" width="26%">{isFinalReport ? "Total contribution (USD)" : `Amount ${complementaryCurrentYear} (USD)`}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {complementaryRows.map((r) => {
+                    const amounts = isFinalReport
+                      ? Object.values(r.byYear).map((y) => y.contribution_amount)
+                      : [r.byYear[String(complementaryCurrentYear)]?.contribution_amount];
+                    const amount = amounts.some((v) => v != null) ? amounts.reduce((sum, v) => sum + num(v), 0) : null;
+                    return (
+                      <tr key={r.contributor_id}>
+                        <Td>{r.contributor_name}</Td>
+                        <Td>{r.funding_type || "—"}</Td>
+                        <Td align="right">{formatUsd(amount)}</Td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
+              </>
+            ) : (
+              complementary && <Empty text={labels.complementary.empty} />
+            )}
+          </SubSection>
         </Section>
+          );
+        })()}
 
         {/* ── Risk ── */}
-        <Section title={labels.sections.risk} error={sectionErrors["risk"]}>
+        <Section num={nextNo()} title={labels.sections.risk} error={sectionErrors["risk"]}>
           {risks && risks.length > 0 ? (
             <table style={TABLE_STYLE}>
               <thead>
                 <tr>
                   <Th align="right" width="5%">#</Th>
-                  <Th align="left" width="26%">Risk</Th>
+                  <Th align="left" width="20%">Risk</Th>
                   <Th align="left" width="13%">Updated likelihood</Th>
-                  <Th align="left" width="13%">Updated impact</Th>
-                  <Th align="left" width="30%">Updated mitigation</Th>
-                  <Th align="left" width="13%">{labels.risk.columns.statusShort}</Th>
+                  <Th align="left" width="12%">Updated impact</Th>
+                  <Th align="left" width="39%">Updated mitigation</Th>
+                  <Th align="left" width="11%">{labels.risk.columns.statusShort}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -1004,44 +1112,6 @@ export default function ReportPrintPage() {
           )}
         </Section>
 
-        {/* ── Complementary Funding ── */}
-        <Section title={labels.sections.complementary} error={sectionErrors["complementary"]}>
-          {complementaryRows.length > 0 && complementaryCurrentYear != null ? (
-            <>
-            <table style={TABLE_STYLE}>
-              <thead>
-                <tr>
-                  <Th align="left" width="52%">Organisation</Th>
-                  <Th align="left" width="22%">Type</Th>
-                  <Th align="right" width="26%">{isFinalReport ? "Total contribution (USD)" : `Amount ${complementaryCurrentYear} (USD)`}</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {complementaryRows.map((r) => {
-                  const amounts = isFinalReport
-                    ? Object.values(r.byYear).map((y) => y.contribution_amount)
-                    : [r.byYear[String(complementaryCurrentYear)]?.contribution_amount];
-                  const amount = amounts.some((v) => v != null) ? amounts.reduce((sum, v) => sum + num(v), 0) : null;
-                  return (
-                    <tr key={r.contributor_id}>
-                      <Td>{r.contributor_name}</Td>
-                      <Td>{r.funding_type || "—"}</Td>
-                      <Td align="right">{formatUsd(amount)}</Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
-            </>
-          ) : (
-            complementary && <Empty text={labels.complementary.empty} />
-          )}
-        </Section>
-
-        <div style={{ marginTop: 40, paddingTop: 12, borderTop: `1px solid ${LINE}`, fontSize: 10, color: MUTED, textAlign: "center" }}>
-          CRAF'd · {docName} · {report.project_title}
-        </div>
       </div>
     </div>
   );
@@ -1050,12 +1120,12 @@ export default function ReportPrintPage() {
 // ── Presentational helpers ────────────────────────────────────────────────────
 
 function Section({
-  title, children, error,
+  num, title, children, error,
 }: {
-  title: string; children: React.ReactNode; error?: string;
+  num: number | string; title: string; children: React.ReactNode; error?: string;
 }) {
   return (
-    <div style={{ marginTop: 26 }}>
+    <div className="print-section" style={{ marginTop: 26 }}>
       <h2
         data-block
         style={{
@@ -1063,7 +1133,7 @@ function Section({
           paddingBottom: 6, borderBottom: `2px solid ${BRAND}`,
         }}
       >
-        {title}
+        {num}. {title}
       </h2>
       {error ? (
         <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
@@ -1076,12 +1146,12 @@ function Section({
 
 // A titled block inside a Section (e.g. Transfers within Budget).
 function SubSection({
-  title, children, error,
+  title, children, error, first,
 }: {
-  title: string; children: React.ReactNode; error?: string;
+  title: string; children: React.ReactNode; error?: string; first?: boolean;
 }) {
   return (
-    <div style={{ marginTop: 18 }}>
+    <div style={{ marginTop: first ? 0 : 18 }}>
       <SubHeading style={{ margin: "0 0 8px" }}>{title}</SubHeading>
       {error ? (
         <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
@@ -1101,7 +1171,7 @@ function LabelText({ children }: { children: React.ReactNode }) {
 
 function SubHeading({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <div className="keep-with-next" style={{ fontWeight: 700, fontSize: 13, color: INK, margin: "0 0 6px", ...style }}>
+    <div className="keep-with-next" style={{ fontWeight: 700, fontSize: 15, color: INK, margin: "0 0 6px", ...style }}>
       {children}
     </div>
   );
@@ -1126,11 +1196,11 @@ function QBox({ on, size = 11 }: { on: boolean; size?: number }) {
   );
 }
 
-function MetaGrid({ items }: { items: [string, string][] }) {
+function MetaGrid({ items, cols = 3 }: { items: [string, React.ReactNode, number?][]; cols?: number }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 1, background: LINE, border: `1px solid ${LINE}` }}>
-      {items.map(([label, value]) => (
-        <div key={label} style={{ background: SOFT, padding: "8px 10px", minWidth: 0 }}>
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 1, background: LINE, border: `1px solid ${LINE}` }}>
+      {items.map(([label, value, span]) => (
+        <div key={label} style={{ background: SOFT, padding: "8px 10px", minWidth: 0, ...(span ? { gridColumn: `span ${span}` } : {}) }}>
           <div style={{ fontSize: 11, color: LABEL_COLOR, fontWeight: 600 }}>{label}</div>
           <div style={{ fontSize: 12.5, marginTop: 2, fontWeight: 400, minWidth: 0, overflowWrap: "anywhere" }}>{value}</div>
         </div>
@@ -1174,9 +1244,11 @@ function Td({
 // Budget rows (approved / expenditure / difference). "subtotal": bold on grey; "category": normal
 // row; "total": bold on darker grey with a 2px top border.
 function BudgetRow({
-  kind, label, budget, spent,
+  kind, label, budget, spent, strong,
 }: {
   kind: "category" | "subtotal" | "total"; label: string; budget: number; spent: number;
+  /** Real budget category: bold name (not for "Indirect support costs"). */
+  strong?: boolean;
 }) {
   const diff = budget - spent;
   const rowStyle: React.CSSProperties =
@@ -1184,7 +1256,7 @@ function BudgetRow({
   const cs = kind === "total" ? TOTAL_CELL_STYLE : TD_STYLE;
   return (
     <tr style={rowStyle}>
-      <td style={cs}>{label}</td>
+      <td style={strong ? { ...cs, fontWeight: 600 } : cs}>{label}</td>
       <td style={{ ...cs, textAlign: "right" }}>{formatUsd(budget)}</td>
       <td style={{ ...cs, textAlign: "right" }}>{formatUsd(spent)}</td>
       <td style={{ ...cs, textAlign: "right", color: diff < 0 ? "#b91c1c" : undefined }}>{formatUsd(diff)}</td>
@@ -1227,12 +1299,25 @@ function LinksCell({ value }: { value: string | null | undefined }) {
   );
 }
 
+// Indicator table headers: tighter padding so short column headers never run into a neighbour.
+const IND_TH: React.CSSProperties = { ...TH_STYLE, textAlign: "left", padding: "6px 5px" };
+
+// Numeric cells wrap only at spaces, never mid-figure ("US$50 million" may still wrap).
+const NUM_CELL: React.CSSProperties = { overflowWrap: "normal", wordBreak: "keep-all" };
+
+// Linked-result key → short form: "outcome:1" → "Outcome 1", "objective:1.4" → "Output 1.4".
+// A key that no longer matches the work plan numbering is shown as stored.
+function shortResultLabel(key: string): string {
+  const m = /^(outcome|objective):(.+)$/.exec(key);
+  if (!m) return key;
+  return `${m[1] === "outcome" ? "Outcome" : "Output"} ${m[2]}`;
+}
+
 function IndicatorTable({
-  rows, currentYear, activities, title, style: extraStyle,
+  rows, currentYear, title, style: extraStyle,
 }: {
   rows: IndicatorMatrixRow[];
   currentYear: number | undefined;
-  activities: { outcome?: string | null; objective_num?: string | null; objective_text?: string | null }[];
   title?: string;
   style?: React.CSSProperties;
 }) {
@@ -1240,42 +1325,48 @@ function IndicatorTable({
     <div style={extraStyle}>
       {title && <SubHeading>{title}</SubHeading>}
       <table style={TABLE_STYLE}>
+        <colgroup>
+          {["25%", "9%", "7%", "9%", "7%", "11%", "9%", "23%"].map((w, i) => <col key={i} style={{ width: w }} />)}
+        </colgroup>
         <thead>
           <tr>
-            <Th align="left" width="22%">Indicator</Th>
-            <Th align="left" width="8%">Baseline</Th>
-            <Th align="left" width="8%">Baseline year</Th>
-            <Th align="left" width="8%">Target</Th>
-            <Th align="left" width="8%">Target year</Th>
-            <Th align="left" width="9%">Achieved</Th>
-            <Th align="left" width="9%">Status</Th>
-            <Th align="left" width="28%">Description / linked outcome</Th>
+            <th rowSpan={2} style={IND_TH}>Indicator</th>
+            <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>Baseline</th>
+            <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>Target</th>
+            <th rowSpan={2} style={{ ...IND_TH, borderLeft: `1px solid ${LINE}` }}>Achieved</th>
+            <th rowSpan={2} style={IND_TH}>Status</th>
+            <th rowSpan={2} style={IND_TH}>Description / linked outcome</th>
+          </tr>
+          <tr>
+            <th style={{ ...IND_TH, borderLeft: `1px solid ${LINE}` }}>Value</th>
+            <th style={IND_TH}>Year</th>
+            <th style={{ ...IND_TH, borderLeft: `1px solid ${LINE}` }}>Value</th>
+            <th style={IND_TH}>Year</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const yearData = currentYear != null ? r.byYear[String(currentYear)] : undefined;
-            const linkedLabels = r.linked_results.map((k) => resultLabel(k, activities)).filter(Boolean);
+            // Numbers only: "outcome:1" / "objective:1.4" → "Outcome 1 · Output 1.4".
+            const linkedShort = r.linked_results.map(shortResultLabel).filter(Boolean).join(" · ");
             return (
               <tr key={r.indicator_id} data-trow>
                 <Td>
                   <div style={{ fontWeight: 600 }}>{r.indicator_name}</div>
                 </Td>
                 {/* Value and year in separate columns, empty left blank: copies into Excel as clean numbers. */}
-                <Td>{r.baseline_value ?? ""}</Td>
-                <Td>{r.baseline_year ?? ""}</Td>
-                <Td>{r.target_value ?? ""}</Td>
-                <Td>{r.target_year ?? ""}</Td>
-                <Td>{yearData?.achieved_value || "—"}</Td>
+                <Td style={NUM_CELL}>{r.baseline_value ?? ""}</Td>
+                <Td style={NUM_CELL}>{r.baseline_year ?? ""}</Td>
+                <Td style={NUM_CELL}>{r.target_value ?? ""}</Td>
+                <Td style={NUM_CELL}>{r.target_year ?? ""}</Td>
+                <Td style={NUM_CELL}>{yearData?.achieved_value || "—"}</Td>
                 <Td>{yearData?.status ? statusLabel(yearData.status) : "—"}</Td>
                 <Td>
                   {yearData?.comment && (
-                    <div style={{ marginBottom: linkedLabels.length > 0 ? 4 : 0 }}>{yearData.comment}</div>
+                    <div style={{ marginBottom: linkedShort ? 4 : 0 }}>{yearData.comment}</div>
                   )}
-                  {linkedLabels.map((l, i) => (
-                    <div key={i} style={{ fontSize: 9.5, color: MUTED, marginBottom: 1 }}>{l}</div>
-                  ))}
-                  {!yearData?.comment && linkedLabels.length === 0 && "—"}
+                  {linkedShort && <div style={{ fontSize: 9.5, color: MUTED }}>{linkedShort}</div>}
+                  {!yearData?.comment && !linkedShort && "—"}
                 </Td>
               </tr>
             );

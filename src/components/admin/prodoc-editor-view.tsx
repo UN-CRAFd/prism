@@ -945,6 +945,15 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
 
   // Per-section completion for the open project document (drives the tab checks).
   const [sectionComplete, setSectionComplete] = useState<Record<string, boolean> | null>(null);
+  // How many things each section still needs, and whether the budget is above
+  // the grant — shown on the Review & Submit section buttons.
+  const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
+  const [budgetOver, setBudgetOver] = useState(false);
+  const applyCompletion = useCallback((d: { sections?: Record<string, boolean>; counts?: Record<string, number>; flags?: { budgetOver?: boolean } }) => {
+    setSectionComplete(d.sections ?? {});
+    setSectionCounts(d.counts ?? {});
+    setBudgetOver(d.flags?.budgetOver === true);
+  }, []);
   const completionProjectId = selectedDoc?.project_id ?? null;
 
   useEffect(() => {
@@ -952,13 +961,13 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
     const load = () =>
       fetch(`/api/prodoc-completion?projectId=${completionProjectId}`)
         .then((r) => r.json())
-        .then((d) => setSectionComplete(d.sections ?? {}))
+        .then(applyCompletion)
         .catch(() => {});
     load();
     // Immediate-save tabs (e.g. Documents) announce completion changes this way.
     window.addEventListener("prism:completion-changed", load);
     return () => window.removeEventListener("prism:completion-changed", load);
-  }, [completionProjectId, selectedSection]);
+  }, [completionProjectId, selectedSection, applyCompletion]);
   // Lock → blocked while another session holds the lock (or while we're acquiring).
   const lockBlocking =
     lockPhase === "blocked" || lockPhase === "available" || lockPhase === "acquiring" || lockPhase === "timed-out" || lockPhase === "lock-error";
@@ -974,7 +983,12 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
     sectionComplete !== null
       ? sections
           .filter((s) => sectionComplete[s.value] === false)
-          .map((s) => ({ value: s.value, label: s.label }))
+          .map((s) => ({
+            value: s.value,
+            label: s.label,
+            count: sectionCounts[s.value],
+            overspent: s.value === "expenditure" && budgetOver,
+          }))
       : [];
   const [agreed, setAgreed] = useState(false);
   const [serverIssues, setServerIssues] = useState<string[]>([]);
@@ -991,6 +1005,19 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   }, [selectedProdocId]);
 
   const submitOpen = isPartnerEditable(selectedDoc?.status);
+
+  // Review & Submit only exists while the document is open (Open / Partner
+  // Review). Just after submitting, the page stays put to show the submitted
+  // note; landing on it for a locked document goes to General instead.
+  const justSubmittedRef = useRef(false);
+  const navSections = sections.filter((s) => s.value !== "review" || submitOpen || (justSubmittedRef.current && selectedSection === "review"));
+  useEffect(() => {
+    if (selectedSection !== "review") { justSubmittedRef.current = false; return; }
+    if (selectedDoc && !submitOpen && !justSubmittedRef.current) {
+      router.replace(`${routeBase}/${toSlug(selectedDoc)}/general`);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSection, selectedDoc?.id, submitOpen]);
   useEffect(() => {
     if (selectedSection !== "review" || completionProjectId == null || !submitOpen) { setServerIssues([]); return; }
     let cancelled = false;
@@ -1054,7 +1081,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       fetch(`/api/prodoc-completion?projectId=${completionProjectId}`)
         .then((r) => r.json())
         .then((d) => {
-          setSectionComplete(d.sections ?? {});
+          applyCompletion(d);
           // The sidebar keeps its own copy of the ticks; tell it to refetch.
           window.dispatchEvent(new Event("prism:completion-changed"));
         })
@@ -1090,6 +1117,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       if (!res.ok) {
         setSubmitError(data.error ?? "Failed to submit project document.");
       } else {
+        justSubmittedRef.current = true;
         setDocs((prev) =>
           prev.map((d) => (d.id === selectedDoc.id ? { ...d, status: "Under Review" } : d))
         );
@@ -1372,13 +1400,13 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   }, [selectedSection]);
 
   const nextSection = (() => {
-    const i = sections.findIndex((s) => s.value === selectedSection);
-    return i >= 0 && i < sections.length - 1 ? sections[i + 1] : null;
+    const i = navSections.findIndex((s) => s.value === selectedSection);
+    return i >= 0 && i < navSections.length - 1 ? navSections[i + 1] : null;
   })();
 
   const prevSection = (() => {
-    const i = sections.findIndex((s) => s.value === selectedSection);
-    return i > 0 ? sections[i - 1] : null;
+    const i = navSections.findIndex((s) => s.value === selectedSection);
+    return i > 0 ? navSections[i - 1] : null;
   })();
 
   // Frozen column header for the inline risk/indicators tables: pin each header
@@ -1543,7 +1571,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             OUTSIDE the read-only fieldset below so admins can still comment on an
             Under Review document and partners can still confirm on a locked one.
             (Partners see nothing here until a comment exists — ItemComments self-hides.) */}
-        {selectedProdocId && !sectionLoading && (
+        {selectedProdocId && !sectionLoading && selectedSection !== "review" && (
           <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
             {!isPartner && <span>Comment on this section:</span>}
             <ItemComments section={selectedSection} itemId={null} />

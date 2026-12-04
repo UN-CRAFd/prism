@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, ClipboardCheck, Lightbulb, ListChecks, Loader2, Printer, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardCheck, ListChecks, Loader2, Printer, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { RequiredMark } from "@/components/ui/required-mark";
@@ -14,16 +14,17 @@ import { cn } from "@/lib/utils";
 //   1. Action needed — every incomplete section as a link back to it, plus any
 //      blocker the server reports once every section is complete.
 //   2. Data-use agreement — the authorization text and its required checkbox.
-//   3. Print and Feedback, side by side.
-//   4. What happens next, and the Submit button.
+//   3. What happens next, and the Submit button.
+//   4. Print and Feedback: two plain buttons side by side, no card.
 // Styled like the other editor tabs: an info notice on top, then compact cards
 // (icon + t-heading-editor). Generic over the document kind: the ProDoc uses it
 // first; reports and project updates can pass their own sections and steps.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface ReviewSubmitPageProps {
-  /** Incomplete sections, in tab order. */
-  incomplete: { value: string; label: string }[];
+  /** Incomplete sections, in tab order. `count` = how many things still need
+   *  work there (shown as "General | 5"); `overspent` adds an "Over budget" tag. */
+  incomplete: { value: string; label: string; count?: number; overspent?: boolean }[];
   /** Blockers not tied to a section (e.g. funding totals that don't match). */
   issues?: string[];
   /** Still loading completion — the checklist shows a spinner. */
@@ -106,12 +107,12 @@ export function ReviewSubmitPage({
     <div className="space-y-4">
       <Notice variant="info">{t.intro}</Notice>
 
-      {/* Two columns on wide screens: what to do (left, ~2/3) and how to finish
-          (right, ~1/3). Both columns stretch to the same height and the first
-          card in each grows, so the boxes line up at the top and the bottom.
+      {/* Two columns on wide screens: what to do (left, 3/4) and how to finish
+          (right, 1/4). The right column is only as tall as its content; the
+          checklist card on the left grows to fill the row.
           Stacked on narrow screens, checklist first and Submit last. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
+      <div className="grid gap-4 lg:grid-cols-4">
+        <div className="flex flex-col gap-4 lg:col-span-3">
           {/* 1. What still needs doing */}
           <Card icon={ListChecks} title={t.checklistHeading} className="lg:flex-1">
             {checking ? (
@@ -132,11 +133,16 @@ export function ReviewSubmitPage({
                         key={s.value}
                         variant="outline"
                         size="sm"
-                        className="h-7 px-2.5 text-xs border-crafd-yellow-400 bg-crafd-yellow-100 hover:bg-crafd-yellow-200"
+                        className="h-7 px-2.5 text-xs border-crafd-yellow-600 bg-crafd-yellow-300 hover:bg-crafd-yellow-400"
                         onClick={() => onGoTo(s.value)}
-                        title={`${t.goTo}: ${s.label}`}
+                        title={`${t.goTo}: ${s.label}${s.count ? ` (${s.count} to complete)` : ""}`}
                       >
-                        {s.label}<ArrowRight className="size-3 ml-1" />
+                        {s.label}
+                        {!!s.count && <><span className="mx-1.5 opacity-50">|</span>{s.count}</>}
+                        {s.overspent && (
+                          <span className="ml-1.5 rounded bg-red-400 px-1.5 py-px text-[10px] font-semibold text-white">{t.overBudget}</span>
+                        )}
+                        <ArrowRight className="size-3 ml-1" />
                       </Button>
                     ))}
                   </div>
@@ -169,8 +175,8 @@ export function ReviewSubmitPage({
         </div>
 
         {/* 3. Finish: what happens next, Submit, then Print and Feedback */}
-        <div className="flex flex-col gap-4">
-          <Card icon={ClipboardCheck} title={t.nextHeading} className="lg:flex-1">
+        <div className="flex flex-col gap-4 lg:col-span-1 lg:self-start">
+          <Card icon={ClipboardCheck} title={t.nextHeading}>
             <ol className="list-decimal pl-5 space-y-1 text-xs text-muted-foreground leading-relaxed">
               {nextSteps.map((step, i) => <li key={i}>{step}</li>)}
             </ol>
@@ -200,35 +206,33 @@ export function ReviewSubmitPage({
             )}
           </Card>
 
-          <section className="rounded-xl border bg-card p-5 space-y-3">
-            <div className="space-y-1.5">
-              <Button variant="outline" className="w-full justify-start" onClick={onPrint}>
-                <Printer className="size-4 mr-2" />{t.printButton}
-              </Button>
-            </div>
-            {/* Feedback: opens the same pop-up as the sidebar's "Give feedback",
-                linked to this document. Admins see it disabled (partners only). */}
+          {/* Print and Feedback: plain buttons side by side. Feedback opens the
+              same pop-up as the sidebar's "Give feedback", linked to this
+              document. Admins see it disabled (partners only). */}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" className="flex-auto" onClick={onPrint}>
+              <Printer className="size-4 mr-1.5" />{t.printButton}
+            </Button>
             {feedback && (
-              <div className="space-y-1.5 border-t pt-3">
-                <Button
-                  variant="outline"
-                  className="w-full justify-start"
-                  onClick={() => setFeedbackOpen(true)}
-                  disabled={feedback.readOnly}
-                  title={feedback.readOnly ? "Only partners can give feedback." : undefined}
-                >
-                  <Lightbulb className="size-4 mr-2" />{t.feedbackButton}
-                </Button>
-                {feedbackOpen && (
-                  <PartnerFeedbackDialog
-                    reportId={feedback.reportId}
-                    documentLabel={feedback.documentLabel}
-                    onClose={() => setFeedbackOpen(false)}
-                  />
-                )}
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-auto"
+                onClick={() => setFeedbackOpen(true)}
+                disabled={feedback.readOnly}
+                title={feedback.readOnly ? "Only partners can give feedback." : undefined}
+              >
+                <Sparkles className="size-4 mr-1.5" />{t.feedbackButton}
+              </Button>
             )}
-          </section>
+          </div>
+          {feedback && feedbackOpen && (
+            <PartnerFeedbackDialog
+              reportId={feedback.reportId}
+              documentLabel={feedback.documentLabel}
+              onClose={() => setFeedbackOpen(false)}
+            />
+          )}
         </div>
       </div>
     </div>

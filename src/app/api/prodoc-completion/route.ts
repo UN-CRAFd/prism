@@ -11,6 +11,10 @@ import { uncoveredResults } from "@/lib/workplan";
 //
 //   • `sections` — a { [sectionValue]: boolean } map: true when the section
 //     fulfils its fill-out criteria (drives the prodoc tab checkmarks).
+//   • `counts` — { [sectionValue]: number }: how many things still need work
+//     (missing fields, unfinished rows, mismatched totals); 0 when complete.
+//   • `flags.budgetOver` — the budget (categories + indirect support costs)
+//     is above the grant.
 //
 // Mirrors /api/report-completion, but project-scoped. A section is "complete"
 // only when it is actually filled out — an empty section is never complete.
@@ -48,39 +52,41 @@ export async function GET(req: NextRequest) {
     if (prodoc.length === 0) return NextResponse.json({ error: "Project document not found" }, { status: 404 });
     const prodocId = prodoc[0].id;
 
+    // Each check resolves to how many things still need work in that section
+    // (fields, rows, totals); 0 = complete. The Review & Submit page shows the
+    // count on each section button.
     const [general, narratives, indicators, risk, expenditure, workplan, documents] = await Promise.all([
       // General — required fields present; project name and description within their word limits.
       query<Row>(
-        `SELECT (p.project_title IS NOT NULL AND p.project_title <> ''
-              AND p.grant_size_usd IS NOT NULL
-              AND p.project_start_date IS NOT NULL
-              AND p.project_duration_months IS NOT NULL
-              AND p.geographic_scope IS NOT NULL AND p.geographic_scope <> ''
-              AND p.gender_equality_marker IS NOT NULL AND p.gender_equality_marker <> ''
-              AND p.description IS NOT NULL AND p.description <> '') AS complete,
-              p.description, p.project_title
+        `SELECT p.project_title, p.grant_size_usd, p.project_start_date, p.project_duration_months,
+                p.geographic_scope, p.gender_equality_marker, p.description
            FROM reporting_platform.projects p
           WHERE p.id = $1`,
         [projectId]
-      ).then((r) => {
-        const desc = r[0]?.description as string | null;
-        if (r[0]?.complete !== true) return false;
-        if (wordCount(desc) === 0) return false;
-        if (wordCount(r[0]?.project_title as string | null) > limits.limit("prodoc.project_title")) return false;
-        return wordCount(desc) <= limits.limit("prodoc.description");
+      ).then((r): number => {
+        const row = r[0] ?? {};
+        const blank = (v: unknown) => v == null || (typeof v === "string" && v.trim() === "");
+        let count = [
+          "project_title", "grant_size_usd", "project_start_date", "project_duration_months",
+          "geographic_scope", "gender_equality_marker",
+        ].filter((k) => blank(row[k])).length;
+        const desc = row.description as string | null;
+        if (wordCount(desc) === 0 || wordCount(desc) > limits.limit("prodoc.description")) count++;
+        if (wordCount(row.project_title as string | null) > limits.limit("prodoc.project_title")) count++;
+        return count;
       }),
 
       // Narratives — every question answered and within its word limit.
       query<Row>(
         `SELECT narrative_key, answer FROM reporting_platform.project_narratives WHERE project_id = $1`,
         [projectId]
-      ).then((rows) => {
-        if (rows.length === 0) return false;
-        return rows.every((r) => {
+      ).then((rows): number => {
+        if (rows.length === 0) return 1;
+        return rows.filter((r) => {
           const a = (r.answer as string | null) ?? "";
-          if (wordCount(a) === 0) return false;
-          return wordCount(a) <= limits.limit(narrativeLimitKey(r.narrative_key as string));
-        });
+          if (wordCount(a) === 0) return true;
+          return wordCount(a) > limits.limit(narrativeLimitKey(r.narrative_key as string));
+        }).length;
       }),
 
       // Indicators — every line has a baseline and a target, and is linked to at
@@ -105,9 +111,12 @@ export async function GET(req: NextRequest) {
              FROM reporting_platform.workplan_activities WHERE project_id = $1`,
           [projectId]
         ),
-      ]).then(([r, lines, acts]) =>
-        n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total) && uncoveredResults(acts, lines).length === 0
-      ),
+      ]).then(([r, lines, acts]): number => {
+        const total = n(r[0]?.total);
+        const uncovered = uncoveredResults(acts, lines).length;
+        if (total === 0) return Math.max(1, uncovered);
+        return total - n(r[0]?.ok) + uncovered;
+      }),
 
       // Risk — every risk scored (likelihood + impact) and has a description.
       query<Row>(
@@ -116,11 +125,13 @@ export async function GET(req: NextRequest) {
                                    AND risk_description IS NOT NULL AND risk_description <> '')::int AS ok
            FROM reporting_platform.risk_management WHERE report_id = $1`,
         [prodocId]
-      ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
+      ).then((r): number => (n(r[0]?.total) === 0 ? 1 : n(r[0]?.total) - n(r[0]?.ok))),
 
       // Budgets — grant_size_usd set, budget total within [grant − 1, grant],
-      // tranche total within [grant − 1, grant], and no missing release dates.
-      query<Row>(
+      // tranche total within [grant − 1, grant], no missing release dates, and
+      // every category description within its word limit. `over` flags a budget
+      // (categories + indirect support costs) above the grant.
+      Promise.all([query<Row>(
         `SELECT
                 p.grant_size_usd,
                 ROUND(COALESCE(
@@ -144,27 +155,23 @@ export async function GET(req: NextRequest) {
                 )::int AS missing_release_dates
            FROM reporting_platform.projects p WHERE p.id = $1`,
         [projectId]
-      ).then((r) => {
+      ),
+      query<Row>(
+        `SELECT description FROM reporting_platform.expenditure_budget_category_notes WHERE project_id = $1`,
+        [projectId]
+      )]).then(([r, notes]): { count: number; over: boolean } => {
         const row = r[0];
-        if (!row?.grant_size_usd) return false;
+        if (!row?.grant_size_usd) return { count: 1, over: false };
         const grant = Number(row.grant_size_usd);
-        const budgetTotal = Number(row.budget_total ?? 0);
-        const trancheTotal = Number(row.tranche_total ?? 0);
-        const budgetDiffCents = Math.round(grant * 100) - Math.round(budgetTotal * 100);
-        const budgetOk = budgetDiffCents >= 0 && budgetDiffCents <= 100;
-        const trancheDiffCents = Math.round(grant * 100) - Math.round(trancheTotal * 100);
-        const trancheOk = trancheDiffCents >= 0 && trancheDiffCents <= 100;
-        const releaseDatesOk = n(row.missing_release_dates) === 0;
-        return budgetOk && trancheOk && releaseDatesOk;
-      }).then(async (ok) => {
-        if (!ok) return false;
-        // Every budget category description within its word limit.
-        const notes = await query<Row>(
-          `SELECT description FROM reporting_platform.expenditure_budget_category_notes WHERE project_id = $1`,
-          [projectId]
-        );
+        const budgetDiffCents = Math.round(grant * 100) - Math.round(Number(row.budget_total ?? 0) * 100);
+        const trancheDiffCents = Math.round(grant * 100) - Math.round(Number(row.tranche_total ?? 0) * 100);
         const lim = limits.limit("expenditure_budget_category_notes.description");
-        return notes.every((r) => wordCount(r.description as string | null) <= lim);
+        const count =
+          (budgetDiffCents >= 0 && budgetDiffCents <= 100 ? 0 : 1) +
+          (trancheDiffCents >= 0 && trancheDiffCents <= 100 ? 0 : 1) +
+          n(row.missing_release_dates) +
+          notes.filter((nr) => wordCount(nr.description as string | null) > lim).length;
+        return { count, over: budgetDiffCents < 0 };
       }),
 
       // Workplan — every activity has outcome, objective text and activity text.
@@ -175,7 +182,7 @@ export async function GET(req: NextRequest) {
                                    AND activity_text  IS NOT NULL AND activity_text  <> '')::int AS ok
            FROM reporting_platform.workplan_activities WHERE project_id = $1`,
         [projectId]
-      ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
+      ).then((r): number => (n(r[0]?.total) === 0 ? 1 : n(r[0]?.total) - n(r[0]?.ok))),
 
       // Documents — optional: complete with ≥1 upload or an explicit
       // "No documents to upload" confirmation.
@@ -185,20 +192,25 @@ export async function GET(req: NextRequest) {
                 AS complete
            FROM reporting_platform.projects p WHERE p.id = $1`,
         [projectId]
-      ).then((r) => r[0]?.complete === true),
+      ).then((r): number => (r[0]?.complete === true ? 0 : 1)),
     ]);
 
-    const sections: Record<string, boolean> = {
+    const counts: Record<string, number> = {
       general,
       narratives,
       indicators,
       risk,
-      expenditure,
+      expenditure: expenditure.count,
       workplan,
       documents,
     };
+    const sections: Record<string, boolean> = Object.fromEntries(
+      Object.entries(counts).map(([k, c]) => [k, c === 0])
+    );
+    // Budget categories + indirect support costs add up to more than the grant.
+    const flags = { budgetOver: expenditure.over };
 
-    return NextResponse.json({ sections });
+    return NextResponse.json({ sections, counts, flags });
   } catch (err) {
     logger.error("GET /api/prodoc-completion error:", err);
     return NextResponse.json({ error: "Failed to load completion" }, { status: 500 });

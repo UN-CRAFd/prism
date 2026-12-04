@@ -336,7 +336,7 @@
     "agreementMissing": "Tick the data-use agreement.",
     "printHeading": "Print your data",
     "printText": "Open a print-ready version of everything entered so far, to print or save as PDF for your records.",
-    "printButton": "Print / save as PDF",
+    "printButton": "Print / download report",
     "nextHeading": "What happens next",
     "nextStepsProdoc": [
       "When you submit, the project document is locked for editing.",
@@ -347,7 +347,8 @@
     "submittedNote": "This document has been submitted and is locked for editing while CRAF'd reviews it.",
     "feedbackHeading": "Feedback",
     "feedbackText": "Tell us what worked and what could be easier. Your feedback goes to the CRAF'd team.",
-    "feedbackButton": "Give feedback"
+    "feedbackButton": "Give feedback",
+    "overBudget": "Over budget"
   },
   "authorization": {
     "heading": "Authorization",

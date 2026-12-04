@@ -33,6 +33,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Lightbulb,
+  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { REPORT_SECTIONS, REPORT_SECTION_GROUPS, GROUP_STYLES, parseReportPath, parseUpdatePath, countsTowardProgress } from "@/lib/report-sections";
@@ -46,6 +47,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Hint } from "@/components/ui/hint";
 import { PartnerFeedbackDialog } from "@/components/partner-feedback-dialog";
+import { isPartnerEditable } from "@/lib/report-status";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 // Full-name tooltip for a truncated label — the same Tooltip the editor headers
@@ -137,6 +139,7 @@ interface SidebarReport {
   project_short_name: string | null;
   partner_short_name: string;
   partner_long_name: string | null;
+  status?: string | null;
 }
 
 interface UpdateSidebarReport {
@@ -477,7 +480,8 @@ export function AppSidebar() {
   // partner and admin sidebars (the admin one also passes the admin-only tabs).
   const renderProdocSections = (basePath: string, slug: string, activeSection: string, sections: { value: string; label: string }[]) => (
     <div className="mt-0.5 ml-3 flex flex-col gap-0.5 border-l border-border/60 pl-2">
-      {sections.map((s) => {
+      {/* Review & Submit only while the document is open (Open / Partner Review). */}
+      {sections.filter((s) => s.value !== "review" || isPartnerEditable(openProdocRow?.status)).map((s) => {
         const secActive = activeSection === s.value;
         return (
           <Link
@@ -1210,7 +1214,7 @@ export function AppSidebar() {
             onClick={() => setFeedbackOpen(true)}
             className="mb-3 flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm text-crafd-grey-600 transition-colors hover:bg-accent hover:text-crafd-grey-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <Lightbulb className="size-4 shrink-0" />Give feedback
+            <Sparkles className="size-4 shrink-0" />Give feedback
           </button>
         )}
         <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">

@@ -74,6 +74,21 @@
     "prodocBudgets": "Enter the approved annual budget per category in USD, with a short description of the key outputs it covers. Sub-totals, indirect support costs and the total are calculated automatically. Add a release date for every tranche with an amount. Changes save automatically.",
     "prodocWorkplan": "Set up the baseline work plan: add each activity and mark the quarters it is planned to run in. Later reports record updates against this baseline. Changes save automatically."
   },
+  "finalReportTabInstructions": {
+    "overview": "Complete all required fields. These form the foundation of your final report.",
+    "surveys": "",
+    "risk": "",
+    "achievements": "",
+    "partnerships": "",
+    "results": "",
+    "lessons": "",
+    "external-coverage": "",
+    "workplan": "",
+    "expenditure": "",
+    "indicators": "",
+    "transfers": "",
+    "complementary": ""
+  },
   "workplanUpdates": {
     "title": "Update windows",
     "description": "Define the progress reporting windows partners report against ([YEAR] + type). Each report edits the window for its own year; earlier windows are shown for reference.",

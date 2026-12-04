@@ -253,8 +253,11 @@ export function LabelsEditor() {
                               className="text-sm"
                             />
                           )}
-                          {leaf.path.startsWith("tabInstructions.") && (
+                          {(leaf.path.startsWith("tabInstructions.") || leaf.path.startsWith("finalReportTabInstructions.")) && (
                             <p className="mt-1 text-xs text-muted-foreground">Use **bold** and [link text](https://…) for formatting.</p>
+                          )}
+                          {leaf.path.startsWith("finalReportTabInstructions.") && (
+                            <p className="mt-1 text-xs text-muted-foreground">Leave empty to use the Annual Report text (tabInstructions.{leaf.path.slice("finalReportTabInstructions.".length)}).</p>
                           )}
                         </div>
                       );

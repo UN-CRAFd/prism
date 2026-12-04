@@ -49,6 +49,17 @@ import { SectionNavBar } from "@/components/ui/section-nav-bar";
 import { ReviewActions } from "@/components/admin/review-actions";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
+/** Tab instruction for a report section: the Final Report's own text when set,
+ *  otherwise the Annual Report text. Reads the runtime labels (admin overrides applied). */
+function reportTabInstruction(key: string, isFinalReport: boolean): string {
+  if (isFinalReport) {
+    const own = (labels.finalReportTabInstructions as Record<string, unknown>)[key];
+    if (typeof own === "string" && own.trim() !== "") return own;
+  }
+  const base = (labels.tabInstructions as Record<string, unknown>)[key];
+  return typeof base === "string" ? base : "";
+}
+
 function viewOnlyText(status: string | null | undefined, noun: string): string {
   if (status === "Under Review") return `This ${noun} is with the CRAF'd Secretariat for review and is view-only.`;
   if (status === "Closed" || status === "Approved") return `This ${noun} has been approved and is view-only.`;
@@ -159,6 +170,12 @@ export function ReportEditor({
     () => resolveDocument(candidates, pinnedId),
     [candidates, pinnedId]
   );
+
+  // Final Reports have their own tab instructions; an empty one falls back to
+  // the Annual Report text (admin overrides included, as both read live labels).
+  const isFinalReport =
+    !!selectedReport && selectedReport.data_type !== "update" && selectedReport.report_type === "final";
+  const transfersInstruction = reportTabInstruction("transfers", isFinalReport);
 
   // The update this editor is showing, if any — its selected modules decide both
   // which pages exist and which version each one renders.
@@ -889,7 +906,7 @@ export function ReportEditor({
 
         {/* Tab instructions — always shown, below the view-only banner when there is one */}
         {params.section !== "overview" && params.section !== "testimonials" && !notFound && (() => {
-          const instruction = labels.tabInstructions[params.section as keyof typeof labels.tabInstructions];
+          const instruction = reportTabInstruction(params.section, isFinalReport);
           return typeof instruction === "string" && instruction.trim() !== "" ? (
             <Notice variant="info" className="mb-4">{formatInstruction(instruction)}</Notice>
           ) : null;
@@ -1119,8 +1136,8 @@ export function ReportEditor({
                 {showTransfers && (
                   <div className="mt-10 space-y-4">
                     <h3 className="t-heading-editor">{labels.sections.transfers}</h3>
-                    {typeof labels.tabInstructions.transfers === "string" && labels.tabInstructions.transfers.trim() !== "" && (
-                      <Notice variant="info">{formatInstruction(labels.tabInstructions.transfers)}</Notice>
+                    {transfersInstruction.trim() !== "" && (
+                      <Notice variant="info">{formatInstruction(transfersInstruction)}</Notice>
                     )}
                     <ContributorMatrix
                       reportId={reportId}

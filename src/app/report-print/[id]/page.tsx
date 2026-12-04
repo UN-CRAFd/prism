@@ -556,7 +556,7 @@ export default function ReportPrintPage() {
           </div>
 
           {/* Title block, pushed down the page */}
-          <div style={{ position: "relative", paddingTop: 200 }}>
+          <div style={{ position: "relative", paddingTop: 110 }}>
             <h1 style={{ fontFamily: "var(--font-roboto)", fontWeight: 700, fontSize: 32, lineHeight: 1.1, margin: "0 0 14px" }}>
               {report.project_title}
             </h1>
@@ -565,57 +565,30 @@ export default function ReportPrintPage() {
           </div>
 
           {/* Summary table */}
-          <table style={{ position: "relative", width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 64, tableLayout: "fixed", border: `1px solid ${LINE}` }}>
+          <table style={{ position: "relative", width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 40, tableLayout: "fixed", border: `1px solid ${LINE}` }}>
             <tbody>
               {([
                 ["Fund", "MPTF_00249: Complex Risk Analytics Fund (CRAF'd)"],
                 ["MPTFO project number", mptfoNode],
                 ["Lead organisation", leadOrg],
-                ["Reporting period", isFinalReport ? (periodLabel ?? "—") : String(report.year)],
                 ["Requested funding amount (USD)", formatUsd(overview?.grant_size_usd ?? null)],
+                ["Geographic scope", overview?.geographic_scope || "—"],
+                ["Start date (DD/MM/YYYY)", fmtDate(overview?.project_start_date)],
+                ["Duration (months)", overview?.project_duration_months ? String(overview.project_duration_months) : "—"],
+                ["Reporting period", isFinalReport ? (periodLabel ?? "—") : String(report.year)],
                 ["Due date (DD/MM/YYYY)", fmtDate(report.report_submission_date)],
-              ] as [string, React.ReactNode][]).map(([label, value]) => (
+              ] as [string, React.ReactNode][]).map(([label, value]) => {
+                const bold = label === "Reporting period";
+                return (
                 <tr key={label}>
-                  <td style={{ color: LABEL_COLOR, fontWeight: 600, width: "35%", background: SOFT, padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top" }}>{label}</td>
-                  <td style={{ padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top", overflowWrap: "break-word" }}>{value}</td>
+                  <td style={{ color: LABEL_COLOR, fontWeight: bold ? 700 : 600, width: "35%", background: SOFT, padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top" }}>{label}</td>
+                  <td style={{ padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top", overflowWrap: "break-word", fontWeight: bold ? 700 : undefined }}>{value}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
-
-        {/* ── Overview ── */}
-        <Section num={nextNo()} title={labels.sections.overview} error={sectionErrors["overview"]}>
-          {overview && (
-            <>
-              <div data-block className="avoid-break">
-                <MetaGrid items={[
-                  ["Start date (DD/MM/YYYY)", fmtDate(overview.project_start_date)],
-                  [labels.overviewFields.durationMonths, overview.project_duration_months ? String(overview.project_duration_months) : "—"],
-                  ["Requested funding amount (USD)", formatUsd(overview.grant_size_usd)],
-                  ["Geographic scope", overview.geographic_scope || "—"],
-                ]} cols={4} />
-              </div>
-              {(() => {
-                const names = (v: unknown) =>
-                  Array.isArray(v) ? (v as { name: string }[]).map((o) => o.name).join(", ") : "";
-                const partnersText = names(overview.participating_organizations);
-                const implementingText = names(overview.implementing_partners);
-                return partnersText || implementingText ? (
-                  <div data-block className="avoid-break" style={{ marginTop: 16 }}>
-                    <MetaGrid
-                      cols={2}
-                      items={[
-                        [labels.overviewFields.participatingOrganizations, partnersText || "—"],
-                        [labels.overviewFields.implementingPartners, implementingText || "—"],
-                      ]}
-                    />
-                  </div>
-                ) : null;
-              })()}
-            </>
-          )}
-        </Section>
 
         {/* ── Surveys ── */}
         <Section num={nextNo()} title={labels.sections.surveys} error={sectionErrors["surveys"]}>
@@ -1193,19 +1166,6 @@ function QBox({ on, size = 11 }: { on: boolean; size?: number }) {
       width: size, height: size, margin: "0 auto", borderRadius: 2,
       border: `1px solid ${on ? BRAND : "#c9c9c9"}`, background: on ? BRAND : "#ffffff",
     }} />
-  );
-}
-
-function MetaGrid({ items, cols = 3 }: { items: [string, React.ReactNode, number?][]; cols?: number }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 1, background: LINE, border: `1px solid ${LINE}` }}>
-      {items.map(([label, value, span]) => (
-        <div key={label} style={{ background: SOFT, padding: "8px 10px", minWidth: 0, ...(span ? { gridColumn: `span ${span}` } : {}) }}>
-          <div style={{ fontSize: 11, color: LABEL_COLOR, fontWeight: 600 }}>{label}</div>
-          <div style={{ fontSize: 12.5, marginTop: 2, fontWeight: 400, minWidth: 0, overflowWrap: "anywhere" }}>{value}</div>
-        </div>
-      ))}
-    </div>
   );
 }
 

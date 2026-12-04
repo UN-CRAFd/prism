@@ -302,7 +302,7 @@ type TestimonialPhoto = {
 // `ensureId` creates the row on demand when it has not been saved yet, so a
 // photo can be added before anything is typed (a Photos from Project Implementation row
 // usually starts with its photo).
-export type TestimonialKind = "leadership" | "partner" | "ground";
+export type TestimonialKind = "leadership" | "ground";
 
 function TestimonialPhotosField({
   testimonialId,
@@ -1194,9 +1194,10 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
 }
 
 // Testimonials render two tables in one tab, distinguished by `kind`: one
-// leadership quote (exactly one, 25-word limit; required) and up to three
-// partner/user quotes (20-word limit; optional, so no required marks). The
-// photo of the person quoted is optional in both.
+// leadership quote (exactly one, 25-word limit; required) and the photos from
+// project implementation. The photo of the person quoted is optional. (A
+// third table, partner/user quotes, was removed; old rows of kind 'partner'
+// stay in the database but are no longer shown or checked.)
 const TESTIMONIAL_BASE_FIELDS = (limitKey: string, required: boolean): SectionField[] => [
   { key: "quote", header: labels.testimonials.columns.quote, type: "textarea", placeholder: labels.testimonials.placeholders.quote, headClass: "w-[30%] min-w-[240px]", limitKey, blockOverLimit: true, required },
   { key: "person_name", header: labels.testimonials.columns.personName, type: "input", placeholder: labels.testimonials.placeholders.personName, headClass: "w-40", required },
@@ -1233,15 +1234,6 @@ export function buildTestimonialSpecs(): Record<TestimonialKind, SectionSpec> {
       min: 1,
       max: 1,
       fields: TESTIMONIAL_BASE_FIELDS("testimonials.leadership_quote", true),
-    },
-    partner: {
-      endpoint: "/api/testimonials",
-      kind: "partner",
-      requiredField: "quote",
-      addLabel: labels.partnerEditor.addTestimonial,
-      emptyText: labels.partnerEditor.emptyTestimonials,
-      max: 3,
-      fields: TESTIMONIAL_BASE_FIELDS("testimonials.partner_quote", false),
     },
     ground: {
       endpoint: "/api/testimonials",

@@ -35,22 +35,6 @@ export function TestimonialsSection({ reportId, readOnly, onSaveStateChange, pus
         />
       </div>
       <div className="space-y-3">
-        <h3 className="t-heading-editor">{labels.testimonials.partnerHeading}</h3>
-        {!readOnly && (
-          <Notice variant="info">
-            {labels.testimonials.partnerInstruction}
-          </Notice>
-        )}
-        <SectionTableEditor
-          key="testimonials-partner"
-          reportId={reportId}
-          spec={specs.partner}
-          onSaveStateChange={onSaveStateChange}
-          commentSection="testimonials"
-          pushCommand={pushCommand}
-        />
-      </div>
-      <div className="space-y-3">
         <h3 className="t-heading-editor">{labels.testimonials.groundHeading}</h3>
         {!readOnly && (
           <Notice variant="info">

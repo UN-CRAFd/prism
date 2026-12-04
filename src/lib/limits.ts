@@ -67,7 +67,6 @@ export const WORD_LIMITS: Record<string, WordLimitDef> = {
 
   // Testimonials keep their previous limits
   "testimonials.leadership_quote": d("Leadership quote", "Testimonials", 25),
-  "testimonials.partner_quote": d("Partner / user quote", "Testimonials", 20),
   "testimonials.ground_description": d("Photos from project implementation: description & caption", "Testimonials", 200),
 };
 

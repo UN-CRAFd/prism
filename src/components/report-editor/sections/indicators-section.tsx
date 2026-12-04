@@ -122,8 +122,8 @@ export function IndicatorsSection({
       + visibleKeys.reduce((acc, k) => acc + (k === currentKey ? 3 : 2), 0);
 
     const pastSubCols = [
-      { label: labels.indicators.columns.achievedValue, minWidth: "min-w-[90px]" },
-      { label: labels.indicators.columns.status, minWidth: "min-w-[110px]" },
+      { label: labels.indicators.columns.achievedValue, minWidth: "min-w-[90px]", align: "right" as const },
+      { label: labels.indicators.columns.status, minWidth: "min-w-[110px]", align: "center" as const },
     ];
 
     return (
@@ -136,15 +136,15 @@ export function IndicatorsSection({
             label: "Indicator",
             style: ifz("ind", 30),
           },
-          { label: labels.indicators.columns.baseline, style: ifz("baseline", 30) },
-          { label: labels.indicators.columns.target, style: ifz("target", 30) },
+          { label: labels.indicators.columns.baseline, style: ifz("baseline", 30), align: "right" },
+          { label: labels.indicators.columns.target, style: ifz("target", 30), align: "right" },
         ]}
         years={visibleKeys}
         currentYear={currentKey}
         yearLabel={keyLabel}
         subCols={[
-          { label: <>{labels.indicators.columns.achievedValue}<RequiredMark /></>, minWidth: "w-[130px] min-w-[130px] whitespace-nowrap" },
-          { label: <>{labels.indicators.columns.status}<RequiredMark /></>, minWidth: "w-[170px] min-w-[170px] whitespace-nowrap" },
+          { label: <>{labels.indicators.columns.achievedValue}<RequiredMark /></>, minWidth: "w-[130px] min-w-[130px] whitespace-nowrap", align: "right" },
+          { label: <>{labels.indicators.columns.status}<RequiredMark /></>, minWidth: "w-[170px] min-w-[170px] whitespace-nowrap", align: "center" },
           { label: labels.indicators.columns.comment, minWidth: "w-full min-w-[120px]" },
         ]}
         pastSubCols={pastSubCols}
@@ -193,10 +193,10 @@ export function IndicatorsSection({
                     </div>
                   </div>
                 </td>
-                <td style={ifz("baseline")} className="px-2 py-2 border-r border-t bg-card tabular-nums">
+                <td style={ifz("baseline")} className="px-2 py-2 border-r border-t bg-card tabular-nums text-right">
                   <RefValue value={!row.is_standard ? state.baseline_value : row.baseline_value} />
                 </td>
-                <td style={ifz("target")} className="px-2 py-2 border-r border-t bg-card tabular-nums">
+                <td style={ifz("target")} className="px-2 py-2 border-r border-t bg-card tabular-nums text-right">
                   <RefValue value={!row.is_standard ? state.target_value : row.target_value} />
                 </td>
 
@@ -211,7 +211,7 @@ export function IndicatorsSection({
                             value={state.achieved_value}
                             onChange={(e) => updateIndicator(row.currentLineId, { achieved_value: numericAmount(e.target.value) })}
                             placeholder={labels.placeholders.achievedValue}
-                            className="text-sm h-8"
+                            className="text-sm h-8 text-right tabular-nums"
                           />
                         </td>
                         <td className="px-1 py-1 border-t bg-crafd-yellow/10 whitespace-nowrap">
@@ -219,7 +219,7 @@ export function IndicatorsSection({
                             value={state.status ?? "none"}
                             onValueChange={(v) => updateIndicator(row.currentLineId, { status: v === "none" ? null : v })}
                           >
-                            <SelectTrigger className="w-full h-8 px-2 gap-1.5">
+                            <SelectTrigger className="w-full h-8 px-2 gap-1.5 justify-center">
                               {state.status
                                 ? <StatusBadge value={state.status as IndicatorStatus} />
                                 : <span className="text-muted-foreground text-sm px-1">—</span>}
@@ -247,11 +247,11 @@ export function IndicatorsSection({
                   const cell = pastCell(row, key);
                   return (
                     <Fragment key={key}>
-                      <td className="px-2 py-2 border-l border-t text-muted-foreground tabular-nums bg-neutral-50 opacity-60">
+                      <td className="px-2 py-2 border-l border-t text-muted-foreground tabular-nums text-right bg-neutral-50 opacity-60">
                         {cell?.achieved_value || <span className="text-muted-foreground/40">—</span>}
                       </td>
-                      <td className="px-2 py-2 border-t text-muted-foreground bg-neutral-50 opacity-60">
-                        {cell?.status ? <StatusBadge value={cell.status as IndicatorStatus} /> : <span className="text-muted-foreground/40">—</span>}
+                      <td className="px-2 py-2 border-t text-center text-muted-foreground bg-neutral-50 opacity-60">
+                        {cell?.status ? <div className="flex justify-center"><StatusBadge value={cell.status as IndicatorStatus} /></div> : <span className="text-muted-foreground/40">—</span>}
                       </td>
                     </Fragment>
                   );

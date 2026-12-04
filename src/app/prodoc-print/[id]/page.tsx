@@ -630,9 +630,9 @@ export default function ProdocPrintPage() {
                   <tr>
                     <Th align="right" width="6%">#</Th>
                     <Th align="left" width="28%">Indicator</Th>
-                    <Th align="left" width="11%">{c.baselineValue}</Th>
+                    <Th align="right" width="11%">{c.baselineValue}</Th>
                     <Th align="left" width="11%">{c.baselineYear}</Th>
-                    <Th align="left" width="11%">{c.targetValue}</Th>
+                    <Th align="right" width="11%">{c.targetValue}</Th>
                     <Th align="left" width="10%">{c.targetYear}</Th>
                     <Th align="left">Linked outcome / output</Th>
                   </tr>
@@ -640,7 +640,7 @@ export default function ProdocPrintPage() {
                 <tbody>
                   {lines.map((i, idx) => (
                     <tr key={idx} data-trow>
-                      <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap" }}>{idx + 1}.</td>
+                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums", color: MUTED, whiteSpace: "nowrap" }}>{idx + 1}.</td>
                       <td style={TD_STYLE}>
                         <div style={{ fontWeight: 600 }}>{i.indicator_name}</div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 3 }}>
@@ -649,9 +649,9 @@ export default function ProdocPrintPage() {
                           {i.is_standard ? <PrintTag>Standard</PrintTag> : <PrintTag>Custom</PrintTag>}
                         </div>
                       </td>
-                      <td style={TD_STYLE}>{i.baseline_value || "—"}</td>
+                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{i.baseline_value || "—"}</td>
                       <td style={TD_STYLE}>{i.baseline_year ?? "—"}</td>
-                      <td style={TD_STYLE}>{i.target_value || "—"}</td>
+                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{i.target_value || "—"}</td>
                       <td style={TD_STYLE}>{i.target_year ?? "—"}</td>
                       <td style={TD_STYLE}>
                         {(i.linked_results ?? []).length > 0
@@ -744,7 +744,7 @@ export default function ProdocPrintPage() {
             <Fragment key={org.id}>
               <tr>
                 <td colSpan={3} style={{ ...TD_STYLE, background: SOFT, fontWeight: 700 }}>{org.name}</td>
-                <td style={{ ...TD_STYLE, background: SOFT, fontWeight: 700, textAlign: "right" }}>{formatUsd(orgTotal(org.id))}</td>
+                <td style={{ ...TD_STYLE, background: SOFT, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(orgTotal(org.id))}</td>
               </tr>
               {tranches.map((t) => {
                 const c = cell(org.id, t);
@@ -753,7 +753,7 @@ export default function ProdocPrintPage() {
                     <td style={TD_STYLE}>Tranche {t}</td>
                     <td style={TD_STYLE}>{fmtDate(c?.release_date ?? null)}</td>
                     <td style={{ ...TD_STYLE, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{c?.date_description || "—"}</td>
-                    <td style={{ ...TD_STYLE, textAlign: "right" }}>{formatUsd(cellAmt(org.id, t))}</td>
+                    <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(cellAmt(org.id, t))}</td>
                   </tr>
                 );
               })}
@@ -837,7 +837,7 @@ export default function ProdocPrintPage() {
                     {orgs.slice(-1).map((org) => orgRows(org))}
                     <tr style={TOTAL_ROW_STYLE}>
                       <td colSpan={3} style={TOTAL_CELL_STYLE}>Total</td>
-                      <td style={{ ...TOTAL_CELL_STYLE, textAlign: "right" }}>{formatUsd(grandTotal)}</td>
+                      <td style={{ ...TOTAL_CELL_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(grandTotal)}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1048,7 +1048,7 @@ function Th({ children, align = "left", width }: { children: React.ReactNode; al
 // `plain`: short values (likelihood, impact, …) wrap between words only; other body
 // cells may break a really long unbroken string (URL, email) so it can't spill over.
 function Td({ children, align = "left", plain = false }: { children: React.ReactNode; align?: "left" | "center" | "right"; plain?: boolean }) {
-  return <td style={{ ...TD_STYLE, textAlign: align, ...(plain ? { overflowWrap: "normal", padding: "6px 6px" } : {}) }}>{children}</td>;
+  return <td style={{ ...TD_STYLE, textAlign: align, ...(align === "right" ? { fontVariantNumeric: "tabular-nums" } : {}), ...(plain ? { overflowWrap: "normal", padding: "6px 6px" } : {}) }}>{children}</td>;
 }
 
 // Budget summary rows. "subtotal": bold on grey. "normal": looks like a category row
@@ -1065,9 +1065,9 @@ function SummaryRow({
     <tr style={rowStyle}>
       <td style={cs}>{label}</td>
       <td style={cs} />
-      <td style={{ ...cs, textAlign: "right" }}>{formatUsd(total)}</td>
+      <td style={{ ...cs, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(total)}</td>
       {cells.map((v, i) => (
-        <td key={i} style={{ ...cs, textAlign: "right" }}>{formatUsd(v)}</td>
+        <td key={i} style={{ ...cs, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(v)}</td>
       ))}
     </tr>
   );

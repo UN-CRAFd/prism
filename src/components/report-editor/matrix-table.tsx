@@ -50,11 +50,13 @@ export const CURRENT_YEAR_HEAD = "bg-crafd-yellow-150";
 export interface MatrixLeadingCol {
   label: ReactNode;
   style: CSSProperties; // sticky position + width (from ifz/tfz)
+  align?: "left" | "center" | "right"; // header alignment; numeric columns right, default left
 }
 
 export interface MatrixSubCol {
   label: ReactNode;
   minWidth?: string; // tailwind min-w-[..] utility
+  align?: "left" | "center" | "right"; // header alignment; numeric columns right, default left
 }
 
 export interface MatrixTrailingCol {
@@ -136,7 +138,7 @@ export function MatrixTableShell({
                 key={i}
                 rowSpan={2}
                 style={fillHeight ? { ...c.style, top: 0, zIndex: 40 } : c.style}
-                className={cn("text-left border-r", HEAD_CELL, fillHeight && "sticky")}
+                className={cn(c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left", "border-r", HEAD_CELL, fillHeight && "sticky")}
               >
                 {c.label}
               </th>
@@ -177,7 +179,7 @@ export function MatrixTableShell({
                   {cols.map((sc, i) => (
                     <th
                       key={i}
-                      className={cn("px-2 py-1.5 text-left border-b", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, i === 0 && "border-l", sc.minWidth, bg, fillHeight && cn("sticky z-30", SUBHEAD_STICKY_TOP))}
+                      className={cn("px-2 py-1.5 border-b", sc.align === "right" ? "text-right" : sc.align === "center" ? "text-center" : "text-left", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, i === 0 && "border-l", sc.minWidth, bg, fillHeight && cn("sticky z-30", SUBHEAD_STICKY_TOP))}
                     >
                       {sc.label}
                     </th>

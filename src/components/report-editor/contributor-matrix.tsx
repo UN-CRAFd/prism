@@ -654,11 +654,11 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
           years={visibleYears}
           currentYear={currentYear}
           subCols={[
-            { label: <>{config.labels.amountColumn}<RequiredMark /></>, minWidth: config.labels.amountMinWidth },
+            { label: <>{config.labels.amountColumn}<RequiredMark /></>, minWidth: config.labels.amountMinWidth, align: "right" },
             ...(showActivities ? [{ label: config.labels.activityColumn, minWidth: config.labels.activityMinWidth }] : []),
           ]}
           pastSubCols={[
-            { label: config.labels.amountColumn, minWidth: "w-[180px] min-w-[180px]" },
+            { label: config.labels.amountColumn, minWidth: "w-[180px] min-w-[180px]", align: "right" },
           ]}
           trailingCols={[
             { className: "px-2 py-2 border-l border-b bg-neutral-100 w-12" },

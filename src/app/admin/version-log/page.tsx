@@ -536,7 +536,7 @@ export default function VersionLogPage() {
                   <SortableHead<SortKey> label="Project & document" column="project" sortKey={sortKey} sortDir={sortDir} onSort={toggle} />
                   <TableHead className="w-[21rem]">Change</TableHead>
                   <TableHead className="w-[10rem]">By</TableHead>
-                  <SortableHead<SortKey> label="Days" column="days" sortKey={sortKey} sortDir={sortDir} onSort={toggle} info="Days in the previous status" className="w-[5rem]" />
+                  <SortableHead<SortKey> label="Days" column="days" sortKey={sortKey} sortDir={sortDir} onSort={toggle} info="Days in the previous status" className="w-[5rem] text-right" />
                   <TableHead className="w-[13rem]">Flags</TableHead>
                 </TableRow>
               </TableHeader>
@@ -562,7 +562,7 @@ export default function VersionLogPage() {
                         {e.reason && <p className="mt-1 whitespace-normal text-[11px] italic text-muted-foreground">{e.reason}</p>}
                       </TableCell>
                       <TableCell className="py-3 whitespace-normal text-xs">{e.by_label}</TableCell>
-                      <TableCell className="py-3 text-xs tabular-nums">{e.days_in_previous_status ?? "—"}</TableCell>
+                      <TableCell className="py-3 text-right text-xs tabular-nums">{e.days_in_previous_status ?? "—"}</TableCell>
                       <TableCell className="py-3 whitespace-normal">{flagsInTable(e)}</TableCell>
                     </TableRow>
                   );

@@ -1452,7 +1452,8 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             <AutosaveIndicator state={editorSaveState} tone="dark" />
           )}
 
-          {selectedProdocId && (
+          {/* Hidden on Review & Submit, which has its own Print button. */}
+          {selectedProdocId && selectedSection !== "review" && (
             <Button
               size="sm"
               className="h-9 shrink-0"
@@ -1859,7 +1860,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                       error: submitError,
                       onSubmit: handleSubmit,
                     }}
-                    feedback={isPartner ? { reportId: selectedDoc.id, documentLabel: `Project Document – ${selectedDoc.project_title}` } : undefined}
+                    // Same page for admins (a mirror of the partner's view); only
+                    // the feedback form can't be filled in by them.
+                    feedback={{ reportId: selectedDoc.id, documentLabel: `Project Document – ${selectedDoc.project_title}`, readOnly: !isPartner }}
                   />
                 ) : null}
               </div>

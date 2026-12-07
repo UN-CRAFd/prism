@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, Lightbulb, Trash2 } from "lucide-react";
 import { cn, shortName, formatDate, projectSlug } from "@/lib/utils";
+import { FEEDBACK_RATING_COLORS } from "@/lib/rating-colors";
 import { documentPath } from "@/lib/project-updates";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
@@ -17,7 +18,8 @@ interface FeedbackEntry {
   id: number;
   created_at: string;
   seen_at: string | null;
-  submitter_name: string | null;
+  ease_rating: number | null;
+  satisfaction_rating: number | null;
   what_was_easy: string | null;
   what_was_hard: string | null;
   suggestions: string | null;
@@ -100,14 +102,22 @@ export default function PartnerFeedbackPage() {
       (effectiveFilter === "all" || (effectiveFilter === "new" ? e.seen_at === null : e.seen_at !== null))
   );
 
+  // Average of the ratings present in the shown rows.
+  const average = (pick: (e: FeedbackEntry) => number | null) => {
+    const v = shown.map(pick).filter((n): n is number => n != null);
+    return { n: v.length, mean: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, text: v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "–" };
+  };
+  const easeAvg = average((e) => e.ease_rating);
+  const satAvg = average((e) => e.satisfaction_rating);
+
   // Client-side CSV of the rows currently shown. UTF-8 BOM so Excel reads accents correctly.
   function downloadCsv() {
-    const header = ["Date", "Organisation", "Document", "Name", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
+    const header = ["Date", "Organisation", "Document", "Ease (1–5)", "Satisfaction (1–5)", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
     const lines = [
       header.map(csvField).join(","),
       ...shown.map((f) => [
         formatDateTime(f.created_at), shortName(f.partner_short_name), documentLabel(f),
-        f.submitter_name, f.what_was_easy, f.what_was_hard, f.suggestions,
+        f.ease_rating?.toString(), f.satisfaction_rating?.toString(), f.what_was_easy, f.what_was_hard, f.suggestions,
         f.seen_at ? formatDate(new Date(f.seen_at)) : "",
       ].map(csvField).join(",")),
     ];
@@ -223,6 +233,23 @@ export default function PartnerFeedbackPage() {
                 <Download className="size-3.5" />Download CSV
               </Button>
             </div>
+            <div className="mb-4 flex gap-3">
+              {[{ label: "Average ease", avg: easeAvg }, { label: "Average satisfaction", avg: satAvg }].map(({ label, avg }) => {
+                const c = avg.mean !== null ? FEEDBACK_RATING_COLORS[Math.min(5, Math.max(1, Math.round(avg.mean)))] : null;
+                return (
+                <div key={label} className={cn("w-56 rounded-lg border px-4 py-3", c ? `border-l-4 ${c.bg} ${c.borderLeft}` : "bg-white")}>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+                  <p className="text-2xl font-semibold">
+                    {avg.text}
+                    {avg.n > 0 && <span className="ml-1 text-sm font-normal text-muted-foreground">/ 5</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {avg.n === 0 ? "No responses yet" : `${avg.n} ${avg.n === 1 ? "response" : "responses"}`}
+                  </p>
+                </div>
+                );
+              })}
+            </div>
             <div className="space-y-3">
             {shown.map((f) => (
               <div
@@ -247,7 +274,6 @@ export default function PartnerFeedbackPage() {
                         : documentLabel(f)}
                       {" · "}{formatDateTime(f.created_at)}
                     </span>
-                    {f.submitter_name && <span className="text-muted-foreground"> · From {f.submitter_name}</span>}
                   </div>
                   {f.seen_at === null ? (
                     <Button
@@ -288,6 +314,14 @@ export default function PartnerFeedbackPage() {
                 </div>
 
                 <div className="mt-3 space-y-3">
+                  {([["Ease:", f.ease_rating], ["Satisfaction:", f.satisfaction_rating]] as const)
+                    .filter(([, n]) => n != null)
+                    .map(([label, n]) => (
+                      <div key={label} className="flex items-baseline gap-1.5">
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="text-sm whitespace-pre-wrap">{n}/5</p>
+                      </div>
+                    ))}
                   {ANSWERS.filter((a) => f[a.key] != null).map((a) => (
                     <div key={a.key}>
                       <p className="text-xs text-muted-foreground">{a.label}</p>

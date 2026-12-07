@@ -6,18 +6,17 @@ import { parseBody, invalidJson, badRequest, notFound, toIntId } from "@/lib/htt
 
 // Partner feedback about PRISM itself. Storage: db/add-partner-feedback.sql.
 //
-// A partner fills in a short form — three optional questions (what was easy,
-// what was hard, suggestions) plus an optional name — and at least one of the
-// three answers is required. Partners share one login per organisation, so the
-// name is how a person can say who they are. The feedback belongs to the
-// partner organisation of the session (never taken from the body) and may point
+// A partner fills in a short form: a required 1–5 ease-of-use rating, an optional
+// 1–5 satisfaction rating and three optional text answers (what was easy, what was
+// hard, suggestions). No name is collected (submitter_name stays NULL). Storage of
+// the ratings: db/add-feedback-ratings.sql. The feedback belongs to the partner organisation of the session (never taken from the body) and may point
 // at the document the form was opened from; it is allowed on locked documents.
 //
 // CRAF'd reads it on the admin side. `seen_at` is NULL until an admin explicitly marks the
 // entry as reviewed (nothing sets it automatically) and drives the "New partner feedback"
 // count and queue rows on the admin Home.
 //
-// POST   { reportId?, submitterName?, whatWasEasy?, whatWasHard?, suggestions?, pagePath? }
+// POST   { reportId?, easeRating, satisfactionRating?, whatWasEasy?, whatWasHard?, suggestions?, pagePath? }
 //                                      → { id }                 (partners only)
 // GET                                  → every row, newest first  (admin)
 // GET    ?count=unseen                 → { unseen }               (admin; entries not yet reviewed)
@@ -25,8 +24,12 @@ import { parseBody, invalidJson, badRequest, notFound, toIntId } from "@/lib/htt
 // DELETE ?id=                          → remove one row           (admin)
 
 const MAX_ANSWER = 2000;
-const MAX_NAME = 100;
 const MAX_PATH = 300;
+
+/** A whole number 1–5, else null. */
+function rating(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null;
+}
 
 /** Trim a string; anything else, or an empty result, becomes null. */
 function clean(v: unknown): string | null {
@@ -44,20 +47,20 @@ export async function POST(req: NextRequest) {
   const body = await parseBody(req);
   if (!body) return invalidJson();
 
-  const submitterName = clean(body.submitterName);
+  const easeRating = rating(body.easeRating);
+  if (easeRating === null) return badRequest("Please answer how easy the platform was to use");
+  const hasSatisfaction = body.satisfactionRating !== undefined && body.satisfactionRating !== null;
+  const satisfactionRating = hasSatisfaction ? rating(body.satisfactionRating) : null;
+  if (hasSatisfaction && satisfactionRating === null) {
+    return badRequest("Satisfaction rating must be a whole number from 1 to 5");
+  }
   const whatWasEasy = clean(body.whatWasEasy);
   const whatWasHard = clean(body.whatWasHard);
   const suggestions = clean(body.suggestions);
   const rawPath = clean(body.pagePath);
 
-  if (!whatWasEasy && !whatWasHard && !suggestions) {
-    return badRequest("Please fill in at least one of the questions");
-  }
   if ([whatWasEasy, whatWasHard, suggestions].some((a) => a !== null && a.length > MAX_ANSWER)) {
     return badRequest(`Each answer must be ${MAX_ANSWER} characters or fewer`);
-  }
-  if (submitterName && submitterName.length > MAX_NAME) {
-    return badRequest(`Name must be ${MAX_NAME} characters or fewer`);
   }
   if (rawPath && rawPath.length > MAX_PATH) {
     return badRequest(`pagePath must be ${MAX_PATH} characters or fewer`);
@@ -84,10 +87,11 @@ export async function POST(req: NextRequest) {
 
     const rows = await query<{ id: number }>(
       `INSERT INTO reporting_platform.partner_feedback
-         (partner_id, report_id, submitter_name, what_was_easy, what_was_hard, suggestions, page_path)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (partner_id, report_id, submitter_name, what_was_easy, what_was_hard, suggestions, page_path,
+          ease_rating, satisfaction_rating)
+       VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
-      [partnerId, reportId, submitterName, whatWasEasy, whatWasHard, suggestions, pagePath]
+      [partnerId, reportId, whatWasEasy, whatWasHard, suggestions, pagePath, easeRating, satisfactionRating]
     );
     return NextResponse.json({ id: rows[0].id }, { status: 201 });
   } catch (err) {
@@ -114,6 +118,7 @@ export async function GET(req: NextRequest) {
     const rows = await query(
       `SELECT f.id, f.created_at, f.seen_at, f.submitter_name,
               f.what_was_easy, f.what_was_hard, f.suggestions,
+              f.ease_rating, f.satisfaction_rating,
               f.page_path, f.report_id,
               p.short_name   AS partner_short_name,
               p.long_name    AS partner_long_name,

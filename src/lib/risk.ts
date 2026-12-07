@@ -81,3 +81,24 @@ export const FALLBACK_COLORS: BadgeColors = { bg: "bg-muted", text: "text-muted-
 
 // The [1..5] scale used to render dropdown options.
 export const SCALE = [1, 2, 3, 4, 5] as const;
+
+// ── Risk level of a carried-over risk in a report ───────────────────────────
+// Which likelihood / impact feed the admin "Risk level" column, by the partner's answer:
+//   changed   → the updated values (both must be set for a level to show)
+//   unchanged → the "Last report" values
+//   happened  → the highest likelihood on the scale, with the updated impact
+//   not answered → nothing
+export function reportRiskLevelInputs(
+  status: "unchanged" | "changed" | "happened" | null,
+  updatedLikelihood: number | null,
+  updatedImpact: number | null,
+  lastLikelihood: number | null,
+  lastImpact: number | null,
+): { likelihood: number | null; impact: number | null } {
+  switch (status) {
+    case "changed":   return { likelihood: updatedLikelihood, impact: updatedImpact };
+    case "unchanged": return { likelihood: lastLikelihood, impact: lastImpact };
+    case "happened":  return { likelihood: SCALE[SCALE.length - 1], impact: updatedImpact };
+    default:          return { likelihood: null, impact: null };
+  }
+}

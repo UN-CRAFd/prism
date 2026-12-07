@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import { Badge, ScaleSelect } from "@/components/report-editor/scale-select";
-import { SCALE_COLORS, FALLBACK_COLORS, likelihoodLabel, impactLabel, computeRiskLevelKey, riskLevelLabel, RISK_LEVEL_COLORS } from "@/lib/risk";
+import { SCALE_COLORS, FALLBACK_COLORS, likelihoodLabel, impactLabel, computeRiskLevelKey, reportRiskLevelInputs, riskLevelLabel, RISK_LEVEL_COLORS } from "@/lib/risk";
 import type { Risk, RiskState, RiskStatus } from "@/components/report-editor/types";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Tag } from "@/components/ui/tag";
@@ -257,7 +257,6 @@ export function RiskSection({
                 const editLikelihood = isNew || answeredChanged;
                 const editImpact = isNew || answeredChanged || answeredHappened;
                 const editMitigation = isNew || answeredChanged || answeredHappened;
-                const levelReady = state.updated_likelihood != null && state.updated_impact != null;
 
                 return (
                   <tr key={risk.id} className={cn("align-top transition-colors duration-700", risk.id === freshRiskId && "bg-crafd-yellow-100")}>
@@ -379,9 +378,15 @@ export function RiskSection({
                         <div className="flex h-8 items-center">
                           {isNew
                             ? <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
-                            : (editImpact && levelReady && (
-                                <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
-                              ))}
+                            : (() => {
+                                const { likelihood, impact } = reportRiskLevelInputs(
+                                  state.risk_status, state.updated_likelihood, state.updated_impact,
+                                  risk.previous_likelihood ?? null, risk.previous_impact ?? null,
+                                );
+                                return likelihood != null && impact != null
+                                  ? <RiskLevelBadge likelihood={likelihood} impact={impact} />
+                                  : null;
+                              })()}
                         </div>
                       </td>
                     )}

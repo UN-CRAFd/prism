@@ -34,6 +34,7 @@ import { optionLabel } from "@/lib/options";
 import labels from "@/lib/labels";
 import {
   computeRiskLevelKey,
+  reportRiskLevelInputs,
   RISK_LEVEL_COLORS,
   SCALE_COLORS,
   FALLBACK_COLORS,
@@ -346,38 +347,43 @@ const SECTION_CONFIGS: SectionConfig[] = [
         },
       },
       {
-        header: "Appr. Likelihood", headClass: "w-[120px]", cell: (r) => {
+        header: "Appr. Likelihood", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.likelihood as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Likelihood", headClass: "w-[110px]", cell: (r) => {
+        header: "Upd. Likelihood", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.updated_likelihood as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Appr. Impact", headClass: "w-[100px]", cell: (r) => {
+        header: "Appr. Impact", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.impact as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Impact", headClass: "w-[90px]", cell: (r) => {
+        header: "Upd. Impact", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.updated_impact as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Appr. Level", headClass: "w-[90px]", cell: (r) => {
+        header: "Appr. Level", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const key = computeRiskLevelKey(r.likelihood as number | null, r.impact as number | null);
           return <div className="flex pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Level", headClass: "w-[90px]", cell: (r) => {
-          const key = computeRiskLevelKey(r.updated_likelihood as number | null, r.updated_impact as number | null);
+        header: "Upd. Level", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+          // "happened" → top of the likelihood scale × updated impact; otherwise updated × updated.
+          const ul = r.updated_likelihood as number | null;
+          const ui = r.updated_impact as number | null;
+          const status = r.risk_status === "happened" ? "happened" : "changed";
+          const { likelihood, impact } = reportRiskLevelInputs(status, ul, ui, ul, ui);
+          const key = computeRiskLevelKey(likelihood, impact);
           return <div className="flex pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
         },
       },

@@ -609,10 +609,10 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const updates = sortUpdates(data.updates);
   const activeUpdate = updates.find((u) => u.id === activeUpdateId) ?? null;
   const baselineDoc = data.baselineDocument ?? null;
-  // The summary's "Latest approved plan": the most recent APPROVED document
+  // The summary's "Approved plan": the most recent APPROVED document
   // before this one, else the project document.
   const activeIdx = updates.findIndex((u) => u.id === activeUpdateId);
-  const latestApprovedDoc =
+  const approvedDoc =
     [...(activeIdx === -1 ? updates : updates.slice(0, activeIdx))]
       .reverse()
       .find((u) => u.document?.approvedAt)?.document ?? baselineDoc;
@@ -637,7 +637,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const isFinal = activeUpdate?.type_code === "FR";
 
   // Any activity needing an explanation (Delayed / At Risk / Suspended, or Not
-  // completed) opens the Description column: Progress update narrows and hands
+  // completed) widens the Explanation column: Progress update narrows and hands
   // it the space.
   const anyDetail = activeUpdate != null && activities.some((a) => workplanStatusNeedsExplanation(progress[a.id]?.status ?? null));
   const PROGRESS_W = anyDetail ? 140 : 160;
@@ -647,8 +647,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
     <div className={cn(fillHeight ? "flex flex-col flex-1 min-h-0" : "")}>
       {/* Which plans the two timeline rows compare: source document + date. */}
       <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs">
-        <span className="text-muted-foreground">{labels.workplanHelp.latestApprovedPlan}:</span>
-        <span className="text-crafd-grey-800">{planSourceLine(latestApprovedDoc, labels.workplanHelp.planNotApproved)}</span>
+        <span className="text-muted-foreground">{labels.workplanHelp.approvedPlan}:</span>
+        <span className="text-crafd-grey-800">{planSourceLine(approvedDoc, labels.workplanHelp.planNotApproved)}</span>
         {activeUpdate && (
           <>
             <span aria-hidden className="text-muted-foreground/50">|</span>
@@ -678,19 +678,20 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
             quarters={quarters}
             extension={extensionKeys}
             firstRule={false}
-            // Column order: Activity | Progress update |
-            // Description | Timeline | quarters. The Timeline label (Latest approved plan /
-            // Updated plan) sits right beside the quarters it describes. Activity
+            // Column order: Activity | Progress update | Timeline | quarters |
+            // Explanation. The Timeline label (Approved plan / Updated plan) sits
+            // right beside the quarters it describes. Activity
             // takes the most room (~45%, at least 440px); the rest stay narrow.
             leadCols={
               <>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW, width: "45%" }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[440px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}</th>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 w-[72px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Timeline</th>
               </>
             }
-            trailCols={null}
+            trailCols={
+              <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}</th>
+            }
           />
           <tbody>
             {activities.map((a, ai) => {
@@ -727,7 +728,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               const activityCell = (
                 <td rowSpan={rowSpan} className={cn("pr-3 py-2 align-top border-r bg-card", INDENT_ACTIVITY)} style={lastInOutput ? ACTIVITY_FILL_GREY_LAST : ACTIVITY_FILL_GREY}>
                   <div className="flex items-start gap-2">
-                    <p className="text-sm font-medium leading-snug flex-1">
+                    <p className="text-sm font-normal leading-snug flex-1">
                       {/* "1.1.1. ACTIVITY", styled like the project document's label. */}
                       <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums text-crafd-grey-900">
                         {a.activity_num ? `${a.activity_num}. ` : ""}Activity:
@@ -745,24 +746,24 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                 <Fragment key={a.id}>
                   {showOutcome && (
                     <tr>
-                      <td className={cn(OUTCOME_BG_GREY, "pr-3 py-2 text-sm font-semibold text-crafd-grey-900", INDENT_OUTCOME)}><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{outcomeOrdinal}. Outcome:</span>{a.outcome}</td>
-                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true, true]} trailing={[]} firstRule={false} />
+                      <td className={cn(OUTCOME_BG_GREY, "pr-3 py-2 text-sm font-normal text-crafd-grey-900", INDENT_OUTCOME)}><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{outcomeOrdinal}. Outcome:</span>{a.outcome}</td>
+                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} />
                     </tr>
                   )}
                   {showObjective && (
                     <tr>
-                      <td className={cn("pr-3 py-1.5 text-sm font-semibold text-crafd-grey-900", INDENT_OUTPUT)} style={OUTPUT_FILL_GREY}>
+                      <td className={cn("pr-3 py-1.5 text-sm font-normal text-crafd-grey-900", INDENT_OUTPUT)} style={OUTPUT_FILL_GREY}>
                         {a.objective_num && (
                           <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{a.objective_num}. Output:</span>
                         )}
                         {a.objective_text}
                       </td>
-                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true, true]} trailing={[]} firstRule={false} />
+                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} />
                     </tr>
                   )}
 
-                  {/* Row 1: activity, partner, progress and description (spanning)
-                      + the last submitted timeline, greyed. */}
+                  {/* Row 1: activity and progress (spanning) + the last submitted
+                      timeline, greyed, then the explanation (spanning). */}
                   <tr className={cn(ACTIVITY_ROW_TOP, lastInOutput && !split && ACTIVITY_ROW_BOTTOM)}>
                     {activityCell}
                     <td rowSpan={rowSpan} className={cn("px-2 py-2 align-middle border-l", closeSpan)}>
@@ -784,6 +785,12 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                         <span className="text-muted-foreground/40 text-xs">—</span>
                       )}
                     </td>
+                    <td className="px-2 py-2 border-l text-xs text-muted-foreground whitespace-nowrap">{labels.workplanHelp.approvedPlan}</td>
+                    {quarters.map((q) => (
+                      <td key={q} className={cn("px-0.5 py-1.5", quarterEdge(q, quarters, yearStart, true, false), extensionKeys.has(q) && EXTENSION_CELL)}>
+                        <QuarterCell checked={prev.quarters.includes(q)} variant="baseline" />
+                      </td>
+                    ))}
                     <td rowSpan={rowSpan} className={cn("px-2 py-2 border-l", closeSpan)}>
                       {!explain ? null : editable ? (
                         <>
@@ -802,12 +809,6 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                         <span className="text-muted-foreground/40 text-xs">—</span>
                       )}
                     </td>
-                    <td className="px-2 py-2 border-l text-xs text-muted-foreground whitespace-nowrap">{labels.workplanHelp.latestApprovedPlan}</td>
-                    {quarters.map((q) => (
-                      <td key={q} className={cn("px-0.5 py-1.5", quarterEdge(q, quarters, yearStart, true, false), extensionKeys.has(q) && EXTENSION_CELL)}>
-                        <QuarterCell checked={prev.quarters.includes(q)} variant="baseline" />
-                      </td>
-                    ))}
                   </tr>
                   {/* Row 2 (delays only): this report's updated timeline. */}
                   {split && activeUpdate && (

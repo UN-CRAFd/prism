@@ -112,7 +112,23 @@ export async function GET(req: NextRequest) {
       //       changed   → updated likelihood + impact + mitigation entered;
       //       happened  → updated impact + a mitigation (what happened / what was done).
       // Uses updated_* (not the approved ProDoc columns). No status yet = incomplete.
-      query<Row>(
+      // A final report asks no updated assessment, only "Did this risk occur?":
+      //   • added in this report: name, description, at least one category and a mitigation;
+      //   • carried over: No ('unchanged') → complete; Yes ('happened') → a mitigation.
+      variant === "final" ? query<Row>(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE
+                     (source_risk_id IS NULL
+                     AND NULLIF(TRIM(risk_name), '') IS NOT NULL
+                     AND NULLIF(TRIM(risk_description), '') IS NOT NULL
+                     AND EXISTS (SELECT 1 FROM reporting_platform.risk_categories rc WHERE rc.risk_id = risk_management.id)
+                     AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
+                  OR (source_risk_id IS NOT NULL AND risk_status = 'unchanged')
+                  OR (source_risk_id IS NOT NULL AND risk_status = 'happened' AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
+                )::int AS ok
+           FROM reporting_platform.risk_management WHERE report_id = $1`,
+        [reportId]
+      ).then(rowsToDo) : query<Row>(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE
                      (source_risk_id IS NULL AND updated_likelihood IS NOT NULL AND updated_impact IS NOT NULL

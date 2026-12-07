@@ -943,7 +943,10 @@ export function ReportEditor({
 
         {/* Tab instructions — always shown, below the view-only banner when there is one */}
         {params.section !== "overview" && params.section !== "testimonials" && !notFound && (() => {
-          const instruction = labels.tabInstructions[params.section as keyof typeof labels.tabInstructions];
+          // A final report asks a different risk question (did it occur? what did you do?),
+          // so it has its own instruction.
+          const instructionKey = params.section === "risk" && variant === "final" ? "riskFinal" : params.section;
+          const instruction = labels.tabInstructions[instructionKey as keyof typeof labels.tabInstructions];
           return typeof instruction === "string" && instruction.trim() !== "" ? (
             <Notice variant="info" className="mb-4">{formatInstruction(instruction)}</Notice>
           ) : null;
@@ -1073,6 +1076,7 @@ export function ReportEditor({
                     riskStates={riskStates}
                     reportYear={selectedReport?.year ?? 0}
                     isAdmin={mode === "admin"}
+                    isFinal={variant === "final"}
                     newRiskName={newRiskName}
                     setNewRiskName={setNewRiskName}
                     newRiskDescription={newRiskDescription}

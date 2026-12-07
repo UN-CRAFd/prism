@@ -4,6 +4,7 @@ import pool, { query } from "@/lib/db";
 import { requireSession, requireAdmin, guardReport, guardRow } from "@/lib/authz";
 import { parseBody, invalidJson, badRequest, serverError, deleted, toNumber } from "@/lib/http";
 import { logger } from "@/lib/logger";
+import { reportVariant } from "@/lib/report-variant";
 
 // risk_category was normalized out of risk_management into the risk_categories
 // junction table (migration 014). Every read assembles it back into a string[]
@@ -257,8 +258,8 @@ export async function PATCH(req: NextRequest) {
       return badRequest("risk_status must be 'unchanged', 'changed', 'happened' or null");
     }
     if (rs) {
-      const info = await query<{ source_risk_id: number | null; origin_risk_id: number | null; project_id: number; year: number }>(
-        `SELECT rm.source_risk_id, rm.origin_risk_id, r.project_id, r.year
+      const info = await query<{ source_risk_id: number | null; origin_risk_id: number | null; project_id: number; year: number; data_type: string; report_type: string | null }>(
+        `SELECT rm.source_risk_id, rm.origin_risk_id, r.project_id, r.year, r.data_type, r.report_type
            FROM reporting_platform.risk_management rm
            JOIN reporting_platform.reports r ON r.id = rm.report_id
           WHERE rm.id = $1`,
@@ -267,6 +268,11 @@ export async function PATCH(req: NextRequest) {
       if (!info.length) return NextResponse.json({ error: "Risk not found" }, { status: 404 });
       if (info[0].source_risk_id === null) {
         return badRequest("Only risks carried over from earlier reports have a status");
+      }
+      // A final report only asks whether the risk occurred: 'happened' (yes) or
+      // 'unchanged' (no). There is no updated assessment.
+      if (rs === "changed" && reportVariant(info[0].data_type, info[0].report_type) === "final") {
+        return badRequest("A final report only records whether a risk occurred");
       }
       if (rs === "unchanged") {
         const prev = await latestPreviousAssessment(info[0].project_id, info[0].year, info[0].origin_risk_id);

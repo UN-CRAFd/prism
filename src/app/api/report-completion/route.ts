@@ -177,7 +177,7 @@ export async function GET(req: NextRequest) {
            FROM reporting_platform.partnerships WHERE report_id = $1`,
         [reportId]
       ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
-      // Results: context, data-driven decision and resulting impact on every row, at least 3 rows.
+      // Results: context, data-driven decision and resulting impact on every row, exactly 3 rows (capped at 3 by /api/results).
       listSection("results", ["context", "data_driven_decision", "resulting_impact"], 3),
       // Lessons learned: category, lesson learned and adjustment informed are ALL required per row.
       listSection("lessons_learned", ["category", "lesson_learned", "adjustment_informed"], 1),

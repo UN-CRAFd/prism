@@ -1158,6 +1158,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     requiredField: "context",
     addLabel: labels.partnerEditor.addResult,
     min: 3,
+    max: 3,
     fields: [
       { key: "context", header: labels.results.columns.context, remark: labels.results.remarks.context, type: "textarea", placeholder: labels.placeholders.resultContext, headClass: "w-[25%]", required: true, limitKey: "results.context" },
       { key: "data_driven_decision", header: labels.results.columns.dataDrivenDecision, remark: labels.results.remarks.dataDrivenDecision, type: "textarea", placeholder: labels.placeholders.dataDrivenDecision, headClass: "w-[25%]", limitKey: "results.data_driven_decision", required: true },

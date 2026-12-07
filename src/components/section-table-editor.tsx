@@ -56,13 +56,13 @@ function joinMulti(values: string[]): string {
 
 // Section-table textareas: the base Textarea already grows vertically, wraps
 // long lines and keeps a fixed width. Here we only add the table-specific size
-// (a taller floor, no manual resize handle so rows stay uniform).
+// (a taller floor); the drag handle stays so a box can be pulled taller.
 function AutoTextarea(props: React.ComponentProps<typeof Textarea>) {
   const { className, ...rest } = props;
   return (
     <Textarea
       {...rest}
-      className={cn("text-sm min-h-[80px] resize-none", className)}
+      className={cn("text-sm min-h-[80px]", className)}
     />
   );
 }

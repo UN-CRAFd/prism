@@ -798,7 +798,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                             value={ps?.comment ?? ""}
                             onChange={(e) => updateProgress(a.id, { comment: e.target.value })}
                             placeholder={status === WORKPLAN_STATUS_NOT_COMPLETED ? labels.workplanHelp.notCompletedPlaceholder : labels.workplanHelp.explanationPlaceholder}
-                            className={cn("text-xs min-h-[56px] resize-none border-crafd-yellow-400 placeholder:text-muted-foreground/60", ACTION_BG)}
+                            className={cn("text-xs min-h-[56px] border-crafd-yellow-400 placeholder:text-muted-foreground/60", ACTION_BG)}
                           />
                           <WordCounter value={ps?.comment} limitKey="workplan_entries.comment" />
                         </>
@@ -1560,7 +1560,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                           value={cluster.outcome}
                           onChange={(e) => updateCluster(cluster.clusterId, e.target.value)}
                           placeholder="Provide outcome heading."
-                          className="min-h-9 flex-1 resize-none text-sm bg-white text-crafd-grey-900 placeholder:text-muted-foreground/60"
+                          className="min-h-9 flex-1 text-sm bg-white text-crafd-grey-900 placeholder:text-muted-foreground/60"
                         />
                       </div>
                     </td>
@@ -1600,7 +1600,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                           value={sec.objective_text}
                           onChange={(e) => updateSection(sec.sectionId, { objective_text: e.target.value })}
                           placeholder="Describe output."
-                          className="min-h-9 flex-1 resize-none text-sm bg-white placeholder:text-muted-foreground/60"
+                          className="min-h-9 flex-1 text-sm bg-white placeholder:text-muted-foreground/60"
                         />
                       </div>
                     </td>
@@ -1636,7 +1636,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                             value={row.activity_text}
                             onChange={(e) => updateRow(row.key, { activity_text: e.target.value })}
                             placeholder="Describe activity."
-                            className="text-sm min-h-[36px] h-full resize-y flex-1 bg-white placeholder:text-muted-foreground/60"
+                            className="text-sm min-h-[36px] resize-y flex-1 bg-white placeholder:text-muted-foreground/60"
                           />
                           {/* Per-activity comment thread — only once the activity has
                               been persisted (an unsaved row has no id to key on). */}

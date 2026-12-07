@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { baseOptions, registerOptionVariantOverrides, resolveLockedItems, type OptionGroup } from "@/lib/options";
 import { LOCKED_STATUS_GROUPS } from "@/lib/report-status";
@@ -393,11 +394,12 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
                               className="text-sm"
                             />
                             {group.hasDescription && (
-                              <Input
+                              <Textarea
+                                rows={1}
                                 value={row.description}
                                 onChange={(e) => updateRow(key, row.uid, { description: e.target.value })}
                                 placeholder="description (optional)"
-                                className="text-sm"
+                                className="text-sm min-h-9"
                               />
                             )}
                           </div>

@@ -413,8 +413,8 @@
       "significance": "Significance"
     },
     "remarks": {
-      "achievement": "Briefly describe a major result or milestone achieved while implementing the project during this reporting period. For example: The project developed a cloud system that now delivers up-to-date weather and impact feeds.",
-      "significance": "Explain why this achievement matters, how it contributed to project objectives, and what changed as a result. For example: The cloud system enables drought outlooks from 2 to 4 months in advance and flood alerts up to 16 days ahead. Using this data, local NGOs started targeted seasonal funding allocations ahead of the hazard impact.",
+      "achievement": "A key achievement is a concrete output or milestone the project delivered, not its wider impact.\n\nFor example: The project developed a cloud system that now delivers up-to-date weather and impact feeds.",
+      "significance": "Specifics on why the achievement matters for the project's objectives.\n\nFor example: The cloud system enables drought outlooks from 2 to 4 months in advance and flood alerts up to 16 days ahead. Using this data, local NGOs started targeted seasonal funding allocations ahead of the hazard impact.",
       "links": "Provide direct links to reports, tools, dashboards, articles, or other materials that demonstrate or document the achievement."
     }
   },
@@ -458,9 +458,9 @@
       "reachIndicator": "Reach / Indicator"
     },
     "remarks": {
-      "type": "Select the type of coverage and engagement.",
-      "description": "Provide the title and a short description of the engagement or coverage, explaining what was shared or referenced and in what context. For example: Presented at an international data forum to share the project's data collection methodology and gather feedback.",
-      "reachIndicator": "Provide a quantitative indication of reach or uptake, such as number of participants, downloads, views, citations, or mentions, where available. For example: Received feedback from over 50 workshop participants.",
+      "type": "",
+      "description": "Engagement or coverage means any time the project was presented, published or mentioned outside your organization.\n\nFor example: Presented at an international data forum to share the project's data collection methodology and gather feedback.",
+      "reachIndicator": "Reach means how many people saw or used it, e.g. participants, downloads, views or citations.\n\nFor example: Received feedback from over 50 workshop participants.",
       "links": "Include direct links to publications, recordings, dashboards, or other materials documenting the engagement or coverage."
     }
   },
@@ -471,9 +471,9 @@
       "adjustmentInformed": "Adjustment informed"
     },
     "remarks": {
-      "category": "Select the category of the lesson learned.",
-      "lessonLearned": "Briefly describe what your organization learned while implementing the project during this reporting period. For example: The project learned that data downloads alone did not provide insight into who was using the platform or how the data informed decision-making.",
-      "adjustmentInformed": "Explain what you changed (or will change) in project implementation or reporting as a result of this lesson. For example: An API user registration mechanism was introduced to capture user profiles and usage patterns, enabling better analysis of data uptake and use."
+      "category": "",
+      "lessonLearned": "A lesson learned is something your organization found out during implementation that changed how you work.\n\nFor example: The project learned that data downloads alone did not provide insight into who was using the platform or how the data informed decision-making.",
+      "adjustmentInformed": "Adjustment means what you changed, or will change, because of the lesson.\n\nFor example: Added API user registration to track who uses the data and how."
     }
   },
   "results": {
@@ -483,9 +483,9 @@
       "resultingImpact": "Resulting impact"
     },
     "remarks": {
-      "context": "Briefly describe the problem, risk, or decision gap in a fragile or crisis-affected setting. For example: Repeated intercommunal tensions in Akobo County, South Sudan, were causing cyclical displacement, with limited early warning to prevent escalation before violence occurred.",
-      "dataDrivenDecision": "Explain and, where possible, quantify how the project's data or insights informed concrete decisions and actions, including their relevance for resource allocation and programming. For example: Project's data was integrated into the displacement prediction model to forecast population movements up to 3 months ahead. In May 2024, elevated risk forecasts triggered a targeted programmatic response, including inter-community dialogues engaging over 200 local leaders, youth, and officials.",
-      "resultingImpact": "Describe the difference this made in practice, including quantitative results where available. For example: Preventive action contributed to 2,800 fewer displaced people than neighboring areas, achieved a ROI of over 6.6× emergency funding, and informed early-action models now used in 6 countries.",
+      "context": "Context means the problem, risk or decision gap your project tackles in a fragile or crisis-affected setting.\n\nFor example: Repeated intercommunal tensions in Akobo County, South Sudan, were causing cyclical displacement, with limited early warning to prevent escalation before violence occurred.",
+      "dataDrivenDecision": "A data-driven decision is a concrete decision or action that used the project's data or insights.\n\nFor example: Project's data was integrated into the displacement prediction model to forecast population movements up to 3 months ahead. In May 2024, elevated risk forecasts triggered a targeted programmatic response, including inter-community dialogues engaging over 200 local leaders, youth, and officials.",
+      "resultingImpact": "Impact means the difference this made in practice, with numbers where possible.\n\nFor example: Preventive action contributed to 2,800 fewer displaced people than neighboring areas, achieved a ROI of over 6.6× emergency funding, and informed early-action models now used in 6 countries.",
       "links": "Provide full links to relevant reports, articles, and other materials that demonstrate the use case and impact."
     }
   },
@@ -494,11 +494,11 @@
     "noRowsConfirmed": "Confirmed: no partnerships to report",
     "columns": {
       "partnerOrganization": "Partner organization",
-      "result": "Result of the partnership"
+      "result": "Partner's contribution"
     },
     "remarks": {
       "partnerOrganization": "List the organizations that contributed as an implementing, counterpart, or ecosystem partner to the project.",
-      "result": "Describe what changed because of the partnership, including concrete outputs (e.g. better data, wider access, shared standards). For example: The organization collaborated with two additional data partners on multi-sectoral needs assessments, aligning data collection approaches and improving consistency.",
+      "result": "Contribution refers to what changed because of the partnership, including concrete outputs (e.g. better data, wider access, shared standards).\n\nFor example: The organization collaborated with two additional data partners on multi-sectoral needs assessments, aligning data collection approaches and improving consistency.",
       "links": "Provide direct links to reports, datasets, dashboards, tools, or publications that demonstrate the results of the partnership."
     }
   },
@@ -561,8 +561,8 @@
       "actions": "Actions"
     },
     "remarks": {
-      "achievedValue": "Enter the value achieved for this indicator during the reporting year.",
-      "status": "Select whether the indicator is on track, off track, or ahead of schedule relative to its target.",
+      "achievedValue": "",
+      "status": "Select how the indicator compares to its target value.",
       "comment": "Briefly explain the result, any deviation from the target, and contributing factors."
     }
   },

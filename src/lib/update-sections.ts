@@ -85,6 +85,17 @@ export const UPDATE_SECTIONS: UpdateSection[] = PROJECT_UPDATE_SECTIONS.map((val
   };
 });
 
+/** The pages (tabs) an update with these unlocked sections shows. Complementary Funding is
+ *  part of the Funding & Expenditure page, so it has no tab; an update that has only that
+ *  module still gets the page (with just that subsection). */
+export function updatePagesFor(unlocked: string[]): UpdateSection[] {
+  return UPDATE_SECTIONS.filter((s) =>
+    s.value === "complementary" ? false
+    : s.value === "expenditure" ? unlocked.includes("expenditure") || unlocked.includes("complementary")
+    : unlocked.includes(s.value)
+  );
+}
+
 export function updateSection(value: string): UpdateSection | undefined {
   return UPDATE_SECTIONS.find((s) => s.value === value);
 }

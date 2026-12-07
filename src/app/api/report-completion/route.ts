@@ -20,12 +20,14 @@ import { getHiddenReportSections } from "@/lib/section-settings";
 //                       limit); 0 when complete. Shown on Review & Submit.
 //   • `completed`     — number of progress-counting sections that are true.
 //   • `totalSections` — number of progress-counting sections (all of them now,
-//                       including Complementary).
+//                       the combined Funding & Expenditure page counts once).
 //
-// Transfers to Implementing Partners is part of the Budget tab, so it has no
-// entry of its own: Budget ("expenditure") is complete only when the budget AND
-// the transfers are — on reports always, on updates only when the update carries
-// the Budget "+ transfers" add-on module.
+// Transfers to Implementing Partners and Complementary Funding are part of the
+// Funding & Expenditure page, so they have no entry of their own: that page
+// ("expenditure") is complete only when the budget AND the transfers AND the
+// complementary funding are — on reports always (complementary unless hidden in
+// Admin › Settings), on updates only for the parts the update carries (Budget module,
+// Budget "+ transfers" add-on, Complementary Funding module).
 //
 // A section is "complete" only when it is actually filled out — an empty section
 // is never complete (so the checkmark means "done", not "nothing to do").
@@ -382,6 +384,15 @@ export async function GET(req: NextRequest) {
         ])
       : [true, true];
 
+    // Sections hidden for this report type (Admin › Settings). Complementary Funding is a
+    // subsection of the Funding & Expenditure page and can be hidden on its own.
+    const hiddenSections = hiddenSectionsFor(variant, await getHiddenReportSections());
+    // Reports always have the Budget part; updates only with the Budget module.
+    const showsBudget = dataType !== "update" || hasModule(updateModules, "expenditure");
+    const showsComplementary = dataType === "update"
+      ? hasModule(updateModules, "complementary")
+      : !hiddenSections.includes("complementary");
+
     // What still needs work per section: unfinished entries plus entries over a
     // word limit. 0 = complete.
     const counts: Record<string, number> = {
@@ -395,8 +406,11 @@ export async function GET(req: NextRequest) {
       risk: risk + riskOver,
       indicators: indicators + indicatorsOver,
       workplan: workplan + workplanOver,
-      expenditure: expenditure + expenditureOver + (includesTransfers ? transfers : 0),
-      complementary,
+      // Funding & Expenditure is one page: Budget + Transfers + Complementary Funding, so there is
+      // no "complementary" entry of its own. Each part counts only when the document has it.
+      expenditure: (showsBudget ? expenditure + expenditureOver : 0)
+        + (includesTransfers ? transfers : 0)
+        + (showsComplementary ? complementary : 0),
       testimonials: testimonials + testimonialsOver,
       // Project updates only: HACT needs a partner comment on every recommendation the partner can
       // still edit (status not "Implemented"); the justification needs text. Over-limit entries add on top.
@@ -407,7 +421,7 @@ export async function GET(req: NextRequest) {
 
     // Sections hidden for this report type (Admin › Settings) don't exist on it:
     // no tick, no progress, no submit blocking.
-    for (const key of hiddenSectionsFor(variant, await getHiddenReportSections())) delete counts[key];
+    for (const key of hiddenSections) delete counts[key];
 
     const sections: Record<string, boolean> = Object.fromEntries(
       Object.entries(counts).map(([k, c]) => [k, c === 0])

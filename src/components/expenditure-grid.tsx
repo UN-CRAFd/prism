@@ -220,12 +220,11 @@ function requestedTotalOf(
 /** Fetch a report's / update's Budget payload and say whether the table warns
  *  that categories or indirect support costs are overspent — the same rules
  *  ExpenditurePartnerEditor applies below, worked out from the SAVED figures:
- *    • reports: categories overspent by more than 20% of their budget, or ISC
- *      spent beyond the approved ISC (the red box under the table);
- *    • updates: any category overspent (its row triangle), or ISC beyond the
- *      approved ISC (the red ISC row).
- *  Used by Review & Submit to mark the Budget button. Keep in step with the
- *  overspend / ISC block inside ExpenditurePartnerEditor. */
+ *    • any category overspent, by any amount (reports: the red box under the
+ *      table; updates: the row triangle), or
+ *    • ISC spent beyond the approved ISC (the red box / the red ISC row).
+ *  Used by Review & Submit to mark the Funding & Expenditure button (display
+ *  only). Keep in step with the overspend / ISC block inside ExpenditurePartnerEditor. */
 export async function fetchBudgetOverspent(reportId: number): Promise<boolean> {
   const res = await fetch(`/api/expenditure?reportId=${reportId}`);
   if (!res.ok) return false;
@@ -252,9 +251,7 @@ export async function fetchBudgetOverspent(reportId: number): Promise<boolean> {
     autoRequested
       ? Math.max(0, totalExp(c) + plannedTotal(c) - approvedTotal(c))
       : Math.max(0, totalExp(c) - approvedTotal(c));
-  const overTotal = categories.reduce((a, c) => a + overFor(c.id), 0);
-  const overShare = sumApprovedTotal > 0 ? (overTotal / sumApprovedTotal) * 100 : 0;
-  const categoriesOver = isUpdate ? categories.some((c) => overFor(c.id) > 0.005) : overShare > 20;
+  const categoriesOver = categories.some((c) => overFor(c.id) > 0.005);
 
   // Indirect support costs: spent (entered, or the rate on spending where the
   // grid falls back to it) against the approved ceiling.
@@ -1139,13 +1136,12 @@ export function ExpenditurePartnerEditor({
         </table>
       </div>
       {/* Annual / final reports: no summary boxes, but a warning box appears
-          under the table as soon as categories are overspent by more than 20%
-          of the approved project costs, or the indirect support costs spent
-          exceed the approved amount. Same measures as the update boxes above. */}
-      {!isUpdate && (overspendShare > 20 || iscLeft < -0.005) && (
+          under the table as soon as any category is overspent, or the indirect
+          support costs spent exceed the approved amount. Same measures as the update boxes above. */}
+      {!isUpdate && (overspendTotal > 0.005 || iscLeft < -0.005) && (
         // One warning triangle per problem, so two overspends read as two.
         <div role="alert" className="shrink-0 space-y-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-          {overspendShare > 20 && (
+          {overspendTotal > 0.005 && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
               <span>Categories are overspent by {formatAmount(overspendTotal)} ({pct(overspendShare)}). CRAF'd will be in contact.</span>

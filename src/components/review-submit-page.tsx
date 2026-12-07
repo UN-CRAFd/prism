@@ -31,6 +31,9 @@ export interface ReviewSubmitPageProps {
    *  work there (shown as "General (5 to complete)"); `overspent` adds "over budget"
    *  inside the same brackets, in red. */
   incomplete: { value: string; label: string; count?: number; overspent?: boolean }[];
+  /** A section that is complete but marked "over budget" (the Funding & Expenditure
+   *  overspend). Display only: it is not in `incomplete`, so it never blocks Submit. */
+  overBudgetItem?: { value: string; label: string };
   /** Blockers not tied to a section (e.g. funding totals that don't match). */
   issues?: string[];
   /** Still loading completion — the checklist shows a spinner. */
@@ -87,7 +90,7 @@ function Card({ icon: Icon, title, action, children, className }: {
 }
 
 export function ReviewSubmitPage({
-  documentKind = "prodoc", incomplete, issues = [], checking = false, onGoTo,
+  documentKind = "prodoc", incomplete, overBudgetItem, issues = [], checking = false, onGoTo,
   agreed, onAgreedChange, agreementEditable,
   onPrint, nextSteps, submit, feedback,
 }: ReviewSubmitPageProps) {
@@ -107,6 +110,22 @@ export function ReviewSubmitPage({
   // Ready to submit: the checklist above already says what's missing, so the
   // button just stays disabled until then — no repeated warning under it.
   const ready = allDone && agreed && !checking;
+
+  // A complete section that is over budget: same button as an incomplete one, with only the red mark.
+  const overBudgetButton = overBudgetItem && (
+    <Button
+      key={overBudgetItem.value}
+      variant="outline"
+      size="sm"
+      className="h-7 px-2.5 text-xs border-crafd-yellow-600 bg-crafd-yellow-300 hover:bg-crafd-yellow-400"
+      onClick={() => onGoTo(overBudgetItem.value)}
+      title={`${t.goTo}: ${overBudgetItem.label} (${t.overBudget})`}
+    >
+      {overBudgetItem.label}
+      <span className="ml-1">(<span className="text-red-600">{t.overBudget}</span>)</span>
+      <ArrowRight className="size-3 ml-1" />
+    </Button>
+  );
 
   function handleSubmitClick() {
     if (!submit.allowed) { setShowNotAllowed(true); return; }
@@ -130,14 +149,17 @@ export function ReviewSubmitPage({
                 <Loader2 className="size-4 animate-spin" /> Checking…
               </p>
             ) : allDone ? (
-              <p className="flex items-center gap-2 text-xs text-green-700 leading-relaxed">
-                <CheckCircle2 className="size-4 shrink-0" />{t.checklistDone}
-              </p>
+              <div className="space-y-2">
+                <p className="flex items-center gap-2 text-xs text-green-700 leading-relaxed">
+                  <CheckCircle2 className="size-4 shrink-0" />{t.checklistDone}
+                </p>
+                {overBudgetItem && <div className="flex flex-wrap items-center gap-2">{overBudgetButton}</div>}
+              </div>
             ) : (
               <div className="space-y-2">
-                {incomplete.length > 0 && (
+                {(incomplete.length > 0 || overBudgetItem) && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted-foreground leading-relaxed">{t.checklistIntro}</span>
+                    {incomplete.length > 0 && <span className="text-xs text-muted-foreground leading-relaxed">{t.checklistIntro}</span>}
                     {incomplete.map((s) => (
                       <Button
                         key={s.value}
@@ -160,6 +182,7 @@ export function ReviewSubmitPage({
                         <ArrowRight className="size-3 ml-1" />
                       </Button>
                     ))}
+                    {overBudgetItem && overBudgetButton}
                   </div>
                 )}
                 {shownIssues.map((msg) => (

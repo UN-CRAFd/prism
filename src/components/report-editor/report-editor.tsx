@@ -19,13 +19,13 @@ import { ExpenditurePartnerEditor, fetchBudgetOverspent } from "@/components/exp
 import { ReviewSubmitPage } from "@/components/review-submit-page";
 import { useAutosave, AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { LoadingState } from "@/components/admin/shared";
-import { reportSectionsFor } from "@/lib/report-sections";
+import { reportSectionsFor, isSectionHidden, editorTabFor } from "@/lib/report-sections";
 import { reportVariant } from "@/lib/report-variant";
 import { useReportVariant } from "@/lib/use-report-variant";
 import { CommentsProvider, ItemComments } from "@/components/report-editor/comments-context";
 import type { Report } from "@/lib/types";
 import { DOC_ID_PARAM, documentPath, documentTitle, resolveDocument } from "@/lib/project-updates";
-import { UPDATE_SECTIONS } from "@/lib/update-sections";
+import { updatePagesFor } from "@/lib/update-sections";
 import { JustificationSection } from "@/components/report-editor/sections/justification-section";
 import { HactSection } from "@/components/report-editor/sections/hact-section";
 import { ContributorMatrix, TRANSFERS_MATRIX_CONFIG, COMPLEMENTARY_MATRIX_CONFIG } from "@/components/report-editor/contributor-matrix";
@@ -67,9 +67,9 @@ function toSlug(r: Report): string {
 // leftover height so the header stays pinned while the body scrolls.
 // Budget (expenditure) is deliberately absent: like the ProDoc Budget tab, the
 // whole page scrolls rather than the table inside a fixed-height box.
-// Transfers to Implementing Partners lives inside the Budget tab (below the
-// budget table), so it scrolls with the page too.
-const FILL_HEIGHT_SECTIONS = new Set(["workplan", "complementary", "indicators"]);
+// Transfers to Implementing Partners and Complementary Funding live inside the
+// Funding & Expenditure tab (below the budget table), so that tab scrolls with the page too.
+const FILL_HEIGHT_SECTIONS = new Set(["workplan", "indicators"]);
 
 export interface ReportEditorProps {
   // "partner" filters reports to the logged-in partner and is editable;
@@ -182,7 +182,7 @@ export function ReportEditor({
   const sections = useMemo(() => {
     if (dataType !== "update") return reportSectionsFor(variant ?? "annual");
     const unlocked = activeUpdate?.unlocked_sections ?? [];
-    return UPDATE_SECTIONS.filter((s) => unlocked.includes(s.value));
+    return updatePagesFor(unlocked);
   }, [dataType, activeUpdate, variant]);
 
   // ── What this document is called ───────────────────────────────────────────
@@ -201,6 +201,14 @@ export function ReportEditor({
   // Transfers sits inside the Budget tab: always on reports, and on updates
   // only when the "+ transfers to implementing partners" add-on was chosen.
   const showTransfers = dataType !== "update" || hasModule(activeUpdate?.update_modules, "transfers");
+  // Complementary Funding sits below Transfers on the same page. Reports: unless hidden in
+  // Admin › Settings. Updates: only when the complementary module was chosen. The budget grid
+  // itself shows on updates only when the update has the Budget module (an update with just
+  // Complementary Funding gets the page with that subsection only).
+  const showComplementary = dataType === "update"
+    ? (activeUpdate?.unlocked_sections ?? []).includes("complementary")
+    : !isSectionHidden(variant ?? "annual", "complementary");
+  const showBudget = dataType !== "update" || (activeUpdate?.unlocked_sections ?? []).includes("expenditure");
 
   // Keep-alive: each section mounts once and is hidden via the `hidden` attribute
   // rather than being unmounted on tab switch. visitedRef tracks which sections have
@@ -747,7 +755,9 @@ export function ReportEditor({
   useEffect(() => {
     if (!selectedReport || sections.length === 0) return;
     if (params.section && params.section !== "review" && !sections.find((s) => s.value === params.section)) {
-      router.replace(documentPath(basePath, selectedReport, toSlug(selectedReport), sections[0].value));
+      // A section that now lives inside another tab (old Complementary link) opens that tab.
+      const host = sections.find((s) => s.value === editorTabFor(params.section));
+      router.replace(documentPath(basePath, selectedReport, toSlug(selectedReport), (host ?? sections[0]).value));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataType, selectedReport, sections, params.section]);
@@ -802,6 +812,8 @@ export function ReportEditor({
 
   // Budget overspent (categories or indirect support costs): checked from the
   // saved figures whenever Review & Submit is opened.
+  // Display only: it marks the Funding & Expenditure item on Review & Submit but never makes the
+  // section incomplete, removes its tick or blocks Submit.
   const [budgetOver, setBudgetOver] = useState(false);
   useEffect(() => {
     if (params.section !== "review" || !reportId || !sections.some((s) => s.value === "expenditure")) { setBudgetOver(false); return; }
@@ -943,6 +955,20 @@ export function ReportEditor({
 
         {/* Tab instructions — always shown, below the view-only banner when there is one */}
         {params.section !== "overview" && params.section !== "testimonials" && !notFound && (() => {
+          // Funding & Expenditure: one Notice with the Budget, Transfers and Complementary Funding
+          // texts as separate paragraphs (Transfers / Complementary only when shown).
+          if (params.section === "expenditure") {
+            const texts = [
+              labels.tabInstructions.expenditure,
+              showTransfers ? labels.tabInstructions.transfers : null,
+              showComplementary ? labels.tabInstructions.complementary : null,
+            ].filter((t): t is string => typeof t === "string" && t.trim() !== "");
+            return texts.length > 0 ? (
+              <Notice variant="info" className="mb-4">
+                {texts.map((t, i) => <p key={i} className={i > 0 ? "mt-3" : undefined}>{formatInstruction(t)}</p>)}
+              </Notice>
+            ) : null;
+          }
           const instruction = labels.tabInstructions[params.section as keyof typeof labels.tabInstructions];
           return typeof instruction === "string" && instruction.trim() !== "" ? (
             <Notice variant="info" className="mb-4">{formatInstruction(instruction)}</Notice>
@@ -1109,21 +1135,7 @@ export function ReportEditor({
               </div>
             )}
 
-            {/* Child-managed: complementary, testimonials, sectionSpecs, workplan, expenditure (+ transfers) */}
-            {visitedRef.current.has("complementary") && reportId && (
-              <div hidden={params.section !== "complementary"} className={cn(fillHeight && "flex flex-col flex-1 min-h-0")}>
-                <ContributorMatrix
-                  reportId={reportId}
-                  projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}
-                  config={COMPLEMENTARY_MATRIX_CONFIG}
-                  pushCommand={pushCommand}
-                  onSaveStateChange={handleChildSaveStateChange}
-                  onError={setError}
-                  fillHeight={fillHeight}
-                />
-              </div>
-            )}
-
+            {/* Child-managed: testimonials, sectionSpecs, workplan, expenditure (+ transfers, complementary) */}
             {visitedRef.current.has("testimonials") && reportId && (
               <div hidden={params.section !== "testimonials"}>
                 <TestimonialsSection reportId={reportId} readOnly={readOnly} onSaveStateChange={handleChildSaveStateChange} pushCommand={pushCommand} />
@@ -1161,24 +1173,41 @@ export function ReportEditor({
 
             {visitedRef.current.has("expenditure") && reportId && (
               <div hidden={params.section !== "expenditure"} className={cn(fillHeight && "flex flex-col flex-1 min-h-0")}>
-                <ExpenditurePartnerEditor
-                  reportId={reportId}
-                  onSaveStateChange={handleChildSaveStateChange}
-                  fillHeight={fillHeight}
-                />
+                {showBudget && (
+                  <div className="space-y-4">
+                    <h3 className="t-heading-editor">{labels.sections.expenditure}</h3>
+                    <ExpenditurePartnerEditor
+                      reportId={reportId}
+                      onSaveStateChange={handleChildSaveStateChange}
+                      fillHeight={fillHeight}
+                    />
+                  </div>
+                )}
                 {/* Transfers to Implementing Partners — part of the Budget tab, below
                     the budget table. Reports always carry it; a project update only
                     when its modules include the Budget "+ transfers" add-on. */}
                 {showTransfers && (
                   <div className="mt-10 space-y-4">
                     <h3 className="t-heading-editor">{labels.sections.transfers}</h3>
-                    {typeof labels.tabInstructions.transfers === "string" && labels.tabInstructions.transfers.trim() !== "" && (
-                      <Notice variant="info">{formatInstruction(labels.tabInstructions.transfers)}</Notice>
-                    )}
                     <ContributorMatrix
                       reportId={reportId}
                       projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}
                       config={TRANSFERS_MATRIX_CONFIG}
+                      pushCommand={pushCommand}
+                      onSaveStateChange={handleChildSaveStateChange}
+                      onError={setError}
+                    />
+                  </div>
+                )}
+                {/* Complementary Funding — below Transfers; its data and comments keep the
+                    "complementary" key. */}
+                {showComplementary && (
+                  <div className="mt-10 space-y-4">
+                    <h3 className="t-heading-editor">{labels.sections.complementary}</h3>
+                    <ContributorMatrix
+                      reportId={reportId}
+                      projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}
+                      config={COMPLEMENTARY_MATRIX_CONFIG}
                       pushCommand={pushCommand}
                       onSaveStateChange={handleChildSaveStateChange}
                       onError={setError}
@@ -1232,6 +1261,9 @@ export function ReportEditor({
             <ReviewSubmitPage
               documentKind={isUpdateDoc ? "update" : selectedReport.report_type === "final" ? "final" : "annual"}
               incomplete={incompleteForReview}
+              overBudgetItem={budgetOver && sectionCompletion?.expenditure === true
+                ? sections.find((s) => s.value === "expenditure") ?? undefined
+                : undefined}
               checking={sectionCompletion === null}
               onGoTo={handleSectionChange}
               agreed={overview.authorized}

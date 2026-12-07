@@ -943,7 +943,7 @@ export default function ReportPrintPage() {
           const transferNo = showExp ? ++sub : 0;
           const compNo = showComp ? ++sub : 0;
           return (
-        <Section num={secNo} title="Expenditure" hide={!showExp && !showComp}>
+        <Section num={secNo} title={labels.sections.fundingExpenditure} hide={!showExp && !showComp}>
           {showExp && (
           <>
           <SubSection title={`${secNo}.${budgetNo} Budget`} error={sectionErrors["expenditure"]} first>

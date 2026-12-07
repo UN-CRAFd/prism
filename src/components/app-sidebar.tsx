@@ -39,7 +39,7 @@ import { useAuth } from "@/lib/auth-context";
 import { reportSectionGroupsFor, GROUP_STYLES, parseReportPath, parseUpdatePath, countsTowardProgress } from "@/lib/report-sections";
 import { reportVariant } from "@/lib/report-variant";
 import { useActiveReportVariant } from "@/lib/use-report-variant";
-import { UPDATE_SECTIONS, updateSectionGroups } from "@/lib/update-sections";
+import { updatePagesFor, updateSectionGroups } from "@/lib/update-sections";
 import { DOC_ID_PARAM, documentPath, documentTitle, firstUnlockedSection, resolveDocument } from "@/lib/project-updates";
 import { PRODOC_SECTIONS, partnerProdocSections } from "@/lib/prodoc-sections";
 import { numberWikiSections } from "@/lib/wiki";
@@ -578,7 +578,7 @@ export function AppSidebar() {
     update: { id: number; year: number; slug: string; unlocked: string[] },
     activeSection: string
   ) => {
-    const groups = updateSectionGroups(UPDATE_SECTIONS.filter((s) => update.unlocked.includes(s.value)));
+    const groups = updateSectionGroups(updatePagesFor(update.unlocked));
     return (
       <div className="mt-0.5 ml-3 flex flex-col gap-0.5 border-l border-border/60 pl-2">
         {groups.map((grp, gi) => (

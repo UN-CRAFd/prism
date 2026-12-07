@@ -17,15 +17,18 @@ export const countsTowardProgress = (sectionValue: string) => !OPTIONAL_PROGRESS
 // any optional ones — unless that leaves nothing, in which case they all count so
 // the update can reach 100%.
 export function progressSections(unlocked: string[]): string[] {
-  const counted = unlocked.filter(countsTowardProgress);
-  return counted.length > 0 ? counted : unlocked;
+  // Complementary Funding is part of the Funding & Expenditure page, so it has no tick of its own.
+  const merged = [...new Set(unlocked.map(editorTabFor))];
+  const counted = merged.filter(countsTowardProgress);
+  return counted.length > 0 ? counted : merged;
 }
 
 // Comment / data sections that live inside another editor tab. Transfers to
-// Implementing Partners is part of the Budget tab, but its row comments keep
-// section "transfers" — links to them open the Budget tab.
+// Implementing Partners and Complementary Funding are part of the Funding &
+// Expenditure tab ("expenditure"), but their row comments and data keep their own
+// section keys — links to them open that tab.
 export function editorTabFor(section: string): string {
-  return section === "transfers" ? "expenditure" : section;
+  return section === "transfers" || section === "complementary" ? "expenditure" : section;
 }
 
 export type ReportSectionGroup = "Qualitative" | "Quantitative";
@@ -34,6 +37,10 @@ export interface ReportSection {
   value: string;
   label: string;
   group: ReportSectionGroup;
+  /** Set when the section is shown inside another tab (Complementary Funding inside
+   *  "expenditure"): it has no tab, sidebar entry or Back/Next stop of its own, but
+   *  stays in this list so Admin › Settings can still hide it. */
+  inTab?: string;
 }
 
 // Per-group accent colors, so the two report-section groups are visually
@@ -81,15 +88,17 @@ export const REPORT_SECTIONS: ReportSection[] = [
   // Quantitative: Workplan → Complementary Funding
   { value: "workplan", get label() { return labels.sections.workplan; }, group: "Quantitative" },
   { value: "indicators", get label() { return labels.sections.indicators; }, group: "Quantitative" },
-  { value: "expenditure", get label() { return labels.sections.expenditure; }, group: "Quantitative" },
+  // Funding & Expenditure = Budget + Transfers + Complementary Funding. The ProDoc keeps
+  // its own "Budget" tab (lib/prodoc-sections.ts), so reports use their own label.
+  { value: "expenditure", get label() { return labels.sections.fundingExpenditure; }, group: "Quantitative" },
   { value: "risk", get label() { return labels.sections.risk; }, group: "Quantitative" },
-  { value: "complementary", get label() { return labels.sections.complementary; }, group: "Quantitative" },
+  { value: "complementary", get label() { return labels.sections.complementary; }, group: "Quantitative", inTab: "expenditure" },
 ];
 
 // Sections grouped in order, for rendering group headers in the sidebar.
 export const REPORT_SECTION_GROUPS: { label: ReportSectionGroup; sections: ReportSection[] }[] = [
-  { label: "Qualitative", sections: REPORT_SECTIONS.filter((s) => s.group === "Qualitative") },
-  { label: "Quantitative", sections: REPORT_SECTIONS.filter((s) => s.group === "Quantitative") },
+  { label: "Qualitative", sections: REPORT_SECTIONS.filter((s) => s.group === "Qualitative" && !s.inTab) },
+  { label: "Quantitative", sections: REPORT_SECTIONS.filter((s) => s.group === "Quantitative" && !s.inTab) },
 ];
 
 // ── Sections hidden per report type ─────────────────────────────────────────
@@ -130,10 +139,15 @@ export function hiddenSectionsFor(variant: string, source: HiddenReportSections 
   return variant === "annual" || variant === "final" ? source[variant] ?? [] : [];
 }
 
-/** The sections a report of this variant shows, in order. */
+/** The tabs a report of this variant shows, in order (sections that live inside another tab are not tabs). */
 export function reportSectionsFor(variant: string): ReportSection[] {
   const hidden = hiddenSectionsFor(variant);
-  return hidden.length ? REPORT_SECTIONS.filter((s) => !hidden.includes(s.value)) : REPORT_SECTIONS;
+  return REPORT_SECTIONS.filter((s) => !s.inTab && !hidden.includes(s.value));
+}
+
+/** Whether a section is hidden for this variant in Admin › Settings (also for sections inside another tab). */
+export function isSectionHidden(variant: string, section: string): boolean {
+  return hiddenSectionsFor(variant).includes(section);
 }
 
 /** reportSectionsFor, grouped for the sidebar; empty groups are dropped. */

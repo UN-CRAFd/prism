@@ -145,7 +145,7 @@ export function IndicatorsSection({
         subCols={[
           { label: <>{labels.indicators.columns.achievedValue}<RequiredMark /></>, minWidth: "w-[130px] min-w-[130px] whitespace-nowrap", align: "right" },
           { label: <>{labels.indicators.columns.status}<RequiredMark /></>, minWidth: "w-[170px] min-w-[170px] whitespace-nowrap", align: "center" },
-          { label: labels.indicators.columns.comment, minWidth: "w-full min-w-[120px]" },
+          { label: <>{labels.indicators.columns.comment}<RequiredMark /></>, minWidth: "w-full min-w-[120px]" },
         ]}
         pastSubCols={pastSubCols}
       >
@@ -236,7 +236,7 @@ export function IndicatorsSection({
                           <Textarea
                             value={state.comment}
                             onChange={(e) => updateIndicator(row.currentLineId, { comment: e.target.value })}
-                            placeholder={labels.placeholders.indicatorComment}
+                            placeholder={state.status === "achieved" ? `(Optional) ${labels.placeholders.indicatorComment}` : labels.placeholders.indicatorComment}
                             className="text-sm min-h-[36px] resize-y"
                           />
                           <WordCounter value={state.comment} limitKey="indicator_data.comment" />

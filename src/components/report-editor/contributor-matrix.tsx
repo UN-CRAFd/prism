@@ -104,6 +104,7 @@ export interface ContributorMatrixConfig {
   activityMode: "single" | "multi"; // single Select vs multi-select dropdown
   showWebsite?: boolean;            // website column (default true)
   showActivities?: boolean;         // linked-activity column (default true)
+  typeRequired?: boolean;           // type column is mandatory (asterisk + completion): funding type yes, partner type no
   typeOptionsKey: string;           // options-registry key resolved live at render
   typeBadgeColors?: Record<string, { bg: string; text: string; border: string }>;
   deleteAriaLabel: string;
@@ -649,7 +650,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
           leadingCols={[
             { label: <>{config.labels.identityColumn}<RequiredMark /></>, style: tfz("org", 30) },
             ...(showWebsite ? [{ label: config.labels.websiteColumn, style: tfz("website", 30) }] : []),
-            { label: config.labels.typeColumn, style: tfz("type", 30) },
+            { label: <>{config.labels.typeColumn}{config.typeRequired && <RequiredMark />}</>, style: tfz("type", 30) },
           ]}
           years={visibleYears}
           currentYear={currentYear}
@@ -849,6 +850,7 @@ export const COMPLEMENTARY_MATRIX_CONFIG: ContributorMatrixConfig = {
   entityIdField: "contributor_id",
   identityField: "contributor_name",
   typeField: "funding_type",
+  typeRequired: true,
   amountField: "contribution_amount",
   activityField: "linked_activity_ids",
   activityMode: "multi",

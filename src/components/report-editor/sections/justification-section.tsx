@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { useAutosave, type SaveState } from "@/components/autosave";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import {
@@ -100,7 +101,7 @@ export function JustificationSection({
         <div className="rounded-xl border bg-card p-6 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <label htmlFor="justification" className="t-heading-question">
-              {justificationPrompt(updateTypes)}
+              {justificationPrompt(updateTypes)}<RequiredMark />
             </label>
             <ItemComments section="justification" itemId={null} />
           </div>

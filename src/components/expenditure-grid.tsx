@@ -824,9 +824,9 @@ export function ExpenditurePartnerEditor({
                 return (
                   <>
                     <th style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left border-r", base, HEAD_BG, fillHeight && "sticky")}>Budget categories</th>
-                    {isUpdate && <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>Description</th>}
+                    {isUpdate && <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>Description<RequiredMark /></th>}
                     <th style={stick} className={cn("text-right border-l min-w-[130px]", base, HEAD_BG)}>Approved budget</th>
-                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? "Expenditure (to date)" : "Expenditure"}</th>
+                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? "Expenditure (to date)" : "Expenditure"}<RequiredMark /></th>
                     <th style={stick} className={cn("text-right border-l min-w-[120px]", base, HEAD_BG)}>Difference</th>
                   </>
                 );
@@ -849,7 +849,7 @@ export function ExpenditurePartnerEditor({
                 fillHeight && "sticky top-0 z-30"
               )}
             >
-              Description
+              Description<RequiredMark />
             </th>
             )}
             {/* nowrap: a year label that wrapped would make this row taller
@@ -1162,7 +1162,7 @@ function FragmentYearHead({ current, toDate = false, fillHeight = false, top }: 
   return (
     <>
       <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{toDate ? "Annual expenditure (to date)" : "Annual expenditure"}</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{toDate ? "Annual expenditure (to date)" : "Annual expenditure"}{current && <RequiredMark />}</th>
       <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Difference</th>
     </>
   );

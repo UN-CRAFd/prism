@@ -208,7 +208,7 @@ export function RiskSection({
                   {labels.risk.columns.number}
                 </th>
                 <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: 280, minWidth: 280 }}>
-                  {labels.risk.columns.risk}
+                  {labels.risk.columns.risk}<RequiredMark />
                 </th>
 
                 {/* Last report: latest previous likelihood + impact (read-only) */}
@@ -236,7 +236,7 @@ export function RiskSection({
                 <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Likelihood<RequiredMark className="text-crafd-yellow-900" /></th>
                 <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Impact<RequiredMark className="text-crafd-yellow-900" /></th>
                 {isAdmin && <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>{labels.risk.columns.riskLevel}</th>}
-                <th className={curSubHead} style={{ width: 230, minWidth: 230 }}>Mitigation</th>
+                <th className={curSubHead} style={{ width: 230, minWidth: 230 }}>Mitigation<RequiredMark className="text-crafd-yellow-900" /></th>
               </tr>
             </thead>
 

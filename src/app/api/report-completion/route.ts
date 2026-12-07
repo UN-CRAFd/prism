@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     // `field` may be several columns: a row then counts as filled only when ALL are set.
     const listSection = (table: string, field: string | string[], min: number) => {
       const cols = Array.isArray(field) ? field : [field];
-      const filledSql = cols.map((c) => `(${c} IS NOT NULL AND ${c} <> '')`).join(" AND ");
+      const filledSql = cols.map((c) => `btrim(COALESCE(${c}, '')) <> ''`).join(" AND ");
       return query<Row>(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE ${filledSql})::int AS filled
@@ -86,7 +86,8 @@ export async function GET(req: NextRequest) {
       ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
 
       // Risk — every risk is complete (and there is at least one):
-      //   • added in this report (source_risk_id NULL): updated likelihood + impact entered;
+      //   • added in this report (source_risk_id NULL): name, description, at least one category,
+      //     updated likelihood + impact and mitigation entered;
       //   • carried over: it answered "Since the last report, this risk…" (risk_status) —
       //       unchanged → complete (values are copied from the previous report);
       //       changed   → updated likelihood + impact + mitigation entered;
@@ -95,7 +96,11 @@ export async function GET(req: NextRequest) {
       query<Row>(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE
-                     (source_risk_id IS NULL AND updated_likelihood IS NOT NULL AND updated_impact IS NOT NULL)
+                     (source_risk_id IS NULL AND updated_likelihood IS NOT NULL AND updated_impact IS NOT NULL
+                     AND NULLIF(TRIM(risk_name), '') IS NOT NULL
+                     AND NULLIF(TRIM(risk_description), '') IS NOT NULL
+                     AND EXISTS (SELECT 1 FROM reporting_platform.risk_categories rc WHERE rc.risk_id = risk_management.id)
+                     AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
                   OR risk_status = 'unchanged'
                   OR (risk_status = 'changed' AND updated_likelihood IS NOT NULL AND updated_impact IS NOT NULL AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
                   OR (risk_status = 'happened' AND updated_impact IS NOT NULL AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
@@ -104,7 +109,8 @@ export async function GET(req: NextRequest) {
         [reportId]
       ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
 
-      // Indicators — every line has an achieved value + status.
+      // Indicators — every line has an achieved value + status, and a description when the status is
+      // 'not_achieved'.
       // Mirrors the reportFilter in GET /api/indicator-data: for annual reports
       // only count rows whose indicator is on the project document, because
       // orphaned rows (from indicators removed from the prodoc) are never shown
@@ -112,7 +118,8 @@ export async function GET(req: NextRequest) {
       query<Row>(
         dataType === "report"
           ? `SELECT COUNT(*)::int AS total,
-                    COUNT(*) FILTER (WHERE achieved_value IS NOT NULL AND achieved_value <> '' AND status IS NOT NULL)::int AS ok
+                    COUNT(*) FILTER (WHERE achieved_value IS NOT NULL AND achieved_value <> '' AND status IS NOT NULL
+                                      AND (status <> 'not_achieved' OR btrim(COALESCE(comment, '')) <> ''))::int AS ok
                FROM reporting_platform.indicator_data
               WHERE report_id = $1
                 AND indicator_id IN (
@@ -123,7 +130,8 @@ export async function GET(req: NextRequest) {
                          AND prodoc.data_type = 'prodoc'
                     )`
           : `SELECT COUNT(*)::int AS total,
-                    COUNT(*) FILTER (WHERE achieved_value IS NOT NULL AND achieved_value <> '' AND status IS NOT NULL)::int AS ok
+                    COUNT(*) FILTER (WHERE achieved_value IS NOT NULL AND achieved_value <> '' AND status IS NOT NULL
+                                      AND (status <> 'not_achieved' OR btrim(COALESCE(comment, '')) <> ''))::int AS ok
                FROM reporting_platform.indicator_data WHERE report_id = $1`,
         dataType === "report" ? [reportId, projectId] : [reportId]
       ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
@@ -143,13 +151,14 @@ export async function GET(req: NextRequest) {
         [reportId]
       ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
 
-      // Complementary — same rule: every row has the contributor selected and the
-      // amount filled, OR zero rows and "No complementary funding to report" ticked
+      // Complementary — same rule: every row has the contributor selected, the funding type
+      // and the amount filled, OR zero rows and "No complementary funding to report" ticked
       // (reports.no_complementary_confirmed).
       query<Row>(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE c.contributor_name IS NOT NULL AND c.contributor_name <> ''
-                                   AND cd.contribution_amount IS NOT NULL)::int AS ok,
+                                   AND cd.contribution_amount IS NOT NULL
+                                   AND btrim(COALESCE(c.funding_type, '')) <> '')::int AS ok,
                 (SELECT no_complementary_confirmed FROM reporting_platform.reports WHERE id = $1) AS confirmed
            FROM reporting_platform.complementary_data cd
            JOIN reporting_platform.complementary_contributors c ON c.id = cd.contributor_id
@@ -157,25 +166,28 @@ export async function GET(req: NextRequest) {
         [reportId]
       ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
 
-      listSection("key_achievements", "achievement", 1),
-      // Partnerships — every row has the partner organisation filled, OR zero rows
+      listSection("key_achievements", ["achievement", "significance"], 1),
+      // Partnerships — every row has the partner organisation and its contribution (result) filled, OR zero rows
       // and "No partnerships to report" ticked (reports.no_partnerships_confirmed).
       query<Row>(
         `SELECT COUNT(*)::int AS total,
-                COUNT(*) FILTER (WHERE partner_organization IS NOT NULL AND partner_organization <> '')::int AS ok,
+                COUNT(*) FILTER (WHERE partner_organization IS NOT NULL AND partner_organization <> ''
+                                   AND btrim(COALESCE(result, '')) <> '')::int AS ok,
                 (SELECT no_partnerships_confirmed FROM reporting_platform.reports WHERE id = $1) AS confirmed
            FROM reporting_platform.partnerships WHERE report_id = $1`,
         [reportId]
       ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
-      listSection("results", "context", 3),
+      // Results: context, data-driven decision and resulting impact on every row, at least 3 rows.
+      listSection("results", ["context", "data_driven_decision", "resulting_impact"], 3),
       // Lessons learned: category, lesson learned and adjustment informed are ALL required per row.
       listSection("lessons_learned", ["category", "lesson_learned", "adjustment_informed"], 1),
-      listSection("external_coverage", "description", 3),
+      listSection("external_coverage", ["type", "description", "reach_indicator"], 3),
 
       // Workplan — every activity has a progress status in this report's own window
       // (the AR or FR row whose year and type_code match the report). No matching
-      // window ⇒ incomplete. On a final report, "Not completed" also needs its
-      // explanation.
+      // window ⇒ incomplete. The explanation is required whenever the UI shows it
+      // (workplanStatusNeedsExplanation in lib/workplan.ts): Delayed / At Risk / Suspended,
+      // and "Not completed" on a final report.
       query<Row>(
                `SELECT (SELECT COUNT(*) FROM reporting_platform.workplan_activities WHERE project_id = $1)::int AS activities,
                 (SELECT COUNT(*) FROM reporting_platform.workplan_activities a
@@ -186,18 +198,25 @@ export async function GET(req: NextRequest) {
                     AND wu.year = r.year
                     AND wu.type_code = ${workplanTypeCodeSql("r")}
                     AND e.status IS NOT NULL
-                    AND (e.status <> $3 OR btrim(COALESCE(e.comment, '')) <> ''))::int AS done`,
+                    AND (e.status NOT IN ('Delayed', 'At Risk', 'Suspended', $3) OR btrim(COALESCE(e.comment, '')) <> ''))::int AS done`,
         [projectId, reportId, WORKPLAN_STATUS_NOT_COMPLETED]
       ).then((r) => n(r[0]?.activities) > 0 && n(r[0]?.done) === n(r[0]?.activities)),
 
       // Expenditure — complete when at least one category has an annual expenditure
       // above 0 for this report (blank amounts count as 0, so a report with nothing
-      // entered is not complete).
+      // entered is not complete); on a project update each such category also needs its
+      // description (expenditure_entries.comment).
       query<Row>(
         `SELECT EXISTS (SELECT 1 FROM reporting_platform.expenditure_entries
-                         WHERE report_id = $1 AND annual_expenditure > 0) AS ok`,
+                         WHERE report_id = $1 AND annual_expenditure > 0) AS ok,
+                -- Project updates only: every category with an amount needs its description.
+                ${dataType === "update"
+                  ? `NOT EXISTS (SELECT 1 FROM reporting_platform.expenditure_entries
+                                  WHERE report_id = $1 AND annual_expenditure > 0
+                                    AND btrim(COALESCE(comment, '')) = '')`
+                  : "TRUE"} AS descriptions_ok`,
         [reportId]
-      ).then((r) => !!r[0]?.ok),
+      ).then((r) => !!r[0]?.ok && r[0]?.descriptions_ok === true),
 
       // Testimonials — a leadership row must have quote, person_name and
       // person_title filled, and every photo must have caption and credits.
@@ -321,6 +340,23 @@ export async function GET(req: NextRequest) {
         : Promise.resolve(false),
     ]);
 
+    // HACT / Justification only exist on project updates (tables may be missing: treat as filled).
+    const [hactFilled, justificationFilled] = dataType === "update"
+      ? await Promise.all([
+          query<Row>(
+            `SELECT NOT EXISTS (SELECT 1 FROM reporting_platform.hact_recommendations
+                                 WHERE project_id = $1 AND COALESCE(status, '') <> 'Implemented'
+                                   AND btrim(COALESCE(partner_comment, '')) = '') AS ok`,
+            [projectId]
+          ).then((r) => r[0]?.ok === true).catch(() => true),
+          query<Row>(
+            `SELECT EXISTS (SELECT 1 FROM reporting_platform.update_justifications
+                             WHERE report_id = $1 AND btrim(COALESCE(justification, '')) <> '') AS ok`,
+            [reportId]
+          ).then((r) => r[0]?.ok === true).catch(() => true),
+        ])
+      : [true, true];
+
     const sections: Record<string, boolean> = {
       overview,
       surveys: surveys && !surveysOver,
@@ -335,8 +371,9 @@ export async function GET(req: NextRequest) {
       expenditure: expenditure && !expenditureOver && (!includesTransfers || transfers),
       complementary,
       testimonials: testimonials && !testimonialsOver,
-      // Project updates only: complete unless over the word limit (no other rule).
-      ...(dataType === "update" ? { hact: !hactOver, justification: !justificationOver } : {}),
+      // Project updates only: HACT needs a partner comment on every recommendation the partner can
+      // still edit (status not "Implemented"); the justification needs text. Neither may be over its limit.
+      ...(dataType === "update" ? { hact: hactFilled && !hactOver, justification: justificationFilled && !justificationOver } : {}),
     };
 
     // Sections hidden for this report type (Admin › Settings) don't exist on it:

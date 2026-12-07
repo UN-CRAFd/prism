@@ -787,6 +787,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     <td rowSpan={rowSpan} className={cn("px-2 py-2 border-l", closeSpan)}>
                       {!explain ? null : editable ? (
                         <>
+                          <p className="mb-1 text-xs text-muted-foreground">{labels.workplanHelp.explanationHeader}<RequiredMark /></p>
                           <Textarea
                             value={ps?.comment ?? ""}
                             onChange={(e) => updateProgress(a.id, { comment: e.target.value })}

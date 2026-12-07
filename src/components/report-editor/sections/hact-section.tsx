@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -210,7 +211,7 @@ export function HactSection({
                 <th className={cn("px-3 py-2 min-w-[220px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Description of finding</th>
                 <th className={cn("px-3 py-2 min-w-[220px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Recommendation</th>
                 <th className={cn("px-3 py-2 min-w-[160px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Should be addressed by</th>
-                <th className={cn("px-3 py-2 min-w-[220px]", CURRENT_YEAR_HEAD, HEAD_COLOR, HEAD_TEXT)}>Partner comment</th>
+                <th className={cn("px-3 py-2 min-w-[220px]", CURRENT_YEAR_HEAD, HEAD_COLOR, HEAD_TEXT)}>Partner comment<RequiredMark /></th>
                 <th className={cn("px-3 py-2 w-44", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Status</th>
                 {canEditAll && <th className={cn("w-20", HEAD_BG)} />}
               </tr>

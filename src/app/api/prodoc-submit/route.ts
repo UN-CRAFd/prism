@@ -27,8 +27,8 @@ export async function POST(request: NextRequest) {
     const gate = await guardProject(session, projectId);
     if (gate) return gate;
 
-    const prodocRows = await query<{ id: number; status: string }>(
-      `SELECT r.id, r.status
+    const prodocRows = await query<{ id: number; status: string; authorized: boolean | null }>(
+      `SELECT r.id, r.status, r.authorized
          FROM reporting_platform.reports r
         WHERE r.project_id = $1 AND r.data_type = 'prodoc'
         LIMIT 1`,
@@ -213,6 +213,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (checkOnly) return NextResponse.json({ ok: true });
+
+    // The data-use agreement on the Review & Submit tab (reports.authorized on the
+    // prodoc row). Checked only on a real submit: check_only lists what's missing
+    // in the content, and the page shows the checkbox state itself.
+    if (prodoc.authorized !== true) {
+      return NextResponse.json(
+        { error: "Tick the data-use agreement on the Review & Submit page." },
+        { status: 422 }
+      );
+    }
 
     const client = await pool.connect();
     try {

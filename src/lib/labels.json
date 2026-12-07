@@ -46,7 +46,8 @@
     "narratives": "Narratives",
     "sdg": "SDG Targets",
     "signatures": "Signatures",
-    "documents": "Documents"
+    "documents": "Documents",
+    "review": "Review & Submit"
   },
   "tabInstructions": {
     "general": "Edit the core project data, lifecycle status and description. List the project contacts (focal points and signatories) below. Changes save automatically.",
@@ -308,6 +309,34 @@
       "4": "To a great extent",
       "5": "To a very great extent"
     }
+  },
+  "reviewPage": {
+    "intro": "Last step: check what is still missing, agree to the data use, keep a copy, then submit.",
+    "checklistHeading": "Action needed before submitting",
+    "checklistDone": "All sections are complete.",
+    "checklistIntro": "Complete these sections first:",
+    "goTo": "Go to section",
+    "agreementHeading": "Data-use agreement",
+    "agreementCheckbox": "I agree on behalf of my organization",
+    "agreementMissing": "Tick the data-use agreement.",
+    "printHeading": "Print your data",
+    "printText": "Open a print-ready version of everything entered so far, to print or save as PDF for your records.",
+    "printDocument": "Print / download document",
+    "printReport": "Print / download report",
+    "printUpdate": "Print / download update",
+    "nextHeading": "What happens next",
+    "nextStepsProdoc": [
+      "When you submit, the project document is locked for editing.",
+      "CRAF'd reviews it. If changes are needed, CRAF'd sends it back to you with comments and you can edit it again.",
+      "Once CRAF'd approves it, the project document goes to signature."
+    ],
+    "submitButton": "Submit",
+    "submittedNote": "This document has been submitted and is locked for editing while CRAF'd reviews it.",
+    "feedbackHeading": "Feedback",
+    "feedbackText": "Tell us what worked and what could be easier. Your feedback goes to the CRAF'd team.",
+    "feedbackButton": "Give feedback",
+    "toComplete": "{count} to complete",
+    "overBudget": "over budget"
   },
   "authorization": {
     "heading": "Authorization",

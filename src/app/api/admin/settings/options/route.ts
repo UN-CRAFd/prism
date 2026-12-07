@@ -4,17 +4,28 @@ import { getOptionOverrides, setOptionOverrides } from "@/lib/option-settings";
 import { baseOptions, resolveLockedItems } from "@/lib/options";
 import { LOCKED_STATUS_GROUPS } from "@/lib/report-status";
 import { logger } from "@/lib/logger";
+import { isReportVariant, type ReportVariant } from "@/lib/report-variant";
+
+// Per report variant (annual report / final report / project update; see
+// lib/report-variant.ts): `?variant=` on GET, `variant` in the PUT body, both
+// defaulting to "annual", the main set.
+function variantOf(v: unknown): ReportVariant | null {
+  if (v === undefined || v === null || v === "") return "annual";
+  return isReportVariant(v) ? v : null;
+}
 
 // Read / replace the admin-authored dropdown-option overrides. Admin-only
 // (enforced server-side via requireAdmin). Overrides are a partial
 // `{ groupKey: { items: OptionItem[] } }` map merged over the compiled-in
 // defaults at render time (see lib/options.ts + the root layout).
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await requireAdmin();
   if (session instanceof NextResponse) return session;
+  const variant = variantOf(new URL(request.url).searchParams.get("variant"));
+  if (!variant) return NextResponse.json({ error: "Unknown variant" }, { status: 400 });
   try {
-    const overrides = await getOptionOverrides();
+    const overrides = await getOptionOverrides(variant);
     return NextResponse.json({ overrides });
   } catch (err) {
     logger.error("GET /api/admin/settings/options error:", err);
@@ -50,13 +61,15 @@ export async function PUT(request: Request) {
   const session = await requireAdmin();
   if (session instanceof NextResponse) return session;
 
-  let body: { overrides?: unknown };
+  let body: { overrides?: unknown; variant?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  const variant = variantOf(body.variant);
+  if (!variant) return NextResponse.json({ error: "Unknown variant" }, { status: 400 });
   const overrides = body.overrides;
   if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
     return NextResponse.json({ error: "`overrides` must be an object" }, { status: 400 });
@@ -91,7 +104,7 @@ export async function PUT(request: Request) {
   }
 
   try {
-    await setOptionOverrides(clean);
+    await setOptionOverrides(clean, variant);
     return NextResponse.json({ ok: true });
   } catch (err) {
     logger.error("PUT /api/admin/settings/options error:", err);

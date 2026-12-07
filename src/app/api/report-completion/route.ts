@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireSession, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
-import { workplanTypeCodeSql } from "@/lib/workplan";
+import { workplanTypeCodeSql, WORKPLAN_STATUS_NOT_COMPLETED } from "@/lib/workplan";
 import { countsTowardProgress } from "@/lib/report-sections";
 import { getWordLimits } from "@/lib/word-limits";
 import { wordCount } from "@/lib/word-count";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { hasModule } from "@/lib/update-modules";
+import { reportVariant } from "@/lib/report-variant";
+import { hiddenSectionsFor } from "@/lib/report-sections";
+import { getHiddenReportSections } from "@/lib/section-settings";
 
 // Report completion, per section.
 //
@@ -39,13 +42,16 @@ export async function GET(req: NextRequest) {
 
   try {
     const withModules = await hasUpdateModuleColumns();
-    const meta = await query<{ project_id: number; data_type: string; update_modules: string[] | null }>(
-      `SELECT project_id, data_type, ${withModules ? "update_modules" : "NULL::text[] AS update_modules"}
+    const meta = await query<{ project_id: number; data_type: string; report_type: string | null; update_modules: string[] | null }>(
+      `SELECT project_id, data_type, report_type, ${withModules ? "update_modules" : "NULL::text[] AS update_modules"}
          FROM reporting_platform.reports WHERE id = $1`,
       [reportId]
     );
     if (meta.length === 0) return NextResponse.json({ error: "Report not found" }, { status: 404 });
-    const { project_id: projectId, data_type: dataType, update_modules: updateModules } = meta[0];
+    const { project_id: projectId, data_type: dataType, report_type: reportType, update_modules: updateModules } = meta[0];
+    // Annual report, final report or project update: each has its own word
+    // limits and (for reports) its own hidden sections (lib/report-variant.ts).
+    const variant = reportVariant(dataType, reportType);
     const includesTransfers = dataType !== "update" || hasModule(updateModules, "transfers");
 
     // A row-list section: complete when it has >= min filled rows and no empty ones.
@@ -168,7 +174,8 @@ export async function GET(req: NextRequest) {
 
       // Workplan — every activity has a progress status in this report's own window
       // (the AR or FR row whose year and type_code match the report). No matching
-      // window ⇒ incomplete.
+      // window ⇒ incomplete. On a final report, "Not completed" also needs its
+      // explanation.
       query<Row>(
                `SELECT (SELECT COUNT(*) FROM reporting_platform.workplan_activities WHERE project_id = $1)::int AS activities,
                 (SELECT COUNT(*) FROM reporting_platform.workplan_activities a
@@ -178,8 +185,9 @@ export async function GET(req: NextRequest) {
                   WHERE a.project_id = $1
                     AND wu.year = r.year
                     AND wu.type_code = ${workplanTypeCodeSql("r")}
-                    AND e.status IS NOT NULL)::int AS done`,
-        [projectId, reportId]
+                    AND e.status IS NOT NULL
+                    AND (e.status <> $3 OR btrim(COALESCE(e.comment, '')) <> ''))::int AS done`,
+        [projectId, reportId, WORKPLAN_STATUS_NOT_COMPLETED]
       ).then((r) => n(r[0]?.activities) > 0 && n(r[0]?.done) === n(r[0]?.activities)),
 
       // Expenditure — complete when at least one category has an annual expenditure
@@ -238,7 +246,7 @@ export async function GET(req: NextRequest) {
     // A section is also incomplete when ANY limited text in it is over its word limit —
     // optional columns included (significance, survey context, indicator / workplan /
     // expenditure comment, …). Counted in JS after selecting the text columns.
-    const wl = await getWordLimits();
+    const wl = await getWordLimits(variant);
     const anyOver = (rows: Row[], cols: Record<string, string>) =>
       rows.some((row) => Object.entries(cols).some(([col, key]) => wordCount(row[col] as string | null) > wl.limit(key)));
     const overIn = (sql: string, params: unknown[], cols: Record<string, string>) =>
@@ -330,6 +338,10 @@ export async function GET(req: NextRequest) {
       // Project updates only: complete unless over the word limit (no other rule).
       ...(dataType === "update" ? { hact: !hactOver, justification: !justificationOver } : {}),
     };
+
+    // Sections hidden for this report type (Admin › Settings) don't exist on it:
+    // no tick, no progress, no submit blocking.
+    for (const key of hiddenSectionsFor(variant, await getHiddenReportSections())) delete sections[key];
 
     // The progress figures use countsTowardProgress (currently every section);
     // `sections` itself carries every section for ticks and submit blocking.

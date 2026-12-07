@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   MAX_WORD_LIMIT, WORD_LIMITS, WORD_LIMIT_SECTIONS, SECTION_PRODOC_NARRATIVES,
-  defaultWordLimit, narrativeLimitKey,
+  defaultWordLimit, isVariantWordLimitKey, narrativeLimitKey,
 } from "@/lib/limits";
+import type { ReportVariant } from "@/lib/report-variant";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
 import { cn, LINK_CLASS } from "@/lib/utils";
 
@@ -19,7 +20,21 @@ interface NarrativeQuestion {
 
 interface Row { key: string; label: string; section: string }
 
-export function WordLimitsEditor() {
+// Sections that only exist on project updates; not listed for final reports.
+const UPDATE_ONLY_SECTIONS = ["HACT", "Justification"];
+
+/** Whether a fixed limit is edited under this variant. Annual edits everything
+ *  (the ProDoc limits are shared and only editable there); final reports and
+ *  project updates only edit their own copy of the report-form limits. */
+function shownFor(variant: ReportVariant, key: string): boolean {
+  if (variant === "annual") return true;
+  if (!isVariantWordLimitKey(key)) return false;
+  return variant !== "final" || !UPDATE_ONLY_SECTIONS.includes(WORD_LIMITS[key].section);
+}
+
+// The parent remounts the editor (key={variant}) when the variant changes, so
+// `variant` is fixed for the lifetime of an instance.
+export function WordLimitsEditor({ variant = "annual" }: { variant?: ReportVariant }) {
   const [questions, setQuestions] = useState<NarrativeQuestion[]>([]);
   // values: what is in the inputs (strings, for controlled inputs)
   const [values, setValues] = useState<Record<string, string>>({});
@@ -32,32 +47,39 @@ export function WordLimitsEditor() {
 
   // Every registered field plus the (admin-managed) ProDoc narrative questions.
   const rows: Row[] = useMemo(() => {
-    const fixed = Object.entries(WORD_LIMITS).map(([key, def]) => ({ key, label: def.label, section: def.section }));
+    const fixed = Object.entries(WORD_LIMITS)
+      .filter(([key]) => shownFor(variant, key))
+      .map(([key, def]) => ({ key, label: def.label, section: def.section }));
     const narratives = questions.map((q) => ({
       key: narrativeLimitKey(q.narrative_key),
       label: q.label,
       section: SECTION_PRODOC_NARRATIVES,
     }));
     return [...fixed, ...narratives];
-  }, [questions]);
+  }, [questions, variant]);
 
   useEffect(() => {
+    // Narrative-question limits are shared (ProDoc) and only edited under annual.
+    const narrativesReq: Promise<unknown> = variant === "annual"
+      ? fetch("/api/standard-narratives").then((r) => (r.ok ? r.json() : [])).catch(() => [])
+      : Promise.resolve([]);
     Promise.all([
-      fetch("/api/standard-narratives").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      fetch("/api/admin/settings/word-limits").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      narrativesReq,
+      fetch(`/api/admin/settings/word-limits?variant=${variant}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]).then(([qs, data]) => {
       const qList: NarrativeQuestion[] = Array.isArray(qs) ? qs : [];
       setQuestions(qList);
       const overrides = ((data as { overrides?: Record<string, number> }).overrides ?? {});
       const init: Record<string, string> = {};
-      for (const key of [...Object.keys(WORD_LIMITS), ...qList.map((q) => narrativeLimitKey(q.narrative_key))]) {
+      const fixedKeys = Object.keys(WORD_LIMITS).filter((key) => shownFor(variant, key));
+      for (const key of [...fixedKeys, ...qList.map((q) => narrativeLimitKey(q.narrative_key))]) {
         init[key] = String(overrides[key] ?? defaultWordLimit(key));
       }
       setValues(init);
       setSavedValues(init);
       setLoading(false);
     });
-  }, []);
+  }, [variant]);
 
   const differsFromDefault = (key: string) => {
     const v = parseInt(values[key] ?? "", 10);
@@ -95,7 +117,7 @@ export function WordLimitsEditor() {
       const res = await fetch("/api/admin/settings/word-limits", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ limits }),
+        body: JSON.stringify({ limits, variant }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

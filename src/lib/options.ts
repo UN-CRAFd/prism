@@ -1,5 +1,6 @@
 import baseJson from "./options.json";
 import { LOCKED_STATUS_GROUPS } from "./report-status";
+import { OPTION_VARIANT_GROUPS, pickGroups, type ReportVariant } from "./report-variant";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Runtime-editable dropdown option lists ("choice enums").
@@ -106,6 +107,11 @@ export function resolveLockedItems(groupKey: string, overrideItems: unknown): Op
 /** Apply admin overrides onto the live options registry (idempotent). Overrides
  *  are a partial `{ groupKey: { items: OptionItem[] } }` map. */
 export function applyOptionOverrides(overrides: unknown): void {
+  if (overrides && typeof overrides === "object" && !Array.isArray(overrides)) mainOverrides = overrides;
+  applyOptionOverridesRaw(overrides);
+}
+
+function applyOptionOverridesRaw(overrides: unknown): void {
   if (overrides && typeof overrides === "object" && !Array.isArray(overrides)) {
     // Only patch groups that exist in the base registry.
     const filtered: Record<string, unknown> = {};
@@ -124,11 +130,70 @@ export function applyOptionOverrides(overrides: unknown): void {
   }
 }
 
+// ── Report variants (see lib/report-variant.ts) ─────────────────────────────
+// Final reports and project updates have their own copy of the report-form
+// dropdown groups. Switching variant resets those groups to the defaults and
+// applies the variant's copy; every other group keeps the main overrides.
+// Client-only: the server singleton always holds the main set.
+
+let mainOverrides: unknown = {};
+const variantOverrides: Partial<Record<ReportVariant, unknown>> = {};
+let activeVariant: ReportVariant = "annual";
+
+/** Register a variant's stored overrides (only its report-form groups count). */
+export function registerOptionVariantOverrides(variant: ReportVariant, overrides: unknown): void {
+  variantOverrides[variant] = overrides;
+  if (variant === activeVariant && variant !== "annual") {
+    activeVariant = "annual";
+    setOptionVariant(variant);
+  }
+}
+
+/** Point the report-form dropdown groups at a variant's copy. */
+export function setOptionVariant(variant: ReportVariant): void {
+  if (variant === activeVariant) return;
+  activeVariant = variant;
+  for (const g of OPTION_VARIANT_GROUPS) {
+    const live = options[g];
+    const def = baseOptions[g];
+    if (live && def) {
+      live.items.length = 0;
+      live.items.push(...clone(def.items));
+    }
+  }
+  const source = variant === "annual" ? mainOverrides : (variantOverrides[variant] ?? mainOverrides);
+  applyOptionOverridesRaw(pickGroups(source, OPTION_VARIANT_GROUPS));
+}
+
+/** The items a variant's copy gives a group, without touching the live
+ *  singleton — for server code that renders one document's dropdown values
+ *  (e.g. a PDF) while other requests may be running. */
+export function variantOptionItems(key: string, overrides: unknown): OptionItem[] {
+  const raw = pickGroups(overrides, [key])[key];
+  const items = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as { items?: unknown }).items : raw;
+  return Array.isArray(items) && items.length > 0 ? (items as OptionItem[]) : clone(baseOptions[key]?.items ?? []);
+}
+
+/** A group's items as a given variant has them, whatever variant is currently
+ *  switched in (client: e.g. the admin survey library listing annual and final
+ *  questions side by side). Non-variant groups return the live items. */
+export function optionItemsFor(variant: ReportVariant, key: string): OptionItem[] {
+  if (!(OPTION_VARIANT_GROUPS as readonly string[]).includes(key)) return optionItems(key);
+  const source = variant === "annual" ? mainOverrides : (variantOverrides[variant] ?? mainOverrides);
+  return variantOptionItems(key, source);
+}
+
 // On the client the server injects overrides as a global before the app bundle
 // runs, so patch the singleton at module init — before any component renders.
 if (typeof window !== "undefined") {
-  const injected = (window as unknown as { __OPTION_OVERRIDES__?: unknown }).__OPTION_OVERRIDES__;
-  if (injected) applyOptionOverrides(injected);
+  const w = window as unknown as {
+    __OPTION_OVERRIDES__?: unknown;
+    __OPTION_VARIANT_OVERRIDES__?: Partial<Record<ReportVariant, unknown>>;
+  };
+  if (w.__OPTION_OVERRIDES__) applyOptionOverrides(w.__OPTION_OVERRIDES__);
+  for (const [v, o] of Object.entries(w.__OPTION_VARIANT_OVERRIDES__ ?? {})) {
+    variantOverrides[v as ReportVariant] = o;
+  }
 }
 
 // ── Accessors (read the live singleton every call) ───────────────────────────

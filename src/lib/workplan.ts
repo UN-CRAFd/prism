@@ -7,22 +7,41 @@ import { optionValues, optionItems, optionLabel, optionDescription } from "@/lib
 // plain string rather than a fixed union.
 export type WorkplanStatus = string;
 
+// FINAL REPORTS. A final report closes the project, so its work plan asks one
+// question per activity: was it completed? Two fixed statuses (like the
+// indicators' Achieved / Not achieved on a final report), not the progress
+// scale. "Not completed" asks for an explanation; neither opens an updated
+// timeline, since there is no time left to plan into. Stored verbatim in
+// workplan_entries.status (TEXT, no constraint).
+export const WORKPLAN_STATUS_COMPLETED = "Completed";
+export const WORKPLAN_STATUS_NOT_COMPLETED = "Not completed";
+const FINAL_WORKPLAN_STATUSES = [WORKPLAN_STATUS_COMPLETED, WORKPLAN_STATUS_NOT_COMPLETED];
+
 // Progress scale for a workplan activity (ordered as configured), read live from
-// the options registry. Stored verbatim in workplan_entries.status.
-export function workplanStatuses(): string[] {
-  return optionValues("workplanStatus");
+// the options registry. Stored verbatim in workplan_entries.status. A final
+// report offers the two fixed statuses instead.
+export function workplanStatuses(final = false): string[] {
+  return final ? FINAL_WORKPLAN_STATUSES : optionValues("workplanStatus");
 }
 
-// Statuses that need an explanation: only these open the updated-timeline
-// quarters and the description field on a partner's progress line. Achieved /
-// On Track (or no status yet) keep both hidden. Matched on the stored value.
+// Statuses that open the updated-timeline quarters (and the explanation) on a
+// partner's progress line: the delays. Achieved / On Track (or no status yet)
+// keep both hidden. Matched on the stored value.
 const STATUSES_NEEDING_DETAIL = new Set(["Delayed", "At Risk", "Suspended"]);
 export function workplanStatusNeedsDetail(status: string | null | undefined): boolean {
   return status != null && STATUSES_NEEDING_DETAIL.has(status);
 }
 
+// Statuses that ask for an explanation: the delays, and "Not completed" on a
+// final report (explanation only — no timeline).
+export function workplanStatusNeedsExplanation(status: string | null | undefined): boolean {
+  return workplanStatusNeedsDetail(status) || status === WORKPLAN_STATUS_NOT_COMPLETED;
+}
+
 // One-line meaning shown beside the status name in the progress dropdown.
 export function workplanStatusDescription(status: string): string {
+  if (status === WORKPLAN_STATUS_COMPLETED) return "Activity fully carried out.";
+  if (status === WORKPLAN_STATUS_NOT_COMPLETED) return "Activity not (fully) carried out. Explain why.";
   return optionDescription("workplanStatus", status);
 }
 
@@ -54,6 +73,9 @@ const WORKPLAN_STATUS_COLORS: Record<string, { bg: string; text: string; border:
   "Delayed": { bg: "bg-crafd-yellow-100", text: "text-crafd-grey-800", border: "border-crafd-yellow-300" },
   "At Risk": { bg: "bg-crafd-yellow-150", text: "text-crafd-grey-800", border: "border-crafd-yellow-400" },
   "Suspended": { bg: "bg-red-50", text: "text-red-800", border: "border-red-200" },
+  // Final report
+  "Completed": { bg: "bg-green-100", text: "text-green-800", border: "border-green-300" },
+  "Not completed": { bg: "bg-red-50", text: "text-red-800", border: "border-red-200" },
 };
 const WORKPLAN_STATUS_FALLBACK_COLOR = { bg: "bg-zinc-100", text: "text-zinc-700", border: "border-zinc-300" };
 export function workplanStatusColor(status: string): { bg: string; text: string; border: string } {

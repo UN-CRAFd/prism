@@ -30,7 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Loader2, ListChecks, Trash2, Pencil, Check, X, GripVertical } from "lucide-react";
 import { PageHeader, ErrorBanner, LoadingState } from "@/components/admin/shared";
-import { optionItems } from "@/lib/options";
+import { optionItems, optionItemsFor } from "@/lib/options";
+import { reportVariant } from "@/lib/report-variant";
 
 type ReportType = string;
 
@@ -272,8 +273,10 @@ export default function SurveyQuestionsPage() {
   // Per-type "new question" drafts and busy flags.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const types = optionItems("reportType");
-  const categoryItems = optionItems("surveyCategory");
-  const categoryValues = categoryItems.map((c) => c.value);
+  // Annual and final reports each have their own survey categories (Admin ›
+  // Settings, per report type), so each list groups by its own.
+  const categoryItemsFor = (reportType: string) => optionItemsFor(reportVariant("report", reportType), "surveyCategory");
+  const categoryValuesFor = (reportType: string) => categoryItemsFor(reportType).map((c) => c.value);
   const [adding, setAdding] = useState<ReportType | null>(null);
 
   // Inline edit state — one question at a time, across all types.
@@ -444,7 +447,7 @@ export default function SurveyQuestionsPage() {
         // Dropped on the container itself (empty group): find the canonical
         // position by locating the first item of a later category in this type.
         const allContainerIds = [
-          ...categoryValues.map((cv) => `${draggedReportType}::${cv}`),
+          ...categoryValuesFor(draggedReportType).map((cv) => `${draggedReportType}::${cv}`),
           `${draggedReportType}::__uncategorised__`,
         ];
         const targetOrdinal = allContainerIds.indexOf(overContainerId);
@@ -508,7 +511,7 @@ export default function SurveyQuestionsPage() {
     // If isContainer: position was set in onDragOver; nothing more to adjust.
 
     // Rebuild canonical order for this report type and sync with server.
-    const ordered = buildOrderedList(nextQuestions, reportType, categoryValues);
+    const ordered = buildOrderedList(nextQuestions, reportType, categoryValuesFor(reportType));
 
     // Assign fresh sort_orders so state matches the server response.
     const withOrders = nextQuestions.map((q) => {
@@ -575,7 +578,7 @@ export default function SurveyQuestionsPage() {
               // Compute global offsets so numbering is continuous.
               let offset = 0;
               const groups: Array<{ containerId: string; label: string; items: StandardQuestion[]; offset: number }> = [];
-              for (const cat of categoryItems) {
+              for (const cat of categoryItemsFor(t.value)) {
                 const items = byCategory.get(cat.value) ?? [];
                 groups.push({
                   containerId: `${t.value}::${cat.value}`,

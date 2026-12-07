@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
     if (report.data_type !== "update" && report.authorized !== true) {
       return NextResponse.json(
-        { error: "Please tick the authorization checkbox in the Overview tab before submitting this report." },
+        { error: "Please tick the data-use agreement on the Review & Submit page before submitting this report." },
         { status: 422 }
       );
     }

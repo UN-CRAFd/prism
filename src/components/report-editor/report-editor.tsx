@@ -15,7 +15,8 @@ import { hasModule } from "@/lib/update-modules";
 import { WorkplanPartnerEditor } from "@/components/workplan-grid";
 import { useUndoHistory } from "@/components/report-editor/use-undo-history";
 import { SectionTableEditor, buildSectionSpecs } from "@/components/section-table-editor";
-import { ExpenditurePartnerEditor } from "@/components/expenditure-grid";
+import { ExpenditurePartnerEditor, fetchBudgetOverspent } from "@/components/expenditure-grid";
+import { ReviewSubmitPage } from "@/components/review-submit-page";
 import { useAutosave, AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { LoadingState } from "@/components/admin/shared";
 import { reportSectionsFor } from "@/lib/report-sections";
@@ -225,6 +226,8 @@ export function ReportEditor({
   const [submitLoading, setSubmitLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sectionCompletion, setSectionCompletion] = useState<Record<string, boolean> | null>(null);
+  // How many things each section still needs (Review & Submit's section buttons).
+  const [sectionCounts, setSectionCounts] = useState<Record<string, number>>({});
 
   const loadSurveys = useCallback(async (id: number) => {
     setLoadingSurveys(true);
@@ -351,8 +354,9 @@ export function ReportEditor({
     try {
       const res = await fetch(`/api/report-completion?reportId=${id}`);
       if (!res.ok) return;
-      const data: { sections: Record<string, boolean> } = await res.json();
+      const data: { sections: Record<string, boolean>; counts?: Record<string, number> } = await res.json();
       setSectionCompletion(data.sections);
+      setSectionCounts(data.counts ?? {});
     } catch {
       // don't block submit on transient network errors
     }
@@ -488,6 +492,7 @@ export function ReportEditor({
       if (!res.ok) {
         setSubmitError(data.error ?? `Failed to submit ${docNoun}.`);
       } else {
+        justSubmittedRef.current = true;
         setReports((prev) =>
           prev.map((r) => (r.id === reportId ? { ...r, status: "Under Review" } : r))
         );
@@ -609,16 +614,22 @@ export function ReportEditor({
     pushMapEdit(setRowStates, rowStates, id, patch, { dirty: true });
   }
 
-  function updateOverview(patch: Partial<OverviewData>) {
-    const before = overview;
-    const after = { ...overview, ...patch };
-    setOverview(after);
-    setOverviewDirty(true);
-    pushCommand({
-      undo: () => { setOverview(before); setOverviewDirty(true); },
-      redo: () => { setOverview(after); setOverviewDirty(true); },
-    });
-    parentAutosave.schedule();
+  // The data-use agreement (reports.authorized), ticked on Review & Submit.
+  // Saved straight away, like the ProDoc's, then the ticks are refreshed.
+  async function handleAgreedChange(next: boolean) {
+    if (!reportId) return;
+    setOverview((prev) => ({ ...prev, authorized: next }));
+    const res = await fetch("/api/overview", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId, authorized: next }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setOverview((prev) => ({ ...prev, authorized: !next }));
+      setError("Failed to save the data-use agreement. Please try again.");
+      return;
+    }
+    fetchCompletion(reportId).then(() => window.dispatchEvent(new Event("prism:completion-changed")));
   }
 
   function updateRisk(id: number, patch: Partial<RiskState>) {
@@ -731,9 +742,11 @@ export function ReportEditor({
 
   // Redirect to the first available section if the current one isn't on this
   // document (not unlocked on an update; hidden for this report type).
+  // Review & Submit isn't in `sections`; its own effect (below) decides
+  // whether it exists.
   useEffect(() => {
     if (!selectedReport || sections.length === 0) return;
-    if (params.section && !sections.find((s) => s.value === params.section)) {
+    if (params.section && params.section !== "review" && !sections.find((s) => s.value === params.section)) {
       router.replace(documentPath(basePath, selectedReport, toSlug(selectedReport), sections[0].value));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -766,22 +779,50 @@ export function ReportEditor({
     params.section === "indicators" ? loadingIndicators : false;
   const notFound = !loadingReports && !selectedReport;
 
-  const incompleteSections =
-    sectionCompletion !== null
-      ? sections.filter(
-          (s) => s.value !== "overview" && sectionCompletion[s.value] === false
-        )
-      : [];
+  // ── Review & Submit ───────────────────────────────────────────────────────
+  // The last tab, as on the ProDoc: incomplete sections (with how much is left
+  // in each), the data-use agreement, print, feedback and Submit. It exists only
+  // while the document is open (Open / Partner Review); just after submitting it
+  // stays put to show the submitted note, and landing on it for a locked
+  // document goes to the first section instead.
+  const submitOpen = isPartnerEditable(selectedReport?.status);
+  const justSubmittedRef = useRef(false);
+  const reviewSection = { value: "review", get label() { return labels.sections.review; } };
+  const navSections: { value: string; label: string }[] =
+    submitOpen || (justSubmittedRef.current && params.section === "review")
+      ? [...sections, reviewSection]
+      : sections;
+  useEffect(() => {
+    if (params.section !== "review") { justSubmittedRef.current = false; return; }
+    if (selectedReport && !submitOpen && !justSubmittedRef.current) {
+      router.replace(documentPath(basePath, selectedReport, toSlug(selectedReport), defaultSection));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.section, selectedReport?.id, submitOpen]);
 
-  const submitBlockers: string[] = [];
-  const authorizedComplete =
-    sectionCompletion !== null ? sectionCompletion["overview"] : overview.authorized;
-  if (dataType !== "update" && !authorizedComplete)
-    submitBlockers.push("Tick the authorization checkbox in the Overview tab before submitting.");
-  if (incompleteSections.length > 0)
-    submitBlockers.push(
-      `Complete ${incompleteSections.length === 1 ? "this section" : "these sections"} first: ${incompleteSections.map((s) => s.label).join(", ")}.`
-    );
+  // Budget overspent (categories or indirect support costs): checked from the
+  // saved figures whenever Review & Submit is opened.
+  const [budgetOver, setBudgetOver] = useState(false);
+  useEffect(() => {
+    if (params.section !== "review" || !reportId || !sections.some((s) => s.value === "expenditure")) { setBudgetOver(false); return; }
+    let cancelled = false;
+    fetchBudgetOverspent(reportId).then((v) => { if (!cancelled) setBudgetOver(v); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [params.section, reportId, sections]);
+
+  // Overview is left out: its only requirement is the agreement, which sits on
+  // Review & Submit itself.
+  const incompleteForReview =
+    sectionCompletion !== null
+      ? sections
+          .filter((s) => s.value !== "overview" && sectionCompletion[s.value] === false)
+          .map((s) => ({
+            value: s.value,
+            label: s.label,
+            count: sectionCounts[s.value],
+            overspent: s.value === "expenditure" && budgetOver,
+          }))
+      : [];
 
   // The parent-managed sections drive `parentAutosave`; the rest report up via
   // `childSaveState`. The top-bar indicator shows whichever owns the active tab.
@@ -814,16 +855,16 @@ export function ReportEditor({
   // Sections whose table freezes its column header inside a bounded scroll box.
   const fillHeight = FILL_HEIGHT_SECTIONS.has(params.section);
 
-  const currentSection = sections.find((s) => s.value === params.section) ?? null;
+  const currentSection = navSections.find((s) => s.value === params.section) ?? null;
 
   const nextSection = (() => {
-    const i = sections.findIndex((s) => s.value === params.section);
-    return i >= 0 && i < sections.length - 1 ? sections[i + 1] : null;
+    const i = navSections.findIndex((s) => s.value === params.section);
+    return i >= 0 && i < navSections.length - 1 ? navSections[i + 1] : null;
   })();
 
   const prevSection = (() => {
-    const i = sections.findIndex((s) => s.value === params.section);
-    return i > 0 ? sections[i - 1] : null;
+    const i = navSections.findIndex((s) => s.value === params.section);
+    return i > 0 ? navSections[i - 1] : null;
   })();
 
   const canSubmit =
@@ -865,7 +906,8 @@ export function ReportEditor({
           {reportId && !sectionLoading && !notFound && (
             <AutosaveIndicator tone="dark" idleAsSaved state={displaySaveState} />
           )}
-          {reportId && (
+          {/* Hidden on Review & Submit, which has its own Print button. */}
+          {reportId && params.section !== "review" && (
             <Button size="sm" className="on-dark h-9 shrink-0"
               onClick={() => window.open(`/report-print/${reportId}?auto=1`, "_blank")}>
               <Printer className="size-4 mr-1.5" />
@@ -960,7 +1002,7 @@ export function ReportEditor({
             the read-only fieldset so admins can comment on Under Review reports and
             partners can still confirm on a locked one. ItemComments self-hides when
             there are no comments and the user cannot create them. */}
-        {reportId && !sectionLoading && !notFound && (
+        {reportId && !sectionLoading && !notFound && params.section !== "review" && (
           <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
             {mode === "admin" && <span>Comment on this section:</span>}
             <ItemComments section={params.section} itemId={null} />
@@ -1012,7 +1054,6 @@ export function ReportEditor({
                 ) : (
                   <OverviewSection
                     overview={overview}
-                    updateOverview={updateOverview}
                     documentName={selectedReport ? documentTitle(selectedReport) : undefined}
                     updateTypes={activeUpdate?.update_types}
                     readOnly={statusReadOnly}
@@ -1171,7 +1212,7 @@ export function ReportEditor({
             )}
 
             {/* Fallback for unknown sections */}
-            {params.section && !sections.find((s) => s.value === params.section) && !(params.section in sectionSpecs) && (
+            {params.section && !navSections.find((s) => s.value === params.section) && !(params.section in sectionSpecs) && (
               <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground">
                 <FileQuestion className="size-8 opacity-30" />
                 <p className="text-sm">Section not found.</p>
@@ -1183,25 +1224,50 @@ export function ReportEditor({
         </fieldset>
         </ReadOnlyProvider>
 
+        {/* Review & Submit sits outside the read-only fieldset so Print and
+            Feedback work in the admin mirror and while another session holds
+            the lock; the agreement and Submit carry their own guards. */}
+        {visitedRef.current.has("review") && reportId && selectedReport && !notFound && !loadingReports && (
+          <div hidden={params.section !== "review"}>
+            <ReviewSubmitPage
+              documentKind={isUpdateDoc ? "update" : selectedReport.report_type === "final" ? "final" : "annual"}
+              incomplete={incompleteForReview}
+              checking={sectionCompletion === null}
+              onGoTo={handleSectionChange}
+              agreed={overview.authorized}
+              onAgreedChange={handleAgreedChange}
+              agreementEditable={submitOpen && !readOnly && mode !== "admin"}
+              onPrint={() => window.open(`/report-print/${reportId}?auto=1`, "_blank")}
+              nextSteps={isUpdateDoc ? labels.reviewPage.nextStepsUpdate : labels.reviewPage.nextStepsReport}
+              submit={{
+                open: submitOpen,
+                allowed: canSubmit && !readOnly,
+                notAllowedNote: canSubmit && isReadOnlyByLock
+                  ? `Another session has this ${docNoun} open, so it can't be submitted from here.`
+                  : `Only the partner can submit the ${isUpdateDoc ? "project update" : "report"}.`,
+                loading: submitLoading,
+                error: submitError,
+                onSubmit: handleSubmit,
+              }}
+              // Same page for admins (a mirror of the partner's view); only the
+              // feedback form can't be filled in by them.
+              feedback={{
+                reportId: selectedReport.id,
+                documentLabel: `${documentTitle(selectedReport)} – ${selectedReport.project_title}`,
+                readOnly: mode === "admin",
+              }}
+            />
+          </div>
+        )}
+
       </div>
       {reportId && !notFound && !loadingReports && (
         <SectionNavBar
           back={prevSection ? { label: prevSection.label, onClick: () => handleSectionChange(prevSection.value) } : null}
           next={nextSection ? { label: nextSection.label, onClick: () => handleSectionChange(nextSection.value) } : null}
         >
-          {canSubmit ? (
-            <div className="flex flex-col items-end gap-2">
-              <Button onClick={handleSubmit} disabled={submitLoading || submitBlockers.length > 0}>
-                {submitLoading && <Loader2 className="size-4 mr-1.5 animate-spin" />}
-                Submit
-              </Button>
-              {(submitBlockers.length > 0 || submitError) && (
-                <p className="text-xs text-crafd-grey-800 max-w-[420px] text-right leading-snug">
-                  {submitError ?? submitBlockers.join(" ")}
-                </p>
-              )}
-            </div>
-          ) : mode === "admin" && !isUpdateDoc && selectedReport?.status === "Under Review" ? (
+          {/* Partners submit from the last tab, Review & Submit. */}
+          {mode === "admin" && !isUpdateDoc && selectedReport?.status === "Under Review" ? (
             <ReviewActions
               kind="report"
               docId={selectedReport.id}

@@ -50,6 +50,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { Hint } from "@/components/ui/hint";
 import { PartnerFeedbackDialog } from "@/components/partner-feedback-dialog";
 import { isPartnerEditable } from "@/lib/report-status";
+import labels from "@/lib/labels";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 // Full-name tooltip for a truncated label — the same Tooltip the editor headers
@@ -155,6 +156,7 @@ interface UpdateSidebarReport {
   project_title: string;
   project_short_name: string | null;
   unlocked_sections: string[];
+  status?: string | null;
 }
 
 export function AppSidebar() {
@@ -509,6 +511,25 @@ export function AppSidebar() {
     </div>
   );
 
+  // The last entry of an open report / update: Review & Submit, set apart by
+  // the same divider as a group. Only while the document is open (Open /
+  // Partner Review) — the editor sends a locked document's link elsewhere.
+  const renderReviewLink = (href: string, activeSection: string) => (
+    <div className="mt-2 border-t border-crafd-grey-100 pt-2">
+      <Link
+        href={href}
+        className={cn(
+          "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
+          activeSection === "review"
+            ? cn(GROUP_STYLES.Qualitative.sidebarActive, "font-medium")
+            : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        )}
+      >
+        <span className="flex-1 truncate">{labels.sections.review}</span>
+      </Link>
+    </div>
+  );
+
   // Section list of an open report, split into Qualitative / Quantitative groups,
   // with completion ticks. Shared by the partner and admin sidebars.
   const renderReportSections = (basePath: string, slug: string, year: number | string, activeSection: string) => (
@@ -544,6 +565,8 @@ export function AppSidebar() {
           })}
         </div>
       ))}
+      {isPartnerEditable(activeReportRow?.status) &&
+        renderReviewLink(`${basePath}/${slug}/${year}/review`, activeSection)}
     </div>
   );
 
@@ -589,6 +612,11 @@ export function AppSidebar() {
             })}
           </div>
         ))}
+        {isPartnerEditable(updates.find((u) => u.id === update.id)?.status) &&
+          renderReviewLink(
+            documentPath(basePath, { id: update.id, data_type: "update", year: update.year }, update.slug, "review"),
+            activeSection
+          )}
       </div>
     );
   };

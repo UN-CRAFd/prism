@@ -504,7 +504,7 @@
   },
   "workplanHelp": {
     "heading": "Definition",
-    "latestApprovedPlan": "Latest approved plan",
+    "approvedPlan": "Approved plan",
     "updatedPlan": "Updated plan",
     "planApprovedOn": "approved {date}",
     "planSubmittedOn": "submitted {date}",

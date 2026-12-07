@@ -416,7 +416,8 @@ export default function ReportPrintPage() {
     ...quartersAfter(wpBaseQuarters[wpBaseQuarters.length - 1], workplan?.extension?.quarters ?? 0),
   ];
   const wpYearGroups = groupQuartersByYear(wpQuarters);
-  // The Work Plan always prints on its own landscape page. Description 40%, Status 7%,
+  // The Work Plan always prints on its own landscape page. Column order matches the
+  // editor: Activity | Progress update | quarters | Explanation. Explanation 40%, Progress update 7%,
   // the quarter columns share 28% (shrinking for very long projects instead of being cut
   // off), and Activity takes the rest.
   const wpCount = wpQuarters.length;
@@ -763,13 +764,14 @@ export default function ReportPrintPage() {
                 <colgroup>
                   {/* Activity: no width, takes the rest */}
                   <col />
-                  {wpQuarters.map((q) => <col key={q} style={{ width: `${wpColPct}%` }} />)}
                   <col style={{ width: `${wpStatusPct}%` }} />
+                  {wpQuarters.map((q) => <col key={q} style={{ width: `${wpColPct}%` }} />)}
                   <col style={{ width: `${wpDescPct}%` }} />
                 </colgroup>
                 <thead>
                   <tr>
                     <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left" }}>Activity</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>Progress update</th>
                     {wpYearGroups.map((g) => (
                       <th key={g.year} colSpan={g.quarters.length} style={{
                         ...TH_STYLE, textAlign: "center", padding: "6px 2px", borderLeft: `1px solid ${LINE}`,
@@ -777,8 +779,7 @@ export default function ReportPrintPage() {
                         {g.year}
                       </th>
                     ))}
-                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>Status</th>
-                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", borderLeft: `1px solid ${LINE}` }}>Description</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", borderLeft: `1px solid ${LINE}` }}>{labels.workplanHelp.explanationHeader}</th>
                   </tr>
                   <tr>
                     {wpYearGroups.flatMap((g) =>
@@ -799,11 +800,11 @@ export default function ReportPrintPage() {
                     <Fragment key={outcome}>
                       <tr className="wp-head-row">
                         <td colSpan={3 + wpQuarters.length} style={{
-                          fontWeight: 700, fontSize: 11, color: "#374151", background: SOFT,
+                          fontWeight: 400, fontSize: 11, color: "#374151", background: SOFT,
                           padding: "6px 8px", borderBottom: `1px solid ${LINE}`, borderTop: `1px solid ${LINE}`,
                           whiteSpace: "normal", overflowWrap: "anywhere",
                         }}>
-                          {outcomeIdx + 1}. Outcome: {outcome}
+                          <span style={{ fontWeight: 700 }}>{outcomeIdx + 1}. Outcome:</span> {outcome}
                         </td>
                       </tr>
                       {objectives.map((obj, oi) => (
@@ -811,11 +812,11 @@ export default function ReportPrintPage() {
                           {(obj.num || obj.text) && (
                             <tr className="wp-head-row">
                               <td colSpan={3 + wpQuarters.length} style={{
-                                fontWeight: 600, fontSize: 10.5, color: "#374151", background: "#f0f0ee",
+                                fontWeight: 400, fontSize: 10.5, color: "#374151", background: "#f0f0ee",
                                 padding: "6px 8px 6px 20px", borderBottom: `1px solid ${LINE}`,
                                 whiteSpace: "normal", overflowWrap: "anywhere",
                               }}>
-                                {obj.num ? `${obj.num}. Output: ` : ""}{obj.text || ""}
+                                {obj.num && <span style={{ fontWeight: 700 }}>{obj.num}. Output:</span>}{obj.num ? " " : ""}{obj.text || ""}
                               </td>
                             </tr>
                           )}
@@ -825,8 +826,8 @@ export default function ReportPrintPage() {
                             return (
                               <tr key={ai} className="wp-row">
                                 <td style={{ ...TD_STYLE, paddingLeft: 32 }}>
-                                  <div style={{ fontWeight: 600 }}>
-                                    {a.activity_num ? `${a.activity_num} ` : ""}{a.activity_text || "—"}
+                                  <div style={{ fontWeight: 400 }}>
+                                    <span style={{ fontWeight: 700 }}>{a.activity_num ? `${a.activity_num}. ` : ""}Activity: </span>{a.activity_text || "—"}
                                   </div>
                                   {a.implementing_agent && (
                                     <div style={{ fontSize: 9.5, marginTop: 1 }}>
@@ -835,14 +836,14 @@ export default function ReportPrintPage() {
                                     </div>
                                   )}
                                 </td>
+                                <td style={{ ...TD_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}`, fontSize: 10 }}>
+                                  {upd?.status || "—"}
+                                </td>
                                 {wpQuarters.map((qk) => (
                                   <td key={qk} style={{ ...TD_STYLE, textAlign: "center", padding: "7px 0 6px" }}>
                                     <QBox on={planned.has(qk)} size={wpCompact ? 9 : 11} />
                                   </td>
                                 ))}
-                                <td style={{ ...TD_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}`, fontSize: 10 }}>
-                                  {upd?.status || "—"}
-                                </td>
                                 <td style={{ ...TD_STYLE, borderLeft: `1px solid ${LINE}`, fontSize: 10, color: "#374151" }}>
                                   {upd?.comment || "—"}
                                 </td>
@@ -859,20 +860,20 @@ export default function ReportPrintPage() {
               // No quarter range — activity list fallback
               outcomeGroups.map(({ outcome, objectives }, outcomeIdx) => (
                 <div key={outcome} style={{ marginBottom: 12, overflowWrap: "anywhere" }}>
-                  <SubHeading style={{ fontSize: 12.5, marginBottom: 5, color: "#374151" }}>{outcomeIdx + 1}. Outcome: {outcome}</SubHeading>
+                  <SubHeading style={{ fontSize: 12.5, marginBottom: 5, color: "#374151", fontWeight: 400 }}><span style={{ fontWeight: 700 }}>{outcomeIdx + 1}. Outcome:</span> {outcome}</SubHeading>
                   {objectives.map((obj, oi) => (
                     <div key={oi} style={{ marginBottom: 6 }}>
                       {(obj.num || obj.text) && (
-                        <div style={{ fontWeight: 600, fontSize: 11.5, color: "#374151", padding: "3px 0 3px 12px" }}>
-                          {obj.num ? `${obj.num}. Output: ` : ""}{obj.text || ""}
+                        <div style={{ fontWeight: 400, fontSize: 11.5, color: "#374151", padding: "3px 0 3px 12px" }}>
+                          {obj.num && <span style={{ fontWeight: 700 }}>{obj.num}. Output:</span>}{obj.num ? " " : ""}{obj.text || ""}
                         </div>
                       )}
                       {obj.activities.map((a, ai) => {
                         const upd = activeUpdateId != null ? a.byUpdate[String(activeUpdateId)] : null;
                         return (
                           <div key={ai} style={{ paddingLeft: 24, marginBottom: 4 }}>
-                            <div style={{ fontWeight: 600 }}>
-                              {a.activity_num ? `${a.activity_num} ` : ""}{a.activity_text || "—"}
+                            <div style={{ fontWeight: 400 }}>
+                              <span style={{ fontWeight: 700 }}>{a.activity_num ? `${a.activity_num}. ` : ""}Activity: </span>{a.activity_text || "—"}
                             </div>
                             {a.implementing_agent && (
                               <div style={{ fontSize: 10.5 }}>

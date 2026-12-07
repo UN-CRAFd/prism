@@ -1270,7 +1270,7 @@ function linkUrl(raw: string): string | null {
   return `https://${v.replace(/^\/+/, "")}`;
 }
 
-// "Links / materials": the stored value is a comma-separated list; each link on its own
+// "Links to evidence" (labels.common.columns.links): the stored value is a comma-separated list; each link on its own
 // line, long URLs wrap inside the cell, clickable in the PDF.
 function LinksCell({ value }: { value: string | null | undefined }) {
   const links = (value ?? "").split(",").map((l) => l.trim()).filter(Boolean);

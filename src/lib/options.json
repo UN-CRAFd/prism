@@ -203,9 +203,9 @@
     "kind": "flat",
     "items": [
       { "value": "Communications", "label": "Communications" },
-      { "value": "Financial", "label": "Financial" },
-      { "value": "Organizational", "label": "Organizational" },
-      { "value": "Operational", "label": "Operational" },
+      { "value": "Finance", "label": "Finance" },
+      { "value": "Organisation", "label": "Organisation" },
+      { "value": "Operations", "label": "Operations" },
       { "value": "Methodology", "label": "Methodology" },
       { "value": "Partnership", "label": "Partnership" },
       { "value": "Other", "label": "Other" }

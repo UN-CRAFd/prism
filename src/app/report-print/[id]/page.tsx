@@ -95,6 +95,8 @@ interface ReportMeta {
   project_short_name: string | null; partner_short_name: string | null; partner_long_name: string | null;
   // Project updates only (for documentTitle()).
   update_types?: string[] | null; update_index?: string | null;
+  // Data-use agreement ticked (reports.authorized). No name or date is stored with it.
+  authorized?: boolean | null;
 }
 
 interface Overview {
@@ -127,6 +129,25 @@ interface ResultRow {
 
 interface Lesson {
   id: number; category: string | null; lesson_learned: string | null; adjustment_informed: string | null;
+}
+
+interface CoverageRow {
+  id: number; type: string | null; description: string | null; reach_indicator: string | null; links: string | null;
+}
+
+interface TestimonialPhoto {
+  id: number; photo_link: string | null; photo_file_name: string | null; has_file: boolean;
+  photo_label: string | null; photo_credits: string | null;
+}
+
+interface TestimonialRow {
+  id: number; kind: string; quote: string | null; person_name: string | null; person_title: string | null;
+  photos?: TestimonialPhoto[];
+}
+
+interface HactRow {
+  id: number; finding: string | null; recommendation: string | null; addressed_by: string | null;
+  partner_comment: string | null; status: string | null;
 }
 
 interface WorkplanActivity {
@@ -251,6 +272,12 @@ export default function ReportPrintPage() {
   const [indicators, setIndicators] = useState<IndicatorData | null>(null);
   const [expenditure, setExpenditure] = useState<ExpenditureData | null>(null);
   const [risks, setRisks] = useState<RiskRow[] | null>(null);
+  const [coverage, setCoverage] = useState<CoverageRow[] | null>(null);
+  const [testimonials, setTestimonials] = useState<TestimonialRow[] | null>(null);
+  const [hact, setHact] = useState<HactRow[] | null>(null);
+  const [justifications, setJustifications] = useState<{ update_type: string; justification: string }[] | null>(null);
+  // Project updates: the pages this update has (HACT and Justification print only when present).
+  const [unlockedSections, setUnlockedSections] = useState<string[]>([]);
   const [transfers, setTransfers] = useState<TransferData | null>(null);
   const [complementary, setComplementary] = useState<ComplementaryData | null>(null);
   const [sectionErrors, setSectionErrors] = useState<Record<string, string>>({});
@@ -280,10 +307,15 @@ export default function ReportPrintPage() {
       fetchSection<RiskRow[]>(`/api/risk?reportId=${id}`),
       fetchSection<TransferData>(`/api/transfer-data?reportId=${id}&matrix=1`),
       fetchSection<ComplementaryData>(`/api/complementary-data?reportId=${id}&matrix=1`),
-    ]).then(([
+      fetchSection<CoverageRow[]>(`/api/external-coverage?reportId=${id}`),
+      fetchSection<TestimonialRow[]>(`/api/testimonials?reportId=${id}`),
+      fetchSection<HactRow[]>(`/api/hact-recommendations?reportId=${id}`),
+      fetchSection<{ update_type: string; justification: string }[]>(`/api/update-justifications?reportId=${id}`),
+    ]).then(async ([
       reportRes, overviewRes, surveysRes, achievementsRes, partnershipsRes,
       resultsRes, lessonsRes, workplanRes,
       indicatorsRes, expenditureRes, risksRes, transfersRes, complementaryRes,
+      coverageRes, testimonialsRes, hactRes, justificationsRes,
     ]) => {
       setReport(reportRes.data);
       setOverview(overviewRes.data);
@@ -298,6 +330,18 @@ export default function ReportPrintPage() {
       setRisks(risksRes.data);
       setTransfers(transfersRes.data);
       setComplementary(complementaryRes.data);
+      setCoverage(coverageRes.data);
+      setTestimonials(testimonialsRes.data);
+      setHact(hactRes.data);
+      setJustifications(justificationsRes.data);
+
+      // Project updates only: which pages this update has (the report endpoint doesn't return it).
+      let unlocked: string[] = [];
+      if (reportRes.data?.data_type === "update") {
+        const list = await fetchSection<{ id: number; unlocked_sections?: string[] | null }[]>("/api/reports?data_type=update");
+        unlocked = list.data?.find((u) => String(u.id) === String(id))?.unlocked_sections ?? [];
+      }
+      setUnlockedSections(unlocked);
 
       const errs: Record<string, string> = {};
       const check = (key: string, res: { error: string | null }) => { if (res.error) errs[key] = res.error; };
@@ -306,6 +350,8 @@ export default function ReportPrintPage() {
       check("results", resultsRes); check("lessons", lessonsRes); check("workplan", workplanRes);
       check("indicators", indicatorsRes); check("expenditure", expenditureRes);
       check("risk", risksRes); check("transfers", transfersRes); check("complementary", complementaryRes);
+      check("external-coverage", coverageRes); check("testimonials", testimonialsRes);
+      check("hact", hactRes); check("justification", justificationsRes);
       setSectionErrors(errs);
       setLoading(false);
     });
@@ -367,7 +413,18 @@ export default function ReportPrintPage() {
   // Auto-open print dialog.
   useEffect(() => {
     if (auto && report && assetsReady) {
-      document.fonts.ready.then(() => setTimeout(() => window.print(), 350));
+      // Also wait for the testimonial photos to load (or fail), but never longer than 5 s.
+      const photosSettled = () => {
+        const imgs = Array.from(document.querySelectorAll<HTMLImageElement>("img[data-print-photo]"));
+        const all = Promise.all(imgs.map((img) => img.complete
+          ? null
+          : new Promise<void>((res) => {
+              img.addEventListener("load", () => res(), { once: true });
+              img.addEventListener("error", () => res(), { once: true });
+            })));
+        return Promise.race([all, new Promise((res) => setTimeout(res, 5000))]);
+      };
+      document.fonts.ready.then(photosSettled).then(() => setTimeout(() => window.print(), 350));
     }
   }, [auto, report, assetsReady]);
 
@@ -614,8 +671,8 @@ export default function ReportPrintPage() {
                 <thead>
                   <tr>
                     <Th align="left" width="30%">Question</Th>
-                    <Th align="right" width="14%">Rating</Th>
-                    <Th align="left" width="56%">Context</Th>
+                    <Th align="right" width="14%">{labels.partnerEditor.assessmentLabel}</Th>
+                    <Th align="left" width="56%">{labels.partnerEditor.contextLabel}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -650,9 +707,9 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="24%">Context</Th>
-                    <Th align="left" width="26%">Data-driven decision</Th>
-                    <Th align="left" width="26%">Resulting impact</Th>
+                    <Th align="left" width="24%">{labels.results.columns.context}</Th>
+                    <Th align="left" width="26%">{labels.results.columns.dataDrivenDecision}</Th>
+                    <Th align="left" width="26%">{labels.results.columns.resultingImpact}</Th>
                     <Th align="left" width="24%">{labels.common.columns.links}</Th>
                   </tr>
                 </thead>
@@ -680,8 +737,8 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="34%">Achievement</Th>
-                    <Th align="left" width="34%">Significance</Th>
+                    <Th align="left" width="34%">{labels.keyAchievements.columns.achievement}</Th>
+                    <Th align="left" width="34%">{labels.keyAchievements.columns.significance}</Th>
                     <Th align="left" width="32%">{labels.common.columns.links}</Th>
                   </tr>
                 </thead>
@@ -708,8 +765,8 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="24%">Partner organisation</Th>
-                    <Th align="left" width="46%">Result</Th>
+                    <Th align="left" width="24%">{labels.partnerships.columns.partnerOrganization}</Th>
+                    <Th align="left" width="46%">{labels.partnerships.columns.result}</Th>
                     <Th align="left" width="30%">{labels.common.columns.links}</Th>
                   </tr>
                 </thead>
@@ -736,9 +793,9 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="20%">Category</Th>
-                    <Th align="left" width="40%">Lesson learned</Th>
-                    <Th align="left" width="40%">Adjustment informed</Th>
+                    <Th align="left" width="20%">{labels.lessons.columns.category}</Th>
+                    <Th align="left" width="40%">{labels.lessons.columns.lessonLearned}</Th>
+                    <Th align="left" width="40%">{labels.lessons.columns.adjustmentInformed}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -752,6 +809,77 @@ export default function ReportPrintPage() {
                 </tbody>
               </table>
             ) : <Empty />;
+          })()}
+        </Section>
+
+        {/* ── Outreach & Visibility ── */}
+        <Section num={secNum("external-coverage")} title={labels.sections.externalCoverage} error={sectionErrors["external-coverage"]} hide={isHidden("external-coverage")}>
+          {(() => {
+            if (!coverage) return null;
+            const rows = coverage.filter((x) => hasText(x.type, x.description, x.reach_indicator, x.links));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="16%">{labels.externalCoverage.columns.type}</Th>
+                    <Th align="left" width="34%">{labels.externalCoverage.columns.description}</Th>
+                    <Th align="left" width="26%">{labels.externalCoverage.columns.reachIndicator}</Th>
+                    <Th align="left" width="24%">{labels.common.columns.links}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id}>
+                      <Td>{x.type || "—"}</Td>
+                      <Td>{x.description || "—"}</Td>
+                      <Td>{x.reach_indicator || "—"}</Td>
+                      <Td><LinksCell value={x.links} /></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
+        </Section>
+
+        {/* ── Testimonials ── */}
+        <Section num={secNum("testimonials")} title={labels.sections.testimonials} error={sectionErrors["testimonials"]} hide={isHidden("testimonials")}>
+          {(() => {
+            if (!testimonials) return null;
+            const leadership = testimonials.filter((t) => t.kind === "leadership" && (hasText(t.quote, t.person_name, t.person_title) || (t.photos?.length ?? 0) > 0));
+            const ground = testimonials.filter((t) => t.kind === "ground" && (hasText(t.quote) || (t.photos?.length ?? 0) > 0));
+            if (leadership.length === 0 && ground.length === 0) return <Empty />;
+            return (
+              <>
+                {leadership.length > 0 && (
+                  <SubSection title={labels.testimonials.leadershipHeading} first>
+                    {leadership.map((t) => (
+                      <div key={t.id} className="avoid-break" style={{ marginBottom: 12 }}>
+                        <blockquote style={{ margin: 0, padding: "4px 0 4px 12px", borderLeft: `3px solid ${BRAND}`, fontSize: 12, fontStyle: "italic", overflowWrap: "anywhere" }}>
+                          {t.quote || "—"}
+                        </blockquote>
+                        <div style={{ marginTop: 6, fontSize: 11 }}>
+                          <LabelText>{labels.testimonials.columns.personName}:</LabelText> {t.person_name || "—"}
+                          {" · "}
+                          <LabelText>{labels.testimonials.columns.personTitle}:</LabelText> {t.person_title || "—"}
+                        </div>
+                        <PrintPhotos photos={t.photos ?? []} />
+                      </div>
+                    ))}
+                  </SubSection>
+                )}
+                {ground.length > 0 && (
+                  <SubSection title={labels.testimonials.groundHeading.replace(/\s*\(optional\)\s*$/i, "")} first={leadership.length === 0}>
+                    {ground.map((t) => (
+                      <div key={t.id} className="avoid-break" style={{ marginBottom: 12 }}>
+                        <div style={{ fontSize: 11, overflowWrap: "anywhere" }}>{t.quote || "—"}</div>
+                        <PrintPhotos photos={t.photos ?? []} />
+                      </div>
+                    ))}
+                  </SubSection>
+                )}
+              </>
+            );
           })()}
         </Section>
 
@@ -996,8 +1124,8 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="52%">Organisation</Th>
-                    <Th align="left" width="22%">Type</Th>
+                    <Th align="left" width="52%">{labels.transfers.columns.organizationName}</Th>
+                    <Th align="left" width="22%">{labels.transfers.columns.partnerType}</Th>
                     <Th align="right" width="26%">{isFinalReport ? "Total amount transferred (USD)" : `Amount transferred ${transferCurrentYear} (USD)`}</Th>
                   </tr>
                 </thead>
@@ -1035,8 +1163,8 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="52%">Organisation</Th>
-                    <Th align="left" width="22%">Type</Th>
+                    <Th align="left" width="52%">{labels.complementary.columns.contributorName}</Th>
+                    <Th align="left" width="22%">{labels.complementary.columns.fundingType}</Th>
                     <Th align="right" width="26%">{isFinalReport ? "Total contribution (USD)" : `Amount ${complementaryCurrentYear} (USD)`}</Th>
                   </tr>
                 </thead>
@@ -1073,11 +1201,11 @@ export default function ReportPrintPage() {
             <table style={TABLE_STYLE}>
               <thead>
                 <tr>
-                  <Th align="right" width="5%">#</Th>
-                  <Th align="left" width="20%">Risk</Th>
+                  <Th align="right" width="5%">{labels.risk.columns.number}</Th>
+                  <Th align="left" width="20%">{labels.risk.columns.risk}</Th>
                   <Th align="left" width="13%">Updated likelihood</Th>
                   <Th align="left" width="12%">Updated impact</Th>
-                  <Th align="left" width="39%">Updated mitigation</Th>
+                  <Th align="left" width="39%">{labels.risk.columns.updatedMitigation}</Th>
                   <Th align="left" width="11%">{labels.risk.columns.statusShort}</Th>
                 </tr>
               </thead>
@@ -1114,6 +1242,72 @@ export default function ReportPrintPage() {
           )}
         </Section>
 
+        {/* ── HACT recommendations (project updates that have the page) ── */}
+        {(() => {
+          const present = report.data_type === "update" && unlockedSections.includes("hact");
+          return (
+        <Section num={present ? nextNo() : 0} title={labels.sections.hact} error={sectionErrors["hact"]} hide={!present}>
+          {hact && (() => {
+            const rows = hact.filter((x) => hasText(x.finding, x.recommendation, x.partner_comment));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="right" width="5%">#</Th>
+                    <Th align="left" width="29%">Description of finding</Th>
+                    <Th align="left" width="29%">Recommendation</Th>
+                    <Th align="left" width="29%">Partner comment</Th>
+                    <Th align="left" width="8%">Status</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x, idx) => (
+                    <tr key={x.id}>
+                      <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{idx + 1}</td>
+                      <Td>{x.finding || "—"}</Td>
+                      <Td>{x.recommendation || "—"}</Td>
+                      <Td>{x.partner_comment || "—"}</Td>
+                      <Td>{x.status || "—"}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
+        </Section>
+          );
+        })()}
+
+        {/* ── Justification (project updates that have the page) ── */}
+        {(() => {
+          const present = report.data_type === "update" && unlockedSections.includes("justification");
+          return (
+        <Section num={present ? nextNo() : 0} title={labels.sections.justification} error={sectionErrors["justification"]} hide={!present}>
+          {justifications && (() => {
+            const texts = justifications.filter((j) => hasText(j.justification));
+            return texts.length > 0
+              ? texts.map((j, i) => <div key={i} style={{ fontSize: 11, whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginBottom: 8 }}>{j.justification}</div>)
+              : <Empty />;
+          })()}
+        </Section>
+          );
+        })()}
+
+        {/* ── Data-use agreement (annual and final reports) ── */}
+        {report.data_type !== "update" && (
+          <Section num={nextNo()} title={labels.reviewPage.agreementHeading} sameFlow>
+            {/* Same text as on Review & Submit (labels.authorization.messages). */}
+            {labels.authorization.messages.map((msg, i) => (
+              <p key={i} style={{ fontSize: 10.5, color: MUTED, margin: "0 0 6px" }}>{msg}</p>
+            ))}
+            <div className="avoid-break" style={{ fontSize: 11, fontWeight: 600, marginTop: 8 }}>
+              {report.authorized
+                ? `Agreed on behalf of ${report.partner_long_name || report.partner_short_name || overview?.organization_name || "the organization"}.`
+                : "Not agreed."}
+            </div>
+          </Section>
+        )}
+
       </div>
     </div>
   );
@@ -1121,16 +1315,51 @@ export default function ReportPrintPage() {
 
 // ── Presentational helpers ────────────────────────────────────────────────────
 
+// One testimonial photo: a small fixed-height image (never wider than the page) with its caption and
+// credits underneath. If the image can't be loaded, only the caption and credits (and the link) show.
+function PrintPhoto({ photo }: { photo: TestimonialPhoto }) {
+  const [failed, setFailed] = useState(false);
+  const src = photo.has_file ? `/api/testimonial-photos/${photo.id}/file` : photo.photo_link ? linkUrl(photo.photo_link) : null;
+  return (
+    <div className="avoid-break" style={{ marginTop: 8, maxWidth: "100%" }}>
+      {src && !failed && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={photo.photo_label ?? photo.photo_file_name ?? "photo"}
+          data-print-photo
+          onError={() => setFailed(true)}
+          style={{ display: "block", maxHeight: 190, maxWidth: "100%", objectFit: "contain" }}
+        />
+      )}
+      <div style={{ fontSize: 11, marginTop: 3, overflowWrap: "anywhere" }}>
+        {[
+          photo.photo_label?.trim() && <span key="c"><LabelText>Caption:</LabelText> {photo.photo_label.trim()}</span>,
+          photo.photo_credits?.trim() && <span key="r"><LabelText>Credits:</LabelText> {photo.photo_credits.trim()}</span>,
+        ].filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [" · ", part]))}
+        {failed && photo.photo_link && <div style={{ color: MUTED, fontSize: 10 }}>{photo.photo_link}</div>}
+      </div>
+    </div>
+  );
+}
+
+function PrintPhotos({ photos }: { photos: TestimonialPhoto[] }) {
+  if (photos.length === 0) return null;
+  return <div>{photos.map((ph) => <PrintPhoto key={ph.id} photo={ph} />)}</div>;
+}
+
 function Section({
-  num, title, children, error, hide,
+  num, title, children, error, hide, sameFlow,
 }: {
   num: number | string; title: string; children: React.ReactNode; error?: string;
+  /** No page break before it: follows the previous section when there is room. */
+  sameFlow?: boolean;
   /** Hidden for this report type in Admin › Settings. */
   hide?: boolean;
 }) {
   if (hide) return null;
   return (
-    <div className="print-section" style={{ marginTop: 26 }}>
+    <div className={sameFlow ? undefined : "print-section"} style={{ marginTop: 26 }}>
       <h2
         data-block
         style={{
@@ -1323,10 +1552,10 @@ function IndicatorTable({
         <thead>
           <tr>
             <th rowSpan={2} style={IND_TH}>Indicator</th>
-            <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>Baseline</th>
-            <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>Target</th>
+            <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>{labels.indicators.columns.baseline}</th>
+            <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>{labels.indicators.columns.target}</th>
             <th rowSpan={2} style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>Achieved</th>
-            <th rowSpan={2} style={IND_TH}>Status</th>
+            <th rowSpan={2} style={IND_TH}>{labels.indicators.columns.status}</th>
             <th rowSpan={2} style={IND_TH}>Description / linked outcome</th>
           </tr>
           <tr>

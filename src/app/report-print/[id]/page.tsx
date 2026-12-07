@@ -1197,7 +1197,50 @@ export default function ReportPrintPage() {
 
         {/* ── Risk ── */}
         <Section num={secNum("risk")} title={labels.sections.risk} error={sectionErrors["risk"]} hide={isHidden("risk")}>
-          {risks && risks.length > 0 ? (
+          {risks && risks.length > 0 && isFinalReport ? (
+            // Final report: no updated assessment, only whether the risk occurred and,
+            // if it did, what was done about it (risk_status 'happened' = yes,
+            // 'unchanged' = no; risks added in the final report occurred).
+            <table style={TABLE_STYLE}>
+              <thead>
+                <tr>
+                  <Th align="right" width="5%">#</Th>
+                  <Th align="left" width="30%">Risk</Th>
+                  <Th align="left" width="12%">{labels.risk.occurredShort}</Th>
+                  <Th align="left" width="53%">{labels.risk.columns.mitigation}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {risks.map((r, idx) => {
+                  const occurred = r.source_risk_id == null || r.risk_status === "happened";
+                  const answered = r.source_risk_id == null || r.risk_status === "happened" || r.risk_status === "unchanged";
+                  return (
+                    <tr key={r.id}>
+                      <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{idx + 1}</td>
+                      <Td>
+                        <div style={{ fontWeight: 600 }}>{r.risk_name}</div>
+                        {r.risk_description && (
+                          <div style={{ color: MUTED, marginTop: 2 }}>{r.risk_description}</div>
+                        )}
+                        {r.risk_category?.length > 0 && (
+                          <div style={{ fontSize: 9.5, color: MUTED, marginTop: 2 }}>
+                            {r.risk_category.join(", ")}
+                          </div>
+                        )}
+                        {r.source_risk_id == null && (
+                          <div style={{ fontSize: 9.5, color: BRAND, fontWeight: 700, marginTop: 2 }}>
+                            New · {report.year}
+                          </div>
+                        )}
+                      </Td>
+                      <Td>{!answered ? "—" : occurred ? labels.risk.occurredYes : labels.risk.occurredNo}</Td>
+                      <Td>{(occurred && r.updated_mitigation) || "—"}</Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : risks && risks.length > 0 ? (
             <table style={TABLE_STYLE}>
               <thead>
                 <tr>

@@ -1,16 +1,13 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { FileText, Layers, ShieldCheck } from "lucide-react";
+import { FileText, Layers } from "lucide-react";
 import { combinedUpdateNote } from "@/lib/update-justifications";
 import { formatDate, formatUsd, LINK_CLASS, cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { Notice } from "@/components/ui/notice";
-import { RequiredMark } from "@/components/ui/required-mark";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import type { OverviewData } from "@/components/report-editor/types";
-
-const AUTHORIZATION_MESSAGES = labels.authorization.messages;
 
 function Label({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground mb-1.5">{children}</p>;
@@ -30,7 +27,6 @@ function ReadField({ label, value }: { label: string; value: ReactNode }) {
 
 export interface OverviewSectionProps {
   overview: OverviewData;
-  updateOverview: (patch: Partial<OverviewData>) => void;
   /** What this document is — "Annual Report 2027", "Project Update 2027 (2)". */
   documentName?: string;
   /** Project updates only: the update types this one document covers. */
@@ -43,7 +39,6 @@ export interface OverviewSectionProps {
 
 export function OverviewSection({
   overview,
-  updateOverview,
   documentName,
   updateTypes,
   readOnly,
@@ -120,29 +115,7 @@ export function OverviewSection({
         </div>
       </div>
 
-      {/* Authorization */}
-      <div className="rounded-xl border bg-card p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="size-4 text-muted-foreground" />
-          <h3 className="t-heading-editor">{labels.authorization.heading}</h3>
-        </div>
-
-        <div className="space-y-2">
-          {AUTHORIZATION_MESSAGES.map((msg, i) => (
-            <p key={i} className="text-sm text-muted-foreground leading-relaxed">{msg}</p>
-          ))}
-        </div>
-
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={overview.authorized}
-            onChange={(e) => updateOverview({ authorized: e.target.checked })}
-            className="size-4 rounded"
-          />
-          <span className="text-sm font-medium">{labels.authorization.checkbox}<RequiredMark /></span>
-        </label>
-      </div>
+      {/* The authorization (data-use agreement) is ticked on Review & Submit. */}
     </div>
   );
 }

@@ -217,6 +217,63 @@ function requestedTotalOf(
   return spent + plannedSum;
 }
 
+/** Fetch a report's / update's Budget payload and say whether the table warns
+ *  that categories or indirect support costs are overspent — the same rules
+ *  ExpenditurePartnerEditor applies below, worked out from the SAVED figures:
+ *    • reports: categories overspent by more than 20% of their budget, or ISC
+ *      spent beyond the approved ISC (the red box under the table);
+ *    • updates: any category overspent (its row triangle), or ISC beyond the
+ *      approved ISC (the red ISC row).
+ *  Used by Review & Submit to mark the Budget button. Keep in step with the
+ *  overspend / ISC block inside ExpenditurePartnerEditor. */
+export async function fetchBudgetOverspent(reportId: number): Promise<boolean> {
+  const res = await fetch(`/api/expenditure?reportId=${reportId}`);
+  if (!res.ok) return false;
+  const d: ExpenditurePayload = await res.json();
+  const { categories, years, currentYear, indirectRate } = d;
+  const isUpdate = d.isUpdate === true;
+  const autoRequested = d.proposedBudget === true;
+  const forecastYearSet = new Set(autoRequested ? d.forecastYears ?? [] : []);
+
+  const bud = (y: number, c: number) => d.budgets.find((b) => b.year === y && b.category_id === c)?.approved_amount ?? null;
+  const exp = (y: number, c: number) =>
+    forecastYearSet.has(y) ? null : d.expenditure.find((e) => e.year === y && e.category_id === c)?.annual_expenditure ?? null;
+  const planned = (y: number, c: number | null) =>
+    d.forecasts?.find((f) => f.year === y && f.category_id === c)?.planned_amount ?? null;
+  const approvedTotal = (c: number) => years.reduce((a, y) => a + num(bud(y, c)), 0);
+  const totalExp = (c: number) => years.reduce((a, y) => a + num(exp(y, c)), 0);
+  const plannedTotal = (c: number | null) => [...forecastYearSet].reduce((a, y) => a + num(planned(y, c)), 0);
+  const sumApprovedTotal = categories.reduce((a, c) => a + approvedTotal(c.id), 0);
+  const sumExp = (y: number) => categories.reduce((a, c) => a + num(exp(y, c.id)), 0);
+
+  // Categories: same "runs past" measure as the grid (its budgetRef is the
+  // approved total here, since a budget revision always computes its request).
+  const overFor = (c: number) =>
+    autoRequested
+      ? Math.max(0, totalExp(c) + plannedTotal(c) - approvedTotal(c))
+      : Math.max(0, totalExp(c) - approvedTotal(c));
+  const overTotal = categories.reduce((a, c) => a + overFor(c.id), 0);
+  const overShare = sumApprovedTotal > 0 ? (overTotal / sumApprovedTotal) * 100 : 0;
+  const categoriesOver = isUpdate ? categories.some((c) => overFor(c.id) > 0.005) : overShare > 20;
+
+  // Indirect support costs: spent (entered, or the rate on spending where the
+  // grid falls back to it) against the approved ceiling.
+  const storedIsc = (y: number) => d.indirect?.find((i) => i.year === y)?.annual_expenditure ?? null;
+  const iscFor = (y: number): number | null => {
+    if (forecastYearSet.has(y)) return null;
+    if (y === currentYear) {
+      const typed = storedIsc(y);
+      if (typed !== null || isUpdate) return typed;
+      return sumExp(y) * indirectRate;
+    }
+    return storedIsc(y) ?? (sumExp(y) > 0 ? sumExp(y) * indirectRate : null);
+  };
+  const iscTotal = years.reduce((a, y) => a + num(iscFor(y)), 0);
+  const iscLeft = sumApprovedTotal * indirectRate - iscTotal - (autoRequested ? plannedTotal(null) : 0);
+
+  return categoriesOver || iscLeft < -0.005;
+}
+
 export function ExpenditurePartnerEditor({
   reportId,
   onSaveStateChange,

@@ -115,7 +115,11 @@ export async function GET(req: NextRequest) {
         const total = n(r[0]?.total);
         const uncovered = uncoveredResults(acts, lines).length;
         if (total === 0) return Math.max(1, uncovered);
-        return total - n(r[0]?.ok) + uncovered;
+        // Each unfinished line counts once. An unlinked line is usually the
+        // one that should cover an uncovered outcome / output, so uncovered
+        // results only add what linking those lines can't account for.
+        const unlinked = lines.filter((l) => (l.linked_results?.length ?? 0) === 0).length;
+        return total - n(r[0]?.ok) + Math.max(0, uncovered - unlinked);
       }),
 
       // Risk — every risk scored (likelihood + impact) and has a description.

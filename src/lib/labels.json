@@ -330,6 +330,16 @@
       "CRAF'd reviews it. If changes are needed, CRAF'd sends it back to you with comments and you can edit it again.",
       "Once CRAF'd approves it, the project document goes to signature."
     ],
+    "nextStepsReport": [
+      "When you submit, the report is locked for editing.",
+      "CRAF'd reviews it. If changes are needed, CRAF'd sends it back to you with comments and you can edit it again.",
+      "Once CRAF'd approves it, the report is final."
+    ],
+    "nextStepsUpdate": [
+      "When you submit, the project update is locked for editing.",
+      "CRAF'd reviews it. If changes are needed, CRAF'd sends it back to you with comments and you can edit it again.",
+      "Once CRAF'd approves it, the project update is final."
+    ],
     "submitButton": "Submit",
     "submittedNote": "This document has been submitted and is locked for editing while CRAF'd reviews it.",
     "feedbackHeading": "Feedback",

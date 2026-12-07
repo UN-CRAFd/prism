@@ -15,6 +15,9 @@ import { getHiddenReportSections } from "@/lib/section-settings";
 // Report completion, per section.
 //
 //   • `sections`      — { [sectionValue]: boolean } map used for sidebar checkmarks.
+//   • `counts`        — { [sectionValue]: number }: how many things still need
+//                       work (unfinished rows, missing entries, text over a word
+//                       limit); 0 when complete. Shown on Review & Submit.
 //   • `completed`     — number of progress-counting sections that are true.
 //   • `totalSections` — number of progress-counting sections (all of them now,
 //                       including Complementary).
@@ -54,8 +57,13 @@ export async function GET(req: NextRequest) {
     const variant = reportVariant(dataType, reportType);
     const includesTransfers = dataType !== "update" || hasModule(updateModules, "transfers");
 
+    // Every check below resolves to HOW MANY things still need work in its
+    // section (unfinished rows, missing entries); 0 = complete. The Review &
+    // Submit page shows the count on each section button.
+
     // A row-list section: complete when it has >= min filled rows and no empty ones.
     // `field` may be several columns: a row then counts as filled only when ALL are set.
+    // Still to do: every unfilled row, plus the rows missing to reach `min`.
     const listSection = (table: string, field: string | string[], min: number) => {
       const cols = Array.isArray(field) ? field : [field];
       const filledSql = cols.map((c) => `(${c} IS NOT NULL AND ${c} <> '')`).join(" AND ");
@@ -64,26 +72,37 @@ export async function GET(req: NextRequest) {
                 COUNT(*) FILTER (WHERE ${filledSql})::int AS filled
            FROM reporting_platform.${table} WHERE report_id = $1`,
         [reportId]
-      ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.filled) >= min && n(r[0]?.filled) === n(r[0]?.total));
+      ).then((r) => {
+        const total = n(r[0]?.total), filled = n(r[0]?.filled);
+        // Empty rows count once; rows still missing to reach `min` (that don't
+        // exist yet) add on top — an empty row already counts toward `min`.
+        return (total - filled) + Math.max(0, min - total);
+      });
     };
+    // Every row must be complete, and there must be at least one.
+    const rowsToDo = (r: Row[]) => (n(r[0]?.total) === 0 ? 1 : n(r[0]?.total) - n(r[0]?.ok));
+    // Every row complete, or none and "nothing to report" ticked.
+    const rowsOrConfirmedToDo = (r: Row[]) =>
+      n(r[0]?.total) > 0 ? n(r[0]?.total) - n(r[0]?.ok) : r[0]?.confirmed === true ? 0 : 1;
 
     const [
       overview, surveys, risk, indicators, transfers, complementary,
       achievements, partnerships, results, lessons, coverage,
       workplan, expenditure, testimonials,
     ] = await Promise.all([
-      // Overview — complete when the partner has ticked the authorization checkbox.
+      // Overview — complete when the partner has ticked the authorization
+      // (the data-use agreement, ticked on the Review & Submit page).
       query<Row>(
         `SELECT authorized FROM reporting_platform.reports WHERE id = $1`,
         [reportId]
-      ).then((r) => r[0]?.authorized === true),
+      ).then((r) => (r[0]?.authorized === true ? 0 : 1)),
 
       // Surveys — every question assessed and its context filled in.
       query<Row>(
         `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE assessment IS NOT NULL AND btrim(COALESCE(context, '')) <> '')::int AS ok
            FROM reporting_platform.surveys WHERE report_id = $1`,
         [reportId]
-      ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
+      ).then(rowsToDo),
 
       // Risk — every risk is complete (and there is at least one):
       //   • added in this report (source_risk_id NULL): updated likelihood + impact entered;
@@ -102,7 +121,7 @@ export async function GET(req: NextRequest) {
                 )::int AS ok
            FROM reporting_platform.risk_management WHERE report_id = $1`,
         [reportId]
-      ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
+      ).then(rowsToDo),
 
       // Indicators — every line has an achieved value + status.
       // Mirrors the reportFilter in GET /api/indicator-data: for annual reports
@@ -126,7 +145,7 @@ export async function GET(req: NextRequest) {
                     COUNT(*) FILTER (WHERE achieved_value IS NOT NULL AND achieved_value <> '' AND status IS NOT NULL)::int AS ok
                FROM reporting_platform.indicator_data WHERE report_id = $1`,
         dataType === "report" ? [reportId, projectId] : [reportId]
-      ).then((r) => n(r[0]?.total) > 0 && n(r[0]?.ok) === n(r[0]?.total)),
+      ).then(rowsToDo),
 
       // Transfers — complete when there is at least one row and every row has the
       // partner selected and the amount filled, OR there are zero rows and the
@@ -141,7 +160,7 @@ export async function GET(req: NextRequest) {
            JOIN reporting_platform.transfer_partners tp ON tp.id = d.transfer_partner_id
           WHERE d.report_id = $1`,
         [reportId]
-      ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
+      ).then(rowsOrConfirmedToDo),
 
       // Complementary — same rule: every row has the contributor selected and the
       // amount filled, OR zero rows and "No complementary funding to report" ticked
@@ -155,7 +174,7 @@ export async function GET(req: NextRequest) {
            JOIN reporting_platform.complementary_contributors c ON c.id = cd.contributor_id
           WHERE cd.report_id = $1`,
         [reportId]
-      ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
+      ).then(rowsOrConfirmedToDo),
 
       listSection("key_achievements", "achievement", 1),
       // Partnerships — every row has the partner organisation filled, OR zero rows
@@ -166,7 +185,7 @@ export async function GET(req: NextRequest) {
                 (SELECT no_partnerships_confirmed FROM reporting_platform.reports WHERE id = $1) AS confirmed
            FROM reporting_platform.partnerships WHERE report_id = $1`,
         [reportId]
-      ).then((r) => n(r[0]?.total) > 0 ? n(r[0]?.ok) === n(r[0]?.total) : r[0]?.confirmed === true),
+      ).then(rowsOrConfirmedToDo),
       listSection("results", "context", 3),
       // Lessons learned: category, lesson learned and adjustment informed are ALL required per row.
       listSection("lessons_learned", ["category", "lesson_learned", "adjustment_informed"], 1),
@@ -188,7 +207,7 @@ export async function GET(req: NextRequest) {
                     AND e.status IS NOT NULL
                     AND (e.status <> $3 OR btrim(COALESCE(e.comment, '')) <> ''))::int AS done`,
         [projectId, reportId, WORKPLAN_STATUS_NOT_COMPLETED]
-      ).then((r) => n(r[0]?.activities) > 0 && n(r[0]?.done) === n(r[0]?.activities)),
+      ).then((r) => (n(r[0]?.activities) === 0 ? 1 : n(r[0]?.activities) - n(r[0]?.done))),
 
       // Expenditure — complete when at least one category has an annual expenditure
       // above 0 for this report (blank amounts count as 0, so a report with nothing
@@ -197,7 +216,7 @@ export async function GET(req: NextRequest) {
         `SELECT EXISTS (SELECT 1 FROM reporting_platform.expenditure_entries
                          WHERE report_id = $1 AND annual_expenditure > 0) AS ok`,
         [reportId]
-      ).then((r) => !!r[0]?.ok),
+      ).then((r) => (r[0]?.ok ? 0 : 1)),
 
       // Testimonials — a leadership row must have quote, person_name and
       // person_title filled, and every photo must have caption and credits.
@@ -212,15 +231,15 @@ export async function GET(req: NextRequest) {
                            AND COALESCE(trim(quote), '') <> ''
                            AND COALESCE(trim(person_name), '') <> ''
                            AND COALESCE(trim(person_title), '') <> '') AS leadership_ok,
-               NOT EXISTS (
-                 SELECT 1 FROM reporting_platform.testimonials
+               (
+                 SELECT COUNT(*) FROM reporting_platform.testimonials
                   WHERE report_id = $1
                     AND kind = 'leadership'
                     AND (COALESCE(trim(quote), '') <> '' OR COALESCE(trim(person_name), '') <> '' OR COALESCE(trim(person_title), '') <> '')
                     AND (COALESCE(trim(quote), '') = '' OR COALESCE(trim(person_name), '') = '' OR COALESCE(trim(person_title), '') = '')
-               ) AS fields_ok,
-               NOT EXISTS (
-                 SELECT 1 FROM reporting_platform.testimonials t
+               )::int AS fields_bad,
+               (
+                 SELECT COUNT(*) FROM reporting_platform.testimonials t
                   WHERE t.report_id = $1
                     AND t.kind = 'ground'
                     -- started: anything filled in or attached …
@@ -229,17 +248,22 @@ export async function GET(req: NextRequest) {
                     -- … but not complete
                     AND (COALESCE(trim(t.quote), '') = ''
                          OR NOT EXISTS (SELECT 1 FROM reporting_platform.testimonial_photos p WHERE p.testimonial_id = t.id))
-               ) AS ground_ok,
-               NOT EXISTS (
-                 SELECT 1
+               )::int AS ground_bad,
+               (
+                 SELECT COUNT(*)
                    FROM reporting_platform.testimonial_photos p
                    JOIN reporting_platform.testimonials t ON t.id = p.testimonial_id
                   WHERE t.report_id = $1
                     AND t.kind <> 'partner'
                     AND (COALESCE(trim(p.photo_label), '') = '' OR COALESCE(trim(p.photo_credits), '') = '')
-               ) AS photos_ok`,
+               )::int AS photos_bad`,
         [reportId]
-      ).then((r) => r[0]?.leadership_ok === true &&r[0]?.fields_ok === true && r[0]?.ground_ok === true && r[0]?.photos_ok === true),
+      ).then((r) =>
+        // A missing leadership quote counts once — unless a started one is
+        // already counted as unfinished.
+        (r[0]?.leadership_ok === true || n(r[0]?.fields_bad) > 0 ? 0 : 1) +
+        n(r[0]?.fields_bad) + n(r[0]?.ground_bad) + n(r[0]?.photos_bad)
+      ),
     ]);
 
     // ── Word limits ──────────────────────────────────────────────────────────
@@ -247,13 +271,14 @@ export async function GET(req: NextRequest) {
     // optional columns included (significance, survey context, indicator / workplan /
     // expenditure comment, …). Counted in JS after selecting the text columns.
     const wl = await getWordLimits(variant);
-    const anyOver = (rows: Row[], cols: Record<string, string>) =>
-      rows.some((row) => Object.entries(cols).some(([col, key]) => wordCount(row[col] as string | null) > wl.limit(key)));
+    // How many rows have some text over its limit.
+    const rowsOver = (rows: Row[], cols: Record<string, string>) =>
+      rows.filter((row) => Object.entries(cols).some(([col, key]) => wordCount(row[col] as string | null) > wl.limit(key))).length;
     const overIn = (sql: string, params: unknown[], cols: Record<string, string>) =>
-      query<Row>(sql, params).then((rows) => anyOver(rows, cols));
+      query<Row>(sql, params).then((rows) => rowsOver(rows, cols));
     // Tables that may not exist on every database (HACT, justifications): treat as within limits.
     const overInSafe = (sql: string, params: unknown[], cols: Record<string, string>) =>
-      overIn(sql, params, cols).catch(() => false);
+      overIn(sql, params, cols).catch(() => 0);
     const listOver = (table: string, cols: Record<string, string>) =>
       overIn(`SELECT ${Object.keys(cols).join(", ")} FROM reporting_platform.${table} WHERE report_id = $1`, [reportId], cols);
 
@@ -302,46 +327,52 @@ export async function GET(req: NextRequest) {
       // the project document's text, locked, so an old per-report comment never counts.
       dataType === "update"
         ? listOver("expenditure_entries", { comment: "expenditure_entries.comment" })
-        : Promise.resolve(false),
+        : Promise.resolve(0),
       query<Row>(`SELECT kind, quote FROM reporting_platform.testimonials WHERE report_id = $1`, [reportId]).then((rows) =>
-        rows.some((t) => {
+        rows.filter((t) => {
           const key =
             t.kind === "leadership" ? "testimonials.leadership_quote"
             : t.kind === "ground" ? "testimonials.ground_description"
             : null;
           return key !== null && wordCount(t.quote as string | null) > wl.limit(key);
-        })
+        }).length
       ),
       // HACT and Justification only exist on project updates.
       dataType === "update"
         ? overInSafe(`SELECT partner_comment FROM reporting_platform.hact_recommendations WHERE project_id = $1`, [projectId], { partner_comment: "hact_recommendations.partner_comment" })
-        : Promise.resolve(false),
+        : Promise.resolve(0),
       dataType === "update"
         ? overInSafe(`SELECT justification FROM reporting_platform.update_justifications WHERE report_id = $1`, [reportId], { justification: "update_justifications.justification" })
-        : Promise.resolve(false),
+        : Promise.resolve(0),
     ]);
 
-    const sections: Record<string, boolean> = {
+    // What still needs work per section: unfinished entries plus entries over a
+    // word limit. 0 = complete.
+    const counts: Record<string, number> = {
       overview,
-      surveys: surveys && !surveysOver,
-      achievements: achievements && !achievementsOver,
-      partnerships: partnerships && !partnershipsOver,
-      results: results && !resultsOver,
-      lessons: lessons && !lessonsOver,
-      "external-coverage": coverage && !coverageOver,
-      risk: risk && !riskOver,
-      indicators: indicators && !indicatorsOver,
-      workplan: workplan && !workplanOver,
-      expenditure: expenditure && !expenditureOver && (!includesTransfers || transfers),
+      surveys: surveys + surveysOver,
+      achievements: achievements + achievementsOver,
+      partnerships: partnerships + partnershipsOver,
+      results: results + resultsOver,
+      lessons: lessons + lessonsOver,
+      "external-coverage": coverage + coverageOver,
+      risk: risk + riskOver,
+      indicators: indicators + indicatorsOver,
+      workplan: workplan + workplanOver,
+      expenditure: expenditure + expenditureOver + (includesTransfers ? transfers : 0),
       complementary,
-      testimonials: testimonials && !testimonialsOver,
+      testimonials: testimonials + testimonialsOver,
       // Project updates only: complete unless over the word limit (no other rule).
-      ...(dataType === "update" ? { hact: !hactOver, justification: !justificationOver } : {}),
+      ...(dataType === "update" ? { hact: hactOver, justification: justificationOver } : {}),
     };
 
     // Sections hidden for this report type (Admin › Settings) don't exist on it:
     // no tick, no progress, no submit blocking.
-    for (const key of hiddenSectionsFor(variant, await getHiddenReportSections())) delete sections[key];
+    for (const key of hiddenSectionsFor(variant, await getHiddenReportSections())) delete counts[key];
+
+    const sections: Record<string, boolean> = Object.fromEntries(
+      Object.entries(counts).map(([k, c]) => [k, c === 0])
+    );
 
     // The progress figures use countsTowardProgress (currently every section);
     // `sections` itself carries every section for ticks and submit blocking.
@@ -349,7 +380,7 @@ export async function GET(req: NextRequest) {
     const completed = counted.filter(([, ok]) => ok).length;
     const totalSections = counted.length;
 
-    return NextResponse.json({ sections, completed, totalSections });
+    return NextResponse.json({ sections, counts, completed, totalSections });
   } catch (err) {
     logger.error("GET /api/report-completion error:", err);
     return NextResponse.json({ error: "Failed to load completion" }, { status: 500 });

@@ -690,7 +690,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               </>
             }
             trailCols={
-              <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}</th>
+              <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}<RequiredMark /></th>
             }
           />
           <tbody>
@@ -794,7 +794,6 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     <td rowSpan={rowSpan} className={cn("px-2 py-2 border-l", closeSpan)}>
                       {!explain ? null : editable ? (
                         <>
-                          <p className="mb-1 text-xs text-muted-foreground">{labels.workplanHelp.explanationHeader}<RequiredMark /></p>
                           <Textarea
                             value={ps?.comment ?? ""}
                             onChange={(e) => updateProgress(a.id, { comment: e.target.value })}

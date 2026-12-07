@@ -12,6 +12,7 @@ import {
   baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, setNested, type LabelLeaf,
 } from "@/lib/labels";
 import { LABEL_VARIANT_GROUPS, type ReportVariant } from "@/lib/report-variant";
+import { mergeScoped, PRODOC_SHARED_LABEL_GROUPS, type SettingsScope } from "@/components/admin/settings-scope";
 
 // All editable label leaves (dot paths), computed once from the compiled-in
 // defaults. Overrides only ever change these same leaves.
@@ -19,12 +20,14 @@ const ALL_LEAVES: LabelLeaf[] = flattenLabelLeaves(baseLabels);
 const LEAF_BY_PATH = new Map(ALL_LEAVES.map((l) => [l.path, l]));
 const groupOf = (l: LabelLeaf) => l.path.split(".")[0];
 
-// Final reports and project updates only keep their own copy of the
-// report-form groups; every other group always comes from the main (annual) set.
+// Report forms keep their own copy of the report-form groups per report type; every
+// other group (platform) always comes from the main (annual) set. The two scopes are
+// edited in separate editors on the Settings page.
 const VARIANT_GROUP_SET = new Set<string>(LABEL_VARIANT_GROUPS);
 const VARIANT_LEAVES = ALL_LEAVES.filter((l) => VARIANT_GROUP_SET.has(groupOf(l)));
-const ALL_GROUPS = Array.from(new Set(ALL_LEAVES.map(groupOf)));
+const PLATFORM_LEAVES = ALL_LEAVES.filter((l) => !VARIANT_GROUP_SET.has(groupOf(l)));
 const VARIANT_GROUPS = Array.from(new Set(VARIANT_LEAVES.map(groupOf)));
+const PLATFORM_GROUPS = Array.from(new Set(PLATFORM_LEAVES.map(groupOf)));
 
 function baseValues(leaves: LabelLeaf[]): Record<string, string> {
   return Object.fromEntries(leaves.map((l) => [l.path, l.base]));
@@ -37,10 +40,15 @@ function toArray(value: string): string[] {
 }
 
 // The parent remounts the editor (key={variant}) when the variant changes, so
-// `variant` is fixed for the lifetime of an instance.
-export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }) {
-  const LEAVES = variant === "annual" ? ALL_LEAVES : VARIANT_LEAVES;
-  const GROUPS = variant === "annual" ? ALL_GROUPS : VARIANT_GROUPS;
+// `variant` is fixed for the lifetime of an instance. scope "platform" edits the
+// groups outside the report form (always the main set); scope "report" edits the
+// report-form groups of `variant`.
+export function LabelsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
+  const platform = scope === "platform";
+  const storeVariant: ReportVariant = platform ? "annual" : variant;
+  const LEAVES = platform ? PLATFORM_LEAVES : VARIANT_LEAVES;
+  const GROUPS = platform ? PLATFORM_GROUPS : VARIANT_GROUPS;
+  const inScope = (group: string) => (platform ? !VARIANT_GROUP_SET.has(group) : VARIANT_GROUP_SET.has(group));
   const [values, setValues] = useState<Record<string, string>>(() => baseValues(LEAVES));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,7 +62,7 @@ export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/admin/settings/labels?variant=${variant}`);
+        const res = await fetch(`/api/admin/settings/labels?variant=${storeVariant}`);
         if (!res.ok) throw new Error("Failed to load labels");
         const data = await res.json();
         if (cancelled) return;
@@ -70,7 +78,7 @@ export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }
       }
     })();
     return () => { cancelled = true; };
-  }, [LEAVES, variant]);
+  }, [LEAVES, storeVariant]);
 
   const q = search.trim().toLowerCase();
   const modifiedCount = useMemo(
@@ -124,24 +132,31 @@ export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }
     if (leaf) setValue(path, leaf.base);
   };
 
-  async function save(overrides: Record<string, unknown>) {
+  // `mine` = this editor's own overrides (its groups only). The platform and report
+  // (annual) editors share one stored object, and the PUT replaces all of it, so the
+  // current stored value is read again here and only this scope's groups are replaced.
+  async function save(mine: Record<string, unknown>) {
     setSaving(true); setError(null); setSuccess(false);
     try {
+      const cur = await fetch(`/api/admin/settings/labels?variant=${storeVariant}`);
+      if (!cur.ok) { setError("Could not read the stored labels; nothing was saved."); return; }
+      const stored = ((await cur.json()).overrides ?? {}) as Record<string, unknown>;
+      const overrides = mergeScoped(stored, mine, inScope);
       const res = await fetch("/api/admin/settings/labels", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrides, variant }),
+        body: JSON.stringify({ overrides, variant: storeVariant }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data?.error ?? "Failed to save labels"); return; }
       setSuccess(true);
-      if (variant === "annual") {
+      if (storeVariant === "annual") {
         // Reload so the new main labels are re-injected and applied app-wide.
         setTimeout(() => window.location.reload(), 600);
       } else {
         // A variant copy only affects that report type's form: register it on
         // the client (never touch the main set) and stay on this variant.
-        registerLabelVariantOverrides(variant, overrides);
+        registerLabelVariantOverrides(storeVariant, overrides);
       }
     } catch {
       setError("Network error. Please try again.");
@@ -206,7 +221,7 @@ export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }
       {success && (
         <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
           <CheckCircle2 className="size-4 mt-0.5 shrink-0" />
-          <span>{variant === "annual" ? "Labels saved. Reloading to apply…" : "Labels saved."}</span>
+          <span>{storeVariant === "annual" ? "Labels saved. Reloading to apply…" : "Labels saved."}</span>
         </div>
       )}
 
@@ -229,6 +244,9 @@ export function LabelsEditor({ variant = "annual" }: { variant?: ReportVariant }
                   <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")} />
                   <span className="font-medium text-sm">{group}</span>
                   <span className="text-xs text-muted-foreground">({leaves.length})</span>
+                  {scope === "report" && variant === "annual" && PRODOC_SHARED_LABEL_GROUPS.has(group) && (
+                    <span className="text-xs text-muted-foreground italic">Also used in the project document.</span>
+                  )}
                   {groupModified > 0 && (
                     <span className="ml-auto text-xs rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">
                       {groupModified} modified

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { baseOptions, registerOptionVariantOverrides, resolveLockedItems, type OptionGroup } from "@/lib/options";
 import { LOCKED_STATUS_GROUPS } from "@/lib/report-status";
 import { OPTION_VARIANT_GROUPS, type ReportVariant } from "@/lib/report-variant";
+import { mergeScoped, type SettingsScope } from "@/components/admin/settings-scope";
 
 // One editable row. `uid` is a stable client-side id so React keys survive
 // reordering/removal (the value itself may change as the admin edits it).
@@ -22,9 +23,14 @@ interface Row {
 }
 
 const ALL_GROUP_KEYS = Object.keys(baseOptions);
-// Final reports and project updates only keep their own copy of the report-form
-// dropdowns; platform dropdowns always come from the main (annual) set.
+// Report forms keep their own copy of the report-form dropdowns per report type;
+// platform dropdowns always come from the main (annual) set. The two scopes are
+// edited in separate editors on the Settings page.
 const VARIANT_GROUP_KEYS = ALL_GROUP_KEYS.filter((k) => (OPTION_VARIANT_GROUPS as readonly string[]).includes(k));
+const PLATFORM_GROUP_KEYS = ALL_GROUP_KEYS.filter((k) => !(OPTION_VARIANT_GROUPS as readonly string[]).includes(k));
+// Final reports use two fixed work plan statuses (Completed / Not completed,
+// lib/workplan.ts), so the editable progress scale isn't listed for them.
+const FINAL_VARIANT_GROUP_KEYS = VARIANT_GROUP_KEYS.filter((k) => k !== "workplanStatus");
 
 // Monotonic client-side row ids — only ever used as React keys.
 let UID_SEQ = 0;
@@ -70,13 +76,16 @@ function isModified(groupKey: string, rows: Row[]): boolean {
 }
 
 // The parent remounts the editor (key={variant}) when the variant changes, so
-// `variant` is fixed for the lifetime of an instance.
-export function OptionsEditor({ variant = "annual" }: { variant?: ReportVariant }) {
-  // Final reports use two fixed work plan statuses (Completed / Not completed,
-  // lib/workplan.ts), so the editable progress scale isn't listed for them.
-  const GROUP_KEYS = variant === "annual"
-    ? ALL_GROUP_KEYS
-    : VARIANT_GROUP_KEYS.filter((k) => !(variant === "final" && k === "workplanStatus"));
+// `variant` is fixed for the lifetime of an instance. scope "platform" edits the
+// dropdowns outside the report form (always the main set); scope "report" edits
+// the report-form dropdowns of `variant`.
+export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
+  const platform = scope === "platform";
+  const storeVariant: ReportVariant = platform ? "annual" : variant;
+  // Module-level arrays, so the identity is stable across renders (effect deps below).
+  const GROUP_KEYS = platform
+    ? PLATFORM_GROUP_KEYS
+    : variant === "final" ? FINAL_VARIANT_GROUP_KEYS : VARIANT_GROUP_KEYS;
   const [groups, setGroups] = useState<Record<string, Row[]>>(() =>
     Object.fromEntries(GROUP_KEYS.map((k) => [k, baseRows(k)]))
   );
@@ -92,7 +101,7 @@ export function OptionsEditor({ variant = "annual" }: { variant?: ReportVariant 
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/admin/settings/options?variant=${variant}`);
+        const res = await fetch(`/api/admin/settings/options?variant=${storeVariant}`);
         if (!res.ok) throw new Error("Failed to load options");
         const data = await res.json();
         if (cancelled) return;
@@ -114,7 +123,7 @@ export function OptionsEditor({ variant = "annual" }: { variant?: ReportVariant 
       }
     })();
     return () => { cancelled = true; };
-  }, [GROUP_KEYS, variant]);
+  }, [GROUP_KEYS, storeVariant]);
 
   const q = search.trim().toLowerCase();
   const modifiedGroups = useMemo(
@@ -186,24 +195,34 @@ export function OptionsEditor({ variant = "annual" }: { variant?: ReportVariant 
     clearFeedback();
   }
 
-  async function save(overrides: Record<string, { items: unknown }>) {
+  // `mine` = this editor's own changed groups. The platform and report (annual)
+  // editors share one stored object and the PUT replaces all of it, so the current
+  // stored value is read again here: groups this editor lists are replaced by `mine`,
+  // every other stored group is kept (including the hidden "final" workplanStatus).
+  async function save(mine: Record<string, { items: unknown }>) {
     setSaving(true); setError(null); setSuccess(false);
     try {
+      const cur = await fetch(`/api/admin/settings/options?variant=${storeVariant}`);
+      if (!cur.ok) { setError("Could not read the stored options; nothing was saved."); return; }
+      const stored = ((await cur.json()).overrides ?? {}) as Record<string, { items: unknown }>;
+      // Groups this editor lists are replaced by `mine`; every other stored group is kept.
+      const listed = new Set(GROUP_KEYS);
+      const overrides = mergeScoped(stored, mine, (k) => listed.has(k));
       const res = await fetch("/api/admin/settings/options", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrides, variant }),
+        body: JSON.stringify({ overrides, variant: storeVariant }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError(data?.error ?? "Failed to save options"); return; }
       setSuccess(true);
-      if (variant === "annual") {
+      if (storeVariant === "annual") {
         // Reload so the new main options are re-injected and applied app-wide.
         setTimeout(() => window.location.reload(), 600);
       } else {
         // A variant copy only affects that report type's form: register it on
         // the client (never touch the main set) and stay on this variant.
-        registerOptionVariantOverrides(variant, overrides);
+        registerOptionVariantOverrides(storeVariant, overrides);
       }
     } catch {
       setError("Network error. Please try again.");
@@ -279,7 +298,7 @@ export function OptionsEditor({ variant = "annual" }: { variant?: ReportVariant 
       {success && (
         <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
           <CheckCircle2 className="size-4 mt-0.5 shrink-0" />
-          <span>{variant === "annual" ? "Options saved. Reloading to apply…" : "Options saved."}</span>
+          <span>{storeVariant === "annual" ? "Options saved. Reloading to apply…" : "Options saved."}</span>
         </div>
       )}
 

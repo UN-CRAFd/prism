@@ -9,6 +9,7 @@ import {
   defaultWordLimit, isVariantWordLimitKey, narrativeLimitKey,
 } from "@/lib/limits";
 import type { ReportVariant } from "@/lib/report-variant";
+import { mergeScoped, type SettingsScope } from "@/components/admin/settings-scope";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
 import { cn, LINK_CLASS } from "@/lib/utils";
 
@@ -23,18 +24,20 @@ interface Row { key: string; label: string; section: string }
 // Sections that only exist on project updates; not listed for final reports.
 const UPDATE_ONLY_SECTIONS = ["HACT", "Justification"];
 
-/** Whether a fixed limit is edited under this variant. Annual edits everything
- *  (the ProDoc limits are shared and only editable there); final reports and
- *  project updates only edit their own copy of the report-form limits. */
-function shownFor(variant: ReportVariant, key: string): boolean {
-  if (variant === "annual") return true;
+/** Whether a fixed limit is edited in this scope. "platform": the project document
+ *  limits (shared by every report type, always the main storage). "report": the
+ *  report / project-update limits of the chosen variant (annual, final or update). */
+function shownFor(scope: SettingsScope, variant: ReportVariant, key: string): boolean {
+  if (scope === "platform") return !isVariantWordLimitKey(key);
   if (!isVariantWordLimitKey(key)) return false;
   return variant !== "final" || !UPDATE_ONLY_SECTIONS.includes(WORD_LIMITS[key].section);
 }
 
 // The parent remounts the editor (key={variant}) when the variant changes, so
 // `variant` is fixed for the lifetime of an instance.
-export function WordLimitsEditor({ variant = "annual" }: { variant?: ReportVariant }) {
+export function WordLimitsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
+  const platform = scope === "platform";
+  const storeVariant: ReportVariant = platform ? "annual" : variant;
   const [questions, setQuestions] = useState<NarrativeQuestion[]>([]);
   // values: what is in the inputs (strings, for controlled inputs)
   const [values, setValues] = useState<Record<string, string>>({});
@@ -48,7 +51,7 @@ export function WordLimitsEditor({ variant = "annual" }: { variant?: ReportVaria
   // Every registered field plus the (admin-managed) ProDoc narrative questions.
   const rows: Row[] = useMemo(() => {
     const fixed = Object.entries(WORD_LIMITS)
-      .filter(([key]) => shownFor(variant, key))
+      .filter(([key]) => shownFor(scope, variant, key))
       .map(([key, def]) => ({ key, label: def.label, section: def.section }));
     const narratives = questions.map((q) => ({
       key: narrativeLimitKey(q.narrative_key),
@@ -56,22 +59,22 @@ export function WordLimitsEditor({ variant = "annual" }: { variant?: ReportVaria
       section: SECTION_PRODOC_NARRATIVES,
     }));
     return [...fixed, ...narratives];
-  }, [questions, variant]);
+  }, [questions, scope, variant]);
 
   useEffect(() => {
-    // Narrative-question limits are shared (ProDoc) and only edited under annual.
-    const narrativesReq: Promise<unknown> = variant === "annual"
+    // Narrative-question limits are ProDoc limits: only the platform scope lists them.
+    const narrativesReq: Promise<unknown> = platform
       ? fetch("/api/standard-narratives").then((r) => (r.ok ? r.json() : [])).catch(() => [])
       : Promise.resolve([]);
     Promise.all([
       narrativesReq,
-      fetch(`/api/admin/settings/word-limits?variant=${variant}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch(`/api/admin/settings/word-limits?variant=${storeVariant}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]).then(([qs, data]) => {
       const qList: NarrativeQuestion[] = Array.isArray(qs) ? qs : [];
       setQuestions(qList);
       const overrides = ((data as { overrides?: Record<string, number> }).overrides ?? {});
       const init: Record<string, string> = {};
-      const fixedKeys = Object.keys(WORD_LIMITS).filter((key) => shownFor(variant, key));
+      const fixedKeys = Object.keys(WORD_LIMITS).filter((key) => shownFor(scope, variant, key));
       for (const key of [...fixedKeys, ...qList.map((q) => narrativeLimitKey(q.narrative_key))]) {
         init[key] = String(overrides[key] ?? defaultWordLimit(key));
       }
@@ -79,7 +82,7 @@ export function WordLimitsEditor({ variant = "annual" }: { variant?: ReportVaria
       setSavedValues(init);
       setLoading(false);
     });
-  }, [variant]);
+  }, [scope, variant, platform, storeVariant]);
 
   const differsFromDefault = (key: string) => {
     const v = parseInt(values[key] ?? "", 10);
@@ -114,10 +117,29 @@ export function WordLimitsEditor({ variant = "annual" }: { variant?: ReportVaria
     }
 
     try {
+      // The platform and report (annual) editors share one stored object and the PUT
+      // replaces all of it, so read the current value again and replace only this
+      // scope's keys. Keys of the other scope are kept exactly as stored (and, for
+      // final / update, only report-form keys are sent: the server rejects shared ones).
+      const cur = await fetch(`/api/admin/settings/word-limits?variant=${storeVariant}`);
+      if (!cur.ok) { setSaveError("Could not read the stored limits; nothing was saved."); return; }
+      const stored = ((await cur.json()).overrides ?? {}) as Record<string, number>;
+      const mine = new Set(rows.map((r) => r.key));
+      const scopeKeys = (key: string) => (platform ? !isVariantWordLimitKey(key) : isVariantWordLimitKey(key));
+      const kept = Object.fromEntries(
+        Object.entries(stored).filter(([k]) => !scopeKeys(k) && (storeVariant === "annual" || isVariantWordLimitKey(k)))
+      );
+      // `kept` holds the other scope's keys; this scope's keys come from `limits`, but a
+      // key of this scope that is no longer listed (e.g. a deleted narrative question)
+      // is left as stored rather than silently dropped.
+      const orphans = Object.fromEntries(
+        Object.entries(stored).filter(([k]) => scopeKeys(k) && !mine.has(k) && (storeVariant === "annual" || isVariantWordLimitKey(k)))
+      );
+      const toSend = mergeScoped<number>({ ...kept, ...orphans }, limits, (k) => mine.has(k));
       const res = await fetch("/api/admin/settings/word-limits", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ limits, variant }),
+        body: JSON.stringify({ limits: toSend, variant: storeVariant }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

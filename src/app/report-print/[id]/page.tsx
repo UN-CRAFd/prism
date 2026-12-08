@@ -12,6 +12,7 @@ import { quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } fro
 import { reportVariant } from "@/lib/report-variant";
 import { useReportVariant } from "@/lib/use-report-variant";
 import { hiddenSectionsFor } from "@/lib/report-sections";
+import { formatIndicatorNumber } from "@/lib/numeric-input";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Report / project update print view. Renders the report sections as a styled A4 document.
@@ -843,16 +844,23 @@ export default function ReportPrintPage() {
         </Section>
 
         {/* ── Testimonials ── */}
-        <Section num={secNum("testimonials")} title={labels.sections.testimonials} error={sectionErrors["testimonials"]} hide={isHidden("testimonials")}>
+        {(() => {
+          const secNo = secNum("testimonials");
+          return (
+        <Section num={secNo} title={labels.sections.testimonials} error={sectionErrors["testimonials"]} hide={isHidden("testimonials")}>
           {(() => {
             if (!testimonials) return null;
             const leadership = testimonials.filter((t) => t.kind === "leadership" && (hasText(t.quote, t.person_name, t.person_title) || (t.photos?.length ?? 0) > 0));
             const ground = testimonials.filter((t) => t.kind === "ground" && (hasText(t.quote) || (t.photos?.length ?? 0) > 0));
             if (leadership.length === 0 && ground.length === 0) return <Empty />;
+            // Subsections number only what prints (7.1 / 7.2, or just 7.1).
+            let sub = 0;
+            const leadershipNo = leadership.length > 0 ? ++sub : 0;
+            const groundNo = ground.length > 0 ? ++sub : 0;
             return (
               <>
                 {leadership.length > 0 && (
-                  <SubSection title={labels.testimonials.leadershipHeading} first>
+                  <SubSection title={`${secNo}.${leadershipNo} ${labels.testimonials.leadershipHeading}`} first>
                     {leadership.map((t) => (
                       <div key={t.id} className="avoid-break" style={{ marginBottom: 12 }}>
                         <blockquote style={{ margin: 0, padding: "4px 0 4px 12px", borderLeft: `3px solid ${BRAND}`, fontSize: 12, fontStyle: "italic", overflowWrap: "anywhere" }}>
@@ -869,7 +877,7 @@ export default function ReportPrintPage() {
                   </SubSection>
                 )}
                 {ground.length > 0 && (
-                  <SubSection title={labels.testimonials.groundHeading.replace(/\s*\(optional\)\s*$/i, "")} first={leadership.length === 0}>
+                  <SubSection title={`${secNo}.${groundNo} ${labels.testimonials.groundHeading.replace(/\s*\(optional\)\s*$/i, "")}`} first={leadership.length === 0}>
                     {ground.map((t) => (
                       <div key={t.id} className="avoid-break" style={{ marginBottom: 12 }}>
                         <div style={{ fontSize: 11, overflowWrap: "anywhere" }}>{t.quote || "—"}</div>
@@ -882,6 +890,8 @@ export default function ReportPrintPage() {
             );
           })()}
         </Section>
+          );
+        })()}
 
         {/* ── Workplan ── */}
         <div className={isHidden("workplan") ? undefined : "wp-landscape"}>
@@ -1568,6 +1578,9 @@ const IND_TH: React.CSSProperties = { ...TH_STYLE, textAlign: "left", padding: "
 
 // Numeric cells wrap only at spaces, never mid-figure ("US$50 million" may still wrap).
 const NUM_CELL: React.CSSProperties = { overflowWrap: "normal", wordBreak: "keep-all" };
+// A right-aligned value next to a left-aligned year (or status) needs room so they never touch.
+const NUM_VALUE_CELL: React.CSSProperties = { ...NUM_CELL, paddingRight: 16 };
+const NUM_YEAR_CELL: React.CSSProperties = { ...NUM_CELL, paddingLeft: 16 };
 
 // Linked-result key → short form: "outcome:1" → "Outcome 1", "objective:1.4" → "Output 1.4".
 // A key that no longer matches the work plan numbering is shown as stored.
@@ -1619,11 +1632,11 @@ function IndicatorTable({
                   <div style={{ fontWeight: 600 }}>{r.indicator_name}</div>
                 </Td>
                 {/* Value and year in separate columns, empty left blank: copies into Excel as clean numbers. */}
-                <Td align="right" style={NUM_CELL}>{r.baseline_value ?? ""}</Td>
-                <Td style={NUM_CELL}>{r.baseline_year ?? ""}</Td>
-                <Td align="right" style={NUM_CELL}>{r.target_value ?? ""}</Td>
-                <Td style={NUM_CELL}>{r.target_year ?? ""}</Td>
-                <Td align="right" style={NUM_CELL}>{yearData?.achieved_value || "—"}</Td>
+                <Td align="right" style={NUM_VALUE_CELL}>{formatIndicatorNumber(r.baseline_value)}</Td>
+                <Td style={NUM_YEAR_CELL}>{r.baseline_year ?? ""}</Td>
+                <Td align="right" style={NUM_VALUE_CELL}>{formatIndicatorNumber(r.target_value)}</Td>
+                <Td style={NUM_YEAR_CELL}>{r.target_year ?? ""}</Td>
+                <Td align="right" style={NUM_VALUE_CELL}>{formatIndicatorNumber(yearData?.achieved_value) || "—"}</Td>
                 <Td>{yearData?.status ? statusLabel(yearData.status) : "—"}</Td>
                 <Td>
                   {yearData?.comment && (

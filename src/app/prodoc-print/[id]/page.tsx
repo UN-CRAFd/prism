@@ -11,6 +11,7 @@ import { quarterRange, quarterFromDate, groupQuartersByYear, resultOptions } fro
 import { toDisplayHtml } from "@/lib/richtext";
 import labels from "@/lib/labels";
 import { optionItems } from "@/lib/options";
+import { formatIndicatorNumber } from "@/lib/numeric-input";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Project Document print view. Renders the full prodoc as a styled A4 document
@@ -649,10 +650,10 @@ export default function ProdocPrintPage() {
                           {i.is_standard ? <PrintTag>Standard</PrintTag> : <PrintTag>Custom</PrintTag>}
                         </div>
                       </td>
-                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{i.baseline_value || "—"}</td>
-                      <td style={TD_STYLE}>{i.baseline_year ?? "—"}</td>
-                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{i.target_value || "—"}</td>
-                      <td style={TD_STYLE}>{i.target_year ?? "—"}</td>
+                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums", paddingRight: 16 }}>{formatIndicatorNumber(i.baseline_value) || "—"}</td>
+                      <td style={{ ...TD_STYLE, paddingLeft: 16 }}>{i.baseline_year ?? "—"}</td>
+                      <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums", paddingRight: 16 }}>{formatIndicatorNumber(i.target_value) || "—"}</td>
+                      <td style={{ ...TD_STYLE, paddingLeft: 16 }}>{i.target_year ?? "—"}</td>
                       <td style={TD_STYLE}>
                         {(i.linked_results ?? []).length > 0
                           ? (i.linked_results ?? []).map((k) => <div key={k} style={{ marginBottom: 2 }}>{linkLabel(k)}</div>)

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2, Search, RotateCcw, CheckCircle2, AlertCircle, ChevronRight,
-  Plus, Trash2, ArrowUp, ArrowDown,
+  Plus, Trash2, ArrowUp, ArrowDown, Check, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,12 @@ import { baseOptions, registerOptionVariantOverrides, resolveLockedItems, type O
 import { LOCKED_STATUS_GROUPS } from "@/lib/report-status";
 import { OPTION_VARIANT_GROUPS, type ReportVariant } from "@/lib/report-variant";
 import { mergeScoped, type SettingsScope } from "@/components/admin/settings-scope";
+import type { OrgSuggestion } from "@/lib/org-suggestions";
+import { findLikelyMatch, insertAlphabetical } from "@/lib/org-names";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+
+// The dropdown that gets the "new suggestions" review box (see lib/org-suggestions.ts).
+const ORG_KEY = "implementingOrganizations";
 
 // One editable row. `uid` is a stable client-side id so React keys survive
 // reordering/removal (the value itself may change as the admin edits it).
@@ -158,6 +164,63 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
     });
 
   const clearFeedback = () => { setSuccess(false); };
+
+  // ── New organization name suggestions (Implementing organizations only) ──
+  const showOrgReview = (GROUP_KEYS as readonly string[]).includes(ORG_KEY);
+  const [suggestions, setSuggestions] = useState<OrgSuggestion[]>([]);
+  const [suggestionEdits, setSuggestionEdits] = useState<Record<string, string>>({});
+  const [suggestionBusy, setSuggestionBusy] = useState<string | null>(null);
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showOrgReview) return;
+    let cancelled = false;
+    fetch("/api/admin/org-suggestions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (!cancelled && data?.suggestions) setSuggestions(data.suggestions); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [showOrgReview]);
+
+  // Arriving from the admin home queue (?open=implementingOrganizations): open and scroll to it.
+  useEffect(() => {
+    if (loading || !showOrgReview) return;
+    if (new URLSearchParams(window.location.search).get("open") !== ORG_KEY) return;
+    setOpenGroups((prev) => new Set(prev).add(ORG_KEY));
+    setTimeout(() => document.getElementById(`options-group-${ORG_KEY}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+  }, [loading, showOrgReview]);
+
+  async function reviewSuggestion(s: OrgSuggestion, action: "add" | "dismiss" | "match", target?: string) {
+    const name = (suggestionEdits[s.key] ?? s.name).trim();
+    if (action === "add" && !name) { setSuggestionError("Please enter a name."); return; }
+    setSuggestionBusy(s.key); setSuggestionError(null);
+    try {
+      const res = await fetch("/api/admin/org-suggestions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, original: s.name, name: action === "match" ? target : name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setSuggestionError(data?.error ?? "Request failed"); return; }
+      setSuggestions((prev) => prev.filter((x) => x.key !== s.key));
+      if (action === "add") {
+        // The server already saved the name in the list; mirror it here so a later
+        // "Save & apply" does not drop it.
+        const value = (data.value as string) ?? name;
+        setGroups((prev) => {
+          const rows = prev[ORG_KEY] ?? [];
+          if (rows.some((x) => x.value.trim().toLowerCase() === value.toLowerCase())) return prev;
+          // Same alphabetical position the server used; the rest of the list keeps its order.
+          const at = insertAlphabetical(rows, { uid: makeUid(), value, label: value, description: "" });
+          return { ...prev, [ORG_KEY]: at };
+        });
+      }
+    } catch {
+      setSuggestionError("Network error. Please try again.");
+    } finally {
+      setSuggestionBusy(null);
+    }
+  }
 
   function updateRow(groupKey: string, uid: string, patch: Partial<Row>) {
     setGroups((prev) => ({
@@ -315,8 +378,9 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
             const open = isOpen(key);
             const modified = isModified(key, rows);
             const locked = LOCKED_STATUS_GROUPS.includes(key);
+            const suggestionCount = key === ORG_KEY ? suggestions.length : 0;
             return (
-              <div key={key} className="rounded-lg border overflow-hidden">
+              <div key={key} id={`options-group-${key}`} className="rounded-lg border overflow-hidden scroll-mt-4">
                 <button
                   type="button"
                   onClick={() => toggle(key)}
@@ -325,9 +389,18 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
                   <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")} />
                   <span className="font-medium text-sm">{group.label}</span>
                   <span className="text-xs text-muted-foreground">({rows.length})</span>
-                  {modified && (
-                    <span className="ml-auto text-xs rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">
-                      modified
+                  {(modified || suggestionCount > 0) && (
+                    <span className="ml-auto flex items-center gap-2">
+                      {suggestionCount > 0 && (
+                        <span className="text-xs rounded-full bg-crafd-yellow-400 text-black font-medium px-2 py-0.5">
+                          {suggestionCount} new {suggestionCount === 1 ? "suggestion" : "suggestions"}
+                        </span>
+                      )}
+                      {modified && (
+                        <span className="text-xs rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">
+                          modified
+                        </span>
+                      )}
                     </span>
                   )}
                 </button>
@@ -335,6 +408,71 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
                 {open && (
                   <div className="border-t p-4 space-y-3 bg-muted/20">
                     <p className="text-xs text-muted-foreground">{group.description}</p>
+                    {suggestionCount > 0 && (
+                      <div className="rounded-lg border border-crafd-yellow-200 bg-crafd-yellow-100 p-3 space-y-2">
+                        <p className="text-sm font-medium">New suggestions</p>
+                        <p className="text-xs text-muted-foreground">
+                          Names typed into reports that are not in this list. Fix any typo, then add the name to the
+                          list (✓) or dismiss it (✗). Dismissing leaves the report data unchanged.
+                        </p>
+                        {suggestionError && <p className="text-xs text-destructive">{suggestionError}</p>}
+                        {suggestions.map((s) => (
+                          <div key={s.key} className="flex items-start gap-2 rounded-md bg-card border p-2">
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <Input
+                                value={suggestionEdits[s.key] ?? s.name}
+                                onChange={(e) => setSuggestionEdits((prev) => ({ ...prev, [s.key]: e.target.value }))}
+                                disabled={suggestionBusy === s.key}
+                                className="text-sm h-8"
+                              />
+                              <ul className="text-xs text-muted-foreground space-y-0.5">
+                                {s.usages.map((u) => <li key={u}>{u}</li>)}
+                              </ul>
+                              {(() => {
+                                const entries = (groups[ORG_KEY] ?? []).map((r) => r.value).filter(Boolean);
+                                const likely = findLikelyMatch(suggestionEdits[s.key] ?? s.name, entries);
+                                return (
+                                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                                    {likely && (
+                                      <span className="flex items-center gap-1.5 text-xs">
+                                        Did you mean: <span className="font-medium">{likely}</span>?
+                                        <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs"
+                                          disabled={suggestionBusy === s.key} onClick={() => reviewSuggestion(s, "match", likely)}>
+                                          Yes
+                                        </Button>
+                                      </span>
+                                    )}
+                                    <div className="w-56">
+                                      <SearchableSelect
+                                        optionKey=""
+                                        items={entries.map((v) => ({ value: v, label: v }))}
+                                        value=""
+                                        onChange={(v) => reviewSuggestion(s, "match", v)}
+                                        placeholder="Same as…"
+                                        disabled={suggestionBusy === s.key}
+                                        className="h-8"
+                                      />
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                            <Button
+                              type="button" size="sm" variant="outline" aria-label="Add to list" title="Add to list"
+                              disabled={suggestionBusy === s.key} onClick={() => reviewSuggestion(s, "add")}
+                            >
+                              {suggestionBusy === s.key ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4 text-green-700" />}
+                            </Button>
+                            <Button
+                              type="button" size="sm" variant="outline" aria-label="Dismiss" title="Dismiss"
+                              disabled={suggestionBusy === s.key} onClick={() => reviewSuggestion(s, "dismiss")}
+                            >
+                              <X className="size-4 text-red-700" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {locked && (
                       <p className="text-xs text-muted-foreground">
                         These statuses control who can edit. You can rename them, but not add or remove them.

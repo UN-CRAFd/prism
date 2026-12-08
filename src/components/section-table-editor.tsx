@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Download, Loader2, Plus, Trash2, X } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import { NoRowsEmptyState } from "@/components/report-editor/no-rows-empty-state";
 import { useReadOnly } from "@/components/ui/read-only-context";
@@ -41,7 +42,7 @@ import { wordCount } from "@/lib/word-count";
 // onSaveStateChange so the parent can render a single shared indicator.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type SectionFieldType = "input" | "textarea" | "select" | "multiselect" | "links" | "photo" | "testimonial-photos";
+export type SectionFieldType = "input" | "textarea" | "select" | "multiselect" | "searchable" | "links" | "photo" | "testimonial-photos";
 
 // A multiselect cell keeps its picks in the same plain TEXT column a single
 // select used, comma-joined — the convention `links` already follows here. That
@@ -74,6 +75,8 @@ export interface SectionField {
   type: SectionFieldType;
   placeholder?: string;
   options?: readonly string[];
+  // "searchable": options-registry key; the user picks from it or types a new name.
+  optionKey?: string;
   headClass?: string; // column width utility class
   // Word-limit key (lib/limits.ts): shows a "used/max words" counter under the textarea.
   limitKey?: string;
@@ -819,7 +822,7 @@ export function SectionTableEditor({
     const field = fields.find((f) => f.key === key);
     // Dropdown picks are discrete choices, so each one gets its own undo step
     // (a multiselect toggle is one step, the same as changing a select).
-    if (field?.type === "select" || field?.type === "multiselect") {
+    if (field?.type === "select" || field?.type === "multiselect" || field?.type === "searchable") {
       const row = rowsRef.current[i];
       const before = row.values[key];
       setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, values: { ...r.values, [key]: value }, dirty: true } : r)));
@@ -1047,6 +1050,15 @@ export function SectionTableEditor({
                       onChange={(next) => updateField(i, f.key, joinMulti(next))}
                       placeholder={f.placeholder ?? "Select"}
                     />
+                  ) : f.type === "searchable" ? (
+                    <SearchableSelect
+                      optionKey={f.optionKey ?? ""}
+                      value={row.values[f.key] ?? ""}
+                      onChange={(v) => updateField(i, f.key, v)}
+                      placeholder={f.placeholder}
+                      allowCustom
+                      searchPlaceholder="Search or type a new name."
+                    />
                   ) : f.type === "select" ? (
                     <Select value={row.values[f.key] || "none"} onValueChange={(v) => updateField(i, f.key, v === "none" ? "" : v)}>
                       <SelectTrigger className="w-full h-9 text-sm">
@@ -1148,7 +1160,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     emptyText: labels.partnerEditor.emptyPartnerships,
     noRows: { section: "partnerships", label: labels.partnerships.noRows, confirmedLabel: labels.partnerships.noRowsConfirmed },
     fields: [
-      { key: "partner_organization", header: labels.partnerships.columns.partnerOrganization, remark: labels.partnerships.remarks.partnerOrganization, type: "input", placeholder: labels.common.placeholders.organizationName, headClass: "w-[28%]", required: true },
+      { key: "partner_organization", header: labels.partnerships.columns.partnerOrganization, remark: labels.partnerships.remarks.partnerOrganization, type: "searchable", optionKey: "implementingOrganizations", placeholder: labels.common.placeholders.organizationName, headClass: "w-[28%]", required: true },
       { key: "result", header: labels.partnerships.columns.result, remark: labels.partnerships.remarks.result, type: "textarea", placeholder: labels.placeholders.partnershipResult, limitKey: "partnerships.result", required: true },
       { key: "links", header: labels.common.columns.links, remark: labels.partnerships.remarks.links, type: "links", placeholder: labels.common.placeholders.url, headClass: "w-64" },
     ],

@@ -157,12 +157,13 @@ export default function AdminHomePage() {
   const [prodocs, setProdocs] = useState<Report[]>([]);
   const [comments, setComments] = useState<AdminComment[]>([]);
   const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
+  const [orgSuggestionCount, setOrgSuggestionCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [greeting, setGreeting] = useState("Good day");
   const [today, setToday] = useState<Date | null>(null);
   const [org, setOrg] = useState("");
   // Pill filter for the Action queue (component state only; reload shows the normal view).
-  const [filter, setFilter] = useState<"review" | "due" | "feedback" | "comments" | null>(null);
+  const [filter, setFilter] = useState<"review" | "due" | "feedback" | "comments" | "organizations" | null>(null);
 
   useEffect(() => {
     // Client-only, to avoid a hydration mismatch.
@@ -211,6 +212,12 @@ export default function AdminHomePage() {
     fetch("/api/partner-feedback")
       .then((r) => (r.ok ? r.json() : null))
       .then((d: FeedbackEntry[] | null) => setFeedback(Array.isArray(d) ? d.filter((f) => f.seen_at === null) : []))
+      .catch(() => {});
+
+    // New organization names awaiting review (Settings › Implementing organizations); own fetch too.
+    fetch("/api/admin/org-suggestions")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { suggestions?: unknown[] } | null) => setOrgSuggestionCount(Array.isArray(d?.suggestions) ? d.suggestions.length : 0))
       .catch(() => {});
   }, []);
 
@@ -367,6 +374,21 @@ export default function AdminHomePage() {
       };
     });
 
+  // ── New organization names to review: one row, shown when there is at least one ──
+  const orgSuggestionRows: QueueRow[] =
+    orgSuggestionCount > 0
+      ? [{
+          key: "org-suggestions",
+          href: "/admin/settings?open=implementingOrganizations",
+          title: `Review new partner organizations (${orgSuggestionCount})`,
+          partner: "",
+          meta: "Settings › Implementing organizations",
+          pill: { label: `${orgSuggestionCount} new`, className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
+          action: "Review",
+          dot: "bg-crafd-yellow",
+        }]
+      : [];
+
   // Organisation filter applies to the queue rows only.
   const orgs = Array.from(
     new Set([...reviewRows, ...dueRows, ...activityRows, ...feedbackRows, ...openCommentRows].map((r) => r.partner).filter(Boolean))
@@ -382,6 +404,7 @@ export default function AdminHomePage() {
   const extraGroups = [
     { id: "feedback" as const, title: "New partner feedback", rows: feedbackRows.filter(inOrg) },
     { id: "comments" as const, title: "Open comments", rows: openCommentRows.filter(inOrg) },
+    { id: "organizations" as const, title: "New organization names", rows: orgSuggestionRows },
   ].filter((g) => !filter || g.id === filter);
   const allEmpty =
     groups.every((g) => g.rows.length === 0) && visibleActivity.length === 0 && extraGroups.every((g) => g.rows.length === 0);
@@ -390,13 +413,14 @@ export default function AdminHomePage() {
   const dueSoon = dueRows.length;
   const openComments = openCommentRows.length;
   const newFeedback = feedbackRows.length;
-  const attention = toReview + dueSoon + (newFeedback > 0 ? 1 : 0);
+  const attention = toReview + dueSoon + (newFeedback > 0 ? 1 : 0) + (orgSuggestionCount > 0 ? 1 : 0);
 
-  const pills: { label: string; value: number; red?: boolean; filter: "review" | "due" | "feedback" | "comments" }[] = [
+  const pills: { label: string; value: number; red?: boolean; filter: "review" | "due" | "feedback" | "comments" | "organizations" }[] = [
     { label: "To review", value: toReview, filter: "review" },
     { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue), filter: "due" },
     { label: "New partner feedback", value: newFeedback, filter: "feedback" },
     { label: "Open comments", value: openComments, filter: "comments" },
+    { label: "New organization names", value: orgSuggestionCount, filter: "organizations" },
   ];
 
   const portfolio = [

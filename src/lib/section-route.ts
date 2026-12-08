@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { requireSession, guardReport, guardRow } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { parseBody } from "@/lib/http";
+import { autoAddImplementingOrganization } from "@/lib/org-suggestions";
 
 // Factory for the repeatable "list of items under a report" sections
 // (key achievements, partnerships, results, lessons learned, external coverage).
@@ -29,6 +30,8 @@ export interface SectionConfig {
   /** reports column holding this section's "nothing to report" flag; cleared
    *  on POST, since a row now exists (see /api/report-no-rows). */
   noRowsColumn?: string;
+  /** Organization-name column: names an admin saves here join the implementingOrganizations list. */
+  orgNameField?: string;
 }
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
@@ -40,7 +43,7 @@ function assertIdent(name: string) {
 }
 
 export function makeSectionRoute(config: SectionConfig) {
-  const { table, fields, max, maxMessage, noRowsColumn } = config;
+  const { table, fields, max, maxMessage, noRowsColumn, orgNameField } = config;
   if (noRowsColumn) assertIdent(noRowsColumn);
   assertIdent(table);
   fields.forEach(assertIdent);
@@ -145,6 +148,7 @@ export function makeSectionRoute(config: SectionConfig) {
           [reportId]
         );
       }
+      if (orgNameField && session.role === "admin") await autoAddImplementingOrganization(body[orgNameField]);
       return NextResponse.json(rows[0], { status: 201 });
     } catch (err) {
       logger.error(`POST /api section (${table}) error:`, err);
@@ -177,6 +181,7 @@ export function makeSectionRoute(config: SectionConfig) {
         values
       );
       if (!rows.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      if (orgNameField && session.role === "admin") await autoAddImplementingOrganization(body[orgNameField]);
       return NextResponse.json(rows[0]);
     } catch (err) {
       logger.error(`PATCH /api section (${table}) error:`, err);

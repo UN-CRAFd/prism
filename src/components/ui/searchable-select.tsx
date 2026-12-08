@@ -14,6 +14,7 @@ import { useReadOnly } from "@/components/ui/read-only-context";
 
 export function SearchableSelect({
   optionKey,
+  items: itemsProp,
   value,
   onChange,
   placeholder = "Select",
@@ -24,6 +25,8 @@ export function SearchableSelect({
   className,
 }: {
   optionKey: string;
+  /** Use this list instead of the options registry (e.g. an editor's unsaved list). */
+  items?: { value: string; label: string }[];
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -36,7 +39,7 @@ export function SearchableSelect({
   const readOnly = useReadOnly();
   const isDisabled = disabled || readOnly;
 
-  const allItems = optionItems(optionKey);
+  const allItems = itemsProp ?? optionItems(optionKey);
   const items = exclude
     ? allItems.filter((it) => !exclude.includes(it.value))
     : allItems;

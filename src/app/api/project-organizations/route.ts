@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireSession, guardProject, guardProjectRow } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { autoAddImplementingOrganization } from "@/lib/org-suggestions";
 import { isPartnerEditable } from "@/lib/report-status";
 
 // Project organizations — participating and implementing orgs listed on a project.
@@ -106,6 +107,7 @@ export async function POST(req: NextRequest) {
        RETURNING *`,
       [projectId, name, type, nextOrder]
     );
+    if (session.role === "admin" && type === "implementing") await autoAddImplementingOrganization(name);
     return NextResponse.json(rows[0], { status: 201 });
   } catch (err) {
     logger.error("POST /api/project-organizations error:", err);
@@ -154,6 +156,7 @@ export async function PATCH(req: NextRequest) {
       [name, id]
     );
     if (!rows.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (session.role === "admin" && rows[0].type === "implementing") await autoAddImplementingOrganization(name);
     return NextResponse.json(rows[0]);
   } catch (err) {
     logger.error("PATCH /api/project-organizations error:", err);

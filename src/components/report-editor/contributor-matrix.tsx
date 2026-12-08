@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Loader2, Plus, Trash2 } from "lucide-react";
@@ -98,6 +99,7 @@ export interface ContributorMatrixConfig {
   masterEndpoint: string;           // project-scoped organisation endpoint (POST/PATCH)
   entityIdField: string;            // "transfer_partner_id" | "contributor_id"
   identityField: string;            // "organization_name" | "contributor_name"
+  identityOptionsKey?: string;      // pick the name from this options list (or type a new one) instead of free text
   typeField: string;                // "partner_type" | "funding_type"
   amountField: string;              // "amount_transferred" | "contribution_amount"
   activityField: string;            // "linked_activity_id" | "linked_activity_ids"
@@ -674,7 +676,21 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                     {/* Frozen: organisation identity (master, editable anytime) */}
                     <td style={tfz("org")} className={cn("px-2 py-1 border-r border-t bg-card transition-colors duration-700", freshId === row.entityId && "bg-crafd-yellow-100")}>
                       <div className="flex items-center gap-1">
-                        <Input value={state.name} onChange={(e) => updateMaster(row.entityId, { name: e.target.value })} placeholder={config.labels.identityPlaceholder} className="text-sm h-8 flex-1" />
+                        {config.identityOptionsKey ? (
+                          <div className="flex-1 min-w-0">
+                            <SearchableSelect
+                              optionKey={config.identityOptionsKey}
+                              value={state.name}
+                              onChange={(v) => updateMaster(row.entityId, { name: v })}
+                              placeholder={config.labels.identityPlaceholder}
+                              allowCustom
+                              searchPlaceholder="Search or type a new name."
+                              className="h-8"
+                            />
+                          </div>
+                        ) : (
+                          <Input value={state.name} onChange={(e) => updateMaster(row.entityId, { name: e.target.value })} placeholder={config.labels.identityPlaceholder} className="text-sm h-8 flex-1" />
+                        )}
                         <ItemComments section={config.section} itemId={row.entityId} />
                       </div>
                     </td>
@@ -805,6 +821,7 @@ export const TRANSFERS_MATRIX_CONFIG: ContributorMatrixConfig = {
   masterEndpoint: "/api/transfer-partners",
   entityIdField: "transfer_partner_id",
   identityField: "organization_name",
+  identityOptionsKey: "implementingOrganizations",
   typeField: "partner_type",
   amountField: "amount_transferred",
   activityField: "linked_activity_ids",

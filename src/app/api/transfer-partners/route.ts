@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireSession, guardProject, guardProjectRow } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { autoAddImplementingOrganization } from "@/lib/org-suggestions";
 
 // Master "transfer partner" records — the receiving organisation (name, website,
 // type), project-scoped. Created on the fly while a partner edits a report, and
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
         sortOrder,
       ]
     );
+    if (session.role === "admin") await autoAddImplementingOrganization(body.organization_name);
     return NextResponse.json(rows[0], { status: 201 });
   } catch (err) {
     logger.error("POST /api/transfer-partners error:", err);
@@ -91,6 +93,7 @@ export async function PATCH(req: NextRequest) {
       values
     );
     if (!rows.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (session.role === "admin" && "organization_name" in body) await autoAddImplementingOrganization(body.organization_name);
     return NextResponse.json(rows[0]);
   } catch (err) {
     logger.error("PATCH /api/transfer-partners error:", err);

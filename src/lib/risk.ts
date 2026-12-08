@@ -102,3 +102,37 @@ export function reportRiskLevelInputs(
     default:          return { likelihood: null, impact: null };
   }
 }
+
+// ── Updated mitigation on the report Risk tab (annual reports / project updates) ─
+// Whether the partner has to give (and sees) the updated mitigation:
+//   new risk (added in this report) → always
+//   happened                        → always
+//   changed                         → only when the updated likelihood × impact is High / Very high
+//   unchanged / not answered        → never
+// Text already stored for a risk where this is false is kept in the database, but neither shown nor counted.
+// Final reports have their own occurred Yes/No rule and do not use this.
+const HIGH_LEVELS: RiskLevelKey[] = ["high", "veryHigh"];
+
+export function mitigationRequired(
+  status: "unchanged" | "changed" | "happened" | null,
+  updatedLikelihood: number | null,
+  updatedImpact: number | null,
+  isNew: boolean,
+): boolean {
+  if (isNew) return true;
+  if (status === "happened") return true;
+  if (status === "changed") {
+    const level = computeRiskLevelKey(updatedLikelihood, updatedImpact);
+    return level != null && HIGH_LEVELS.includes(level);
+  }
+  return false;
+}
+
+/** SQL twin of the "changed" branch of mitigationRequired, generated from the same matrix so they cannot drift. */
+export function changedHighLevelSql(likelihoodCol = "updated_likelihood", impactCol = "updated_impact"): string {
+  const pairs: string[] = [];
+  RISK_MATRIX.forEach((row, l) => row.forEach((key, i) => {
+    if (HIGH_LEVELS.includes(key)) pairs.push(`(${l + 1},${i + 1})`);
+  }));
+  return `(${likelihoodCol}, ${impactCol}) IN (${pairs.join(",")})`;
+}

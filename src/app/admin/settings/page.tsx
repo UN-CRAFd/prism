@@ -2,26 +2,69 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound, Loader2, CheckCircle2, AlertCircle, Tag, List, Type, LayoutList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LabelsEditor } from "@/components/admin/labels-editor";
 import { OptionsEditor } from "@/components/admin/options-editor";
+import { usePendingController, reloadingAfterSave } from "@/components/admin/pending-edits";
+import { registerLabelVariantOverrides } from "@/lib/labels";
+import { registerOptionVariantOverrides } from "@/lib/options";
 import { WordLimitsEditor } from "@/components/admin/word-limits-editor";
 import { ReportSectionsEditor } from "@/components/admin/report-sections-editor";
 import { PASSWORD_RULES, passwordPolicyError } from "@/lib/password-policy";
-import { REPORT_VARIANTS, type ReportVariant } from "@/lib/report-variant";
+import { SETTINGS_TABS, PRODOC_ONLY_OPTION_GROUPS, type ReportVariant, type SettingsTab } from "@/lib/report-variant";
 import { cn } from "@/lib/utils";
 
 export default function AdminSettingsPage() {
   // Which report type's copy of the labels / options / word limits is edited.
-  const [variant, setVariant] = useState<ReportVariant>("annual");
-  // Label search carried across report types when opened from "Also found in".
-  const [labelSearch, setLabelSearch] = useState("");
-  const variantLabel = REPORT_VARIANTS.find((v) => v.value === variant)?.label ?? "";
-  const appliesTo = `Changes apply to ${variantLabel.toLowerCase()}s only`;
+  const [variant, setVariant] = useState<SettingsTab>("annual");
+  // Each tab's editors stay mounted once opened, so unsaved edits survive switching tabs; "Save & apply"
+  // saves the pending edits of every tab (see components/admin/pending-edits.tsx).
+  const [visited, setVisited] = useState<Set<SettingsTab>>(new Set<SettingsTab>(["annual"]));
+  const labelCtl = usePendingController("/api/admin/settings/labels", registerLabelVariantOverrides,
+    "Could not read the stored labels; nothing was saved.", "Failed to save labels");
+  const optionCtl = usePendingController("/api/admin/settings/options", registerOptionVariantOverrides,
+    "Could not read the stored options; nothing was saved.", "Failed to save options");
+  const pendingTotal = labelCtl.total + optionCtl.total;
+  // Leaving or reloading the page with unsaved edits: the browser asks first (not for the reload after a save).
+  useEffect(() => {
+    if (pendingTotal === 0) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (reloadingAfterSave.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pendingTotal]);
+  const tabPending = (tab: SettingsTab) => (labelCtl.counts[tab] ?? 0) + (optionCtl.counts[tab] ?? 0);
+  // The open tab is kept in the URL (?tab=), so the page that reloads after saving the main set comes back
+  // to it. Links such as /admin/settings?open=implementingOrganizations open the project document tab.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    const open = params.get("open");
+    const initial = SETTINGS_TABS.some((t) => t.value === tab) ? (tab as SettingsTab)
+      : open && PRODOC_ONLY_OPTION_GROUPS.includes(open) ? "prodoc" : null;
+    if (initial) { setVariant(initial); setVisited((prev) => new Set(prev).add(initial)); }
+  }, []);
+  const selectTab = (tab: SettingsTab) => {
+    setVariant(tab);
+    setVisited((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", tab);
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+  };
+  // Label search pushed to another tab when opened from "Also found in" (n changes on every click).
+  const [labelSeed, setLabelSeed] = useState<{ tab: SettingsTab; text: string; n: number } | undefined>(undefined);
+  const variantLabel = SETTINGS_TABS.find((v) => v.value === variant)?.label ?? "";
+  const isProdocTab = variant === "prodoc";
+  const appliesTo = isProdocTab
+    ? "Changes apply to the project document (items marked “Also used in the annual report” change it too)"
+    : `Changes apply to ${variantLabel.toLowerCase()}s only`;
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -159,7 +202,7 @@ export default function AdminSettingsPage() {
           <div className="border-b pb-2">
             <h2 className="t-heading-section">Platform settings</h2>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Wording, dropdowns and word limits used across the platform: admin pages, project document, home pages.
+              Wording and dropdowns used across the platform (admin pages, home pages, statuses). Everything for the project document (wording, dropdowns, word limits) is under Report forms › Project document.
             </p>
           </div>
 
@@ -195,25 +238,6 @@ export default function AdminSettingsPage() {
               </p>
               <OptionsEditor scope="platform" />
             </div>
-          </div>
-
-          {/* Word limits: project document only */}
-          <div className="rounded-xl border bg-card p-6">
-            <div className="flex items-center gap-3 mb-1">
-              <Type className="size-5 text-crafd-yellow-900 shrink-0" />
-              <h2 className="t-heading-section">Word limits</h2>
-              <span className="text-xs text-muted-foreground">Project document</span>
-            </div>
-            <p className="text-sm text-muted-foreground mb-1">
-              Set the maximum number of words for each free-text field in the project document. These limits
-              are shared by all report types. Narrative questions added later default to 500 words.
-            </p>
-            <p className="text-sm text-muted-foreground mb-6">
-              <span className="font-medium">Note:</span> Lowering a limit does not change existing
-              text. Over-limit text is flagged in the editor and must be shortened before the
-              section counts as complete (and before submitting).
-            </p>
-            <WordLimitsEditor scope="platform" />
           </div>
         </section>
 
@@ -253,7 +277,7 @@ export default function AdminSettingsPage() {
               aria-labelledby="settings-variant-label"
               className="inline-flex rounded-lg border bg-card p-1"
             >
-              {REPORT_VARIANTS.map((v) => {
+              {SETTINGS_TABS.map((v) => {
                 const active = v.value === variant;
                 return (
                   <button
@@ -261,7 +285,7 @@ export default function AdminSettingsPage() {
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    onClick={() => { setLabelSearch(""); setVariant(v.value); }}
+                    onClick={() => selectTab(v.value)}
                     className={cn(
                       "rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer",
                       active
@@ -270,6 +294,16 @@ export default function AdminSettingsPage() {
                     )}
                   >
                     {v.label}
+                    {tabPending(v.value) > 0 && (
+                      <span
+                        className="ml-1.5 inline-flex items-center gap-1 align-middle text-xs"
+                        title={`${tabPending(v.value)} unsaved ${tabPending(v.value) === 1 ? "change" : "changes"}`}
+                      >
+                        <span className="size-2 rounded-full bg-crafd-yellow-400" aria-hidden />
+                        <span className={active ? "text-white" : "text-crafd-grey-800"}>{tabPending(v.value)}</span>
+                        <span className="sr-only">unsaved</span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -285,19 +319,25 @@ export default function AdminSettingsPage() {
                 <span className="text-xs text-muted-foreground">{variantLabel}</span>
               </div>
               <p className="text-sm text-muted-foreground mb-6">
-                Override the wording of the report form (field names, headings, instructions, placeholders).
+                {isProdocTab
+                  ? "Override the wording of the project document (field names, headings, instructions, placeholders)."
+                  : "Override the wording of the report form (field names, headings, instructions, placeholders)."}
                 {" "}{appliesTo}, from the next page load. Leave a field untouched to keep the default.
                 Use <span className="font-medium">Reset</span> to restore a single default or{" "}
-                <span className="font-medium">Reset all</span> to clear every override for {variantLabel.toLowerCase()}s.
-                {variant === "annual" && " Groups marked “Also used in the project document” are shared with it."}
+                <span className="font-medium">Reset all</span> to clear every override listed here.
+                {variant === "annual" && " Labels marked “Also used in the project document” are shared with it."}
               </p>
-              <LabelsEditor
-                key={variant}
-                scope="report"
-                variant={variant}
-                initialSearch={labelSearch}
-                onOpenVariant={(v, s) => { setLabelSearch(s); setVariant(v); }}
-              />
+              {SETTINGS_TABS.filter((t) => visited.has(t.value)).map((t) => (
+                <div key={t.value} hidden={t.value !== variant}>
+                  <LabelsEditor
+                    scope={t.value === "prodoc" ? "prodoc" : "report"}
+                    variant={t.value === "prodoc" ? "annual" : t.value}
+                    controller={labelCtl}
+                    seed={labelSeed}
+                    onOpenVariant={(v, s) => { selectTab(v); setLabelSeed({ tab: v, text: s, n: (labelSeed?.n ?? 0) + 1 }); }}
+                  />
+                </div>
+              ))}
             </div>
 
             <div className="rounded-xl border bg-card p-6">
@@ -307,17 +347,25 @@ export default function AdminSettingsPage() {
                 <span className="text-xs text-muted-foreground">{variantLabel}</span>
               </div>
               <p className="text-sm text-muted-foreground mb-6">
-                Add, edit, reorder, or remove the choices in the report form&apos;s dropdowns.
+                Add, edit, reorder, or remove the choices in the {isProdocTab ? "project document" : "report form"}&apos;s dropdowns.
                 {" "}{appliesTo}, from the next page load. Renaming an option does not change values
                 already saved on existing records. Use{" "}
                 <span className="font-medium">Reset to default</span> on a dropdown or{" "}
-                <span className="font-medium">Reset all</span> to restore the originals for {variantLabel.toLowerCase()}s.
+                <span className="font-medium">Reset all</span> to restore the originals listed here.
               </p>
-              <OptionsEditor key={variant} scope="report" variant={variant} />
+              {SETTINGS_TABS.filter((t) => visited.has(t.value)).map((t) => (
+                <div key={t.value} hidden={t.value !== variant}>
+                  <OptionsEditor
+                    scope={t.value === "prodoc" ? "prodoc" : "report"}
+                    variant={t.value === "prodoc" ? "annual" : t.value}
+                    controller={optionCtl}
+                  />
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Word limits */}
+          {/* Word limits: per report type; the Project document tab holds the project document's limits */}
           <div className="rounded-xl border bg-card p-6">
             <div className="flex items-center gap-3 mb-1">
               <Type className="size-5 text-crafd-yellow-900 shrink-0" />
@@ -325,15 +373,18 @@ export default function AdminSettingsPage() {
               <span className="text-xs text-muted-foreground">{variantLabel}</span>
             </div>
             <p className="text-sm text-muted-foreground mb-1">
-              Set the maximum number of words for each free-text field in {variantLabel.toLowerCase()}s.
-              {" "}{appliesTo}. The project document limits are edited under Platform settings.
+              {isProdocTab
+                ? "Set the maximum number of words for each free-text field in the project document. These limits are shared by all report types. Narrative questions added later default to 500 words."
+                : <>Set the maximum number of words for each free-text field in {variantLabel.toLowerCase()}s. {appliesTo}. The project document limits are on the Project document tab.</>}
             </p>
             <p className="text-sm text-muted-foreground mb-6">
               <span className="font-medium">Note:</span> Lowering a limit does not change existing
               text. Over-limit text is flagged in the editor and must be shortened before the
               section counts as complete (and before submitting).
             </p>
-            <WordLimitsEditor key={variant} scope="report" variant={variant} />
+            {isProdocTab
+              ? <WordLimitsEditor key="prodoc" scope="prodoc" />
+              : <WordLimitsEditor key={variant} scope="report" variant={variant as ReportVariant} />}
           </div>
         </section>
       </div>

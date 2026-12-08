@@ -11,8 +11,9 @@ import { cn } from "@/lib/utils";
 import {
   baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, setNested, type LabelLeaf,
 } from "@/lib/labels";
-import { LABEL_VARIANT_GROUPS, REPORT_VARIANTS, type ReportVariant } from "@/lib/report-variant";
-import { mergeScoped, PRODOC_SHARED_LABEL_GROUPS, type SettingsScope } from "@/components/admin/settings-scope";
+import { LABEL_VARIANT_GROUPS, SETTINGS_TABS, labelAppliesToVariant, labelAudience, type ReportVariant, type SettingsTab } from "@/lib/report-variant";
+import { mergeLeaves, patchLeaves, type SettingsScope } from "@/components/admin/settings-scope";
+import { unsavedText, type PendingController } from "@/components/admin/pending-edits";
 
 // All editable label leaves (dot paths), computed once from the compiled-in
 // defaults. Overrides only ever change these same leaves.
@@ -23,11 +24,12 @@ const groupOf = (l: LabelLeaf) => l.path.split(".")[0];
 // Report forms keep their own copy of the report-form groups per report type; every
 // other group (platform) always comes from the main (annual) set. The two scopes are
 // edited in separate editors on the Settings page.
-const VARIANT_GROUP_SET = new Set<string>(LABEL_VARIANT_GROUPS);
-const VARIANT_LEAVES = ALL_LEAVES.filter((l) => VARIANT_GROUP_SET.has(groupOf(l)));
-const PLATFORM_LEAVES = ALL_LEAVES.filter((l) => !VARIANT_GROUP_SET.has(groupOf(l)));
-const VARIANT_GROUPS = Array.from(new Set(VARIANT_LEAVES.map(groupOf)));
+// A third scope, "prodoc", edits the labels the project document reads (also the main set).
+const PLATFORM_LEAVES = ALL_LEAVES.filter((l) => labelAudience(l.path) === "platform");
 const PLATFORM_GROUPS = Array.from(new Set(PLATFORM_LEAVES.map(groupOf)));
+// Leaves one Settings tab lists (report tab or project document tab).
+const leavesForTab = (tab: SettingsTab) => ALL_LEAVES.filter((l) => labelAudience(l.path) !== "platform" && labelAppliesToVariant(l.path, tab));
+const storeVariantOf = (tab: SettingsTab): ReportVariant => (tab === "prodoc" ? "annual" : tab);
 
 function baseValues(leaves: LabelLeaf[]): Record<string, string> {
   return Object.fromEntries(leaves.map((l) => [l.path, l.base]));
@@ -41,27 +43,42 @@ function toArray(value: string): string[] {
 
 // The parent remounts the editor (key={variant}) when the variant changes, so
 // `variant` is fixed for the lifetime of an instance. scope "platform" edits the
-// groups outside the report form (always the main set); scope "report" edits the
-// report-form groups of `variant`.
+// groups outside the report form and the project document (always the main set); scope
+// "report" edits the report-form groups of `variant`; scope "prodoc" edits what the
+// project document reads (the main set too: it saves exactly where the annual report does).
 export function LabelsEditor({
   variant = "annual",
   scope,
   initialSearch = "",
   onOpenVariant,
+  controller,
+  seed,
 }: {
   variant?: ReportVariant;
   scope: SettingsScope;
   /** Search text to start with — carried over when switching report type from a match below. */
   initialSearch?: string;
   /** Report scope: switch the page to another report type, keeping the search. */
-  onOpenVariant?: (variant: ReportVariant, search: string) => void;
+  onOpenVariant?: (tab: SettingsTab, search: string) => void;
+  /** Settings tabs: shared pending-edits controller. All tabs stay mounted; "Save & apply" saves every tab's edits. */
+  controller?: PendingController;
+  /** Search text pushed from "Also found in" in another tab (`n` changes on every click). */
+  seed?: { tab: SettingsTab; text: string; n: number };
 }) {
   const platform = scope === "platform";
-  const storeVariant: ReportVariant = platform ? "annual" : variant;
-  const LEAVES = platform ? PLATFORM_LEAVES : VARIANT_LEAVES;
-  const GROUPS = platform ? PLATFORM_GROUPS : VARIANT_GROUPS;
-  const inScope = (group: string) => (platform ? !VARIANT_GROUP_SET.has(group) : VARIANT_GROUP_SET.has(group));
+  const tab: SettingsTab = scope === "prodoc" ? "prodoc" : variant;
+  const storeVariant: ReportVariant = platform ? "annual" : storeVariantOf(tab);
+  // Keys that don't apply to this tab (other report types, or the project document / report
+  // forms only) are left out everywhere: list, search, group counts, "modified" count.
+  const LEAVES = useMemo(() => (platform ? PLATFORM_LEAVES : leavesForTab(tab)), [platform, tab]);
+  const GROUPS = useMemo(
+    () => (platform ? PLATFORM_GROUPS : Array.from(new Set(LEAVES.map(groupOf)))),
+    [platform, LEAVES]
+  );
+  const ownedPaths = useMemo(() => new Set(LEAVES.map((l) => l.path)), [LEAVES]);
   const [values, setValues] = useState<Record<string, string>>(() => baseValues(LEAVES));
+  // The values as last loaded / saved: what "unsaved" is measured against.
+  const [savedValues, setSavedValues] = useState<Record<string, string>>(() => baseValues(LEAVES));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +100,7 @@ export function LabelsEditor({
           if (leaf.path in next) next[leaf.path] = leaf.base;
         }
         setValues(next);
+        setSavedValues(next);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load labels");
       } finally {
@@ -99,14 +117,14 @@ export function LabelsEditor({
   // are checked too (their stored overrides only — defaults are shared) and
   // listed with a link that opens them with the same search.
   const crossVariant = !platform && !!onOpenVariant;
-  const [otherOverrides, setOtherOverrides] = useState<Partial<Record<ReportVariant, Record<string, string>>> | null>(null);
+  const [otherOverrides, setOtherOverrides] = useState<Partial<Record<SettingsTab, Record<string, string>>> | null>(null);
   const wantOthers = crossVariant && q !== "" && otherOverrides === null;
   useEffect(() => {
     if (!wantOthers) return;
     let cancelled = false;
     Promise.all(
-      REPORT_VARIANTS.filter((v) => v.value !== storeVariant).map(async (v) => {
-        const res = await fetch(`/api/admin/settings/labels?variant=${v.value}`);
+      SETTINGS_TABS.filter((v) => v.value !== tab).map(async (v) => {
+        const res = await fetch(`/api/admin/settings/labels?variant=${storeVariantOf(v.value)}`);
         if (!res.ok) return [v.value, {}] as const;
         const data = await res.json();
         const flat: Record<string, string> = {};
@@ -117,17 +135,26 @@ export function LabelsEditor({
       .then((entries) => { if (!cancelled) setOtherOverrides(Object.fromEntries(entries)); })
       .catch(() => { if (!cancelled) setOtherOverrides({}); });
     return () => { cancelled = true; };
-  }, [wantOthers, storeVariant]);
+  }, [wantOthers, tab]);
   const otherMatches = useMemo(() => {
     if (!crossVariant || !q || !otherOverrides) return [];
-    return REPORT_VARIANTS.filter((v) => v.value !== storeVariant)
+    return SETTINGS_TABS.filter((v) => v.value !== tab)
       .map((v) => {
         const flat = otherOverrides[v.value] ?? {};
-        const count = LEAVES.filter((l) => (flat[l.path] ?? "").toLowerCase().includes(q)).length;
+        // Each other tab searches its OWN applicable keys and its own stored values. A key this tab
+        // doesn't list (e.g. tabInstructions.riskFinal while on Project update) is matched like it
+        // would be there: by key, default text or stored text. A key this tab lists too is only
+        // counted when the other tab's stored text differs (the default text is already shown here).
+        const count = leavesForTab(v.value).filter((l) => {
+          const own = (flat[l.path] ?? "").toLowerCase();
+          if (own.includes(q)) return true;
+          if (ownedPaths.has(l.path)) return false;
+          return l.path.toLowerCase().includes(q) || (flat[l.path] ?? l.base).toLowerCase().includes(q);
+        }).length;
         return { ...v, count };
       })
       .filter((v) => v.count > 0);
-  }, [crossVariant, q, otherOverrides, storeVariant, LEAVES]);
+  }, [crossVariant, q, otherOverrides, tab, ownedPaths]);
   const modifiedCount = useMemo(
     () => LEAVES.reduce((n, l) => (values[l.path] !== l.base ? n + 1 : n), 0),
     [values, LEAVES]
@@ -179,16 +206,17 @@ export function LabelsEditor({
     if (leaf) setValue(path, leaf.base);
   };
 
-  // `mine` = this editor's own overrides (its groups only). The platform and report
-  // (annual) editors share one stored object, and the PUT replaces all of it, so the
-  // current stored value is read again here and only this scope's groups are replaced.
+  // `mine` = this editor's own overrides (the labels it lists only). The platform, report
+  // (annual) and project document editors share one stored object, and the PUT replaces all
+  // of it, so the current stored value is read again here and only the labels this editor
+  // lists are replaced; every other stored label (hidden ones too) is kept as is.
   async function save(mine: Record<string, unknown>) {
     setSaving(true); setError(null); setSuccess(false);
     try {
       const cur = await fetch(`/api/admin/settings/labels?variant=${storeVariant}`);
       if (!cur.ok) { setError("Could not read the stored labels; nothing was saved."); return; }
       const stored = ((await cur.json()).overrides ?? {}) as Record<string, unknown>;
-      const overrides = mergeScoped(stored, mine, inScope);
+      const overrides = mergeLeaves(stored, mine, (path) => ownedPaths.has(path));
       const res = await fetch("/api/admin/settings/labels", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -224,8 +252,54 @@ export function LabelsEditor({
 
   const handleResetAll = () => {
     setValues(baseValues(LEAVES));
+    // Platform editor: saved at once, as before. Settings tabs: only this tab goes back to the defaults,
+    // as an unsaved change that "Save & apply" saves together with the other tabs' edits.
+    if (controller) { setSuccess(false); return; }
     save({});
   };
+
+  // ── Pending edits across the Settings tabs ──
+  const unsavedPaths = useMemo(
+    () => LEAVES.filter((l) => values[l.path] !== savedValues[l.path]).map((l) => l.path),
+    [LEAVES, values, savedValues]
+  );
+  const latest = useRef({ values, savedValues, unsavedPaths });
+  latest.current = { values, savedValues, unsavedPaths };
+  useEffect(() => { controller?.report(tab, unsavedPaths.length); }, [controller, tab, unsavedPaths.length]);
+  useEffect(() => {
+    if (!controller) return;
+    return controller.register(tab, {
+      count: () => latest.current.unsavedPaths.length,
+      collect: () => {
+        // Only the labels edited in this tab are written (back to the default = override removed).
+        const changes: Record<string, unknown> = {};
+        for (const path of latest.current.unsavedPaths) {
+          const leaf = LEAF_BY_PATH.get(path);
+          if (!leaf) continue;
+          const val = latest.current.values[path];
+          changes[path] = val === leaf.base ? undefined : leaf.kind === "array" ? toArray(val) : val;
+        }
+        return { parts: [{ store: storeVariant, apply: (stored) => patchLeaves(stored, changes) }] };
+      },
+      markSaved: () => setSavedValues(latest.current.values),
+    });
+  }, [controller, tab, storeVariant]);
+  useEffect(() => {
+    if (controller && seed && seed.tab === tab) setSearch(seed.text);
+  }, [seed?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function saveAllTabs() {
+    if (!controller) return;
+    setSaving(true); setError(null); setSuccess(false);
+    try {
+      const err = await controller.saveAll();
+      if (err) setError(err); else setSuccess(true);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -253,7 +327,12 @@ export function LabelsEditor({
         <Button variant="outline" size="sm" onClick={handleResetAll} disabled={saving || modifiedCount === 0}>
           <RotateCcw className="size-4 mr-1.5" /> Reset all
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={saving}>
+        {controller && controller.total > 0 && (
+          <span className="text-xs font-medium text-crafd-yellow-900">
+            {unsavedText(controller.total, controller.tabsWithChanges)}
+          </span>
+        )}
+        <Button size="sm" onClick={controller ? saveAllTabs : handleSave} disabled={saving || (!!controller && controller.total === 0)}>
           {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
           Save &amp; apply
         </Button>
@@ -309,9 +388,6 @@ export function LabelsEditor({
                   <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")} />
                   <span className="font-medium text-sm">{group}</span>
                   <span className="text-xs text-muted-foreground">({leaves.length})</span>
-                  {scope === "report" && variant === "annual" && PRODOC_SHARED_LABEL_GROUPS.has(group) && (
-                    <span className="text-xs text-muted-foreground italic">Also used in the project document.</span>
-                  )}
                   {groupModified > 0 && (
                     <span className="ml-auto text-xs rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">
                       {groupModified} modified
@@ -355,6 +431,15 @@ export function LabelsEditor({
                               onChange={(e) => setValue(leaf.path, e.target.value)}
                               className="text-sm"
                             />
+                          )}
+                          {labelAudience(leaf.path) === "both" && (tab === "annual" || tab === "prodoc") && (
+                            <p className="mt-1 text-xs text-muted-foreground italic">
+                              {tab !== "prodoc"
+                                ? "Also used in the project document."
+                                : (LABEL_VARIANT_GROUPS as readonly string[]).includes(leaf.path.split(".")[0])
+                                  ? "Also used in the annual report."
+                                  : "Also used in the reports."}
+                            </p>
                           )}
                           {leaf.path.startsWith("tabInstructions.") && (
                             <p className="mt-1 text-xs text-muted-foreground">Use **bold** and [link text](https://…) for formatting.</p>

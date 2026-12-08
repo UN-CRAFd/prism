@@ -11,7 +11,32 @@ import {
 import type { ReportVariant } from "@/lib/report-variant";
 import { mergeScoped, type SettingsScope } from "@/components/admin/settings-scope";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
+import { baseLabels, flattenLabelLeaves } from "@/lib/labels";
 import { cn, LINK_CLASS } from "@/lib/utils";
+
+// Word-limit key → the label (dot path) the form shows for that field. Fields without a label of
+// their own keep the name registered in lib/limits.ts.
+const WORD_LIMIT_LABEL_PATHS: Record<string, string> = {
+  "prodoc.project_title": "generalInfo.fields.projectTitle",
+  "prodoc.description": "generalInfo.fields.description",
+  "key_achievements.achievement": "keyAchievements.columns.achievement",
+  "key_achievements.significance": "keyAchievements.columns.significance",
+  "partnerships.result": "partnerships.columns.result",
+  "results.context": "results.columns.context",
+  "results.data_driven_decision": "results.columns.dataDrivenDecision",
+  "results.resulting_impact": "results.columns.resultingImpact",
+  "lessons_learned.lesson_learned": "lessons.columns.lessonLearned",
+  "lessons_learned.adjustment_informed": "lessons.columns.adjustmentInformed",
+  "external_coverage.description": "externalCoverage.columns.description",
+  "external_coverage.reach_indicator": "externalCoverage.columns.reachIndicator",
+  "indicator_data.comment": "indicators.columns.comment",
+  "risk_management.risk_description": "risk.columns.riskDescription",
+  "risk_management.updated_mitigation": "risk.columns.updatedMitigation",
+  "testimonials.leadership_quote": "testimonials.leadershipHeading",
+};
+const baseLabelText: Record<string, string> = Object.fromEntries(
+  flattenLabelLeaves(baseLabels).map((l) => [l.path, l.base])
+);
 
 interface NarrativeQuestion {
   id: number;
@@ -28,7 +53,7 @@ const UPDATE_ONLY_SECTIONS = ["HACT", "Justification"];
  *  limits (shared by every report type, always the main storage). "report": the
  *  report / project-update limits of the chosen variant (annual, final or update). */
 function shownFor(scope: SettingsScope, variant: ReportVariant, key: string): boolean {
-  if (scope === "platform") return !isVariantWordLimitKey(key);
+  if (scope !== "report") return !isVariantWordLimitKey(key);
   if (!isVariantWordLimitKey(key)) return false;
   return variant !== "final" || !UPDATE_ONLY_SECTIONS.includes(WORD_LIMITS[key].section);
 }
@@ -36,8 +61,17 @@ function shownFor(scope: SettingsScope, variant: ReportVariant, key: string): bo
 // The parent remounts the editor (key={variant}) when the variant changes, so
 // `variant` is fixed for the lifetime of an instance.
 export function WordLimitsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
-  const platform = scope === "platform";
+  const platform = scope !== "report"; // "platform" / "prodoc": the project document limits (main set)
   const storeVariant: ReportVariant = platform ? "annual" : variant;
+  // Row labels follow the CURRENT labels (this tab's copy: defaults + stored overrides).
+  const [labelOverrides, setLabelOverrides] = useState<Record<string, string>>({});
+  const rowLabelOf = (key: string, fallback: string): string => {
+    const path = WORD_LIMIT_LABEL_PATHS[key];
+    if (!path) return fallback;
+    const text = labelOverrides[path] ?? baseLabelText[path];
+    if (!text) return fallback;
+    return key === "risk_management.risk_description" ? `${text} (new risks)` : text;
+  };
   const [questions, setQuestions] = useState<NarrativeQuestion[]>([]);
   // values: what is in the inputs (strings, for controlled inputs)
   const [values, setValues] = useState<Record<string, string>>({});
@@ -52,14 +86,15 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
   const rows: Row[] = useMemo(() => {
     const fixed = Object.entries(WORD_LIMITS)
       .filter(([key]) => shownFor(scope, variant, key))
-      .map(([key, def]) => ({ key, label: def.label, section: def.section }));
+      .map(([key, def]) => ({ key, label: rowLabelOf(key, def.label), section: def.section }));
     const narratives = questions.map((q) => ({
       key: narrativeLimitKey(q.narrative_key),
       label: q.label,
       section: SECTION_PRODOC_NARRATIVES,
     }));
     return [...fixed, ...narratives];
-  }, [questions, scope, variant]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questions, scope, variant, labelOverrides]);
 
   useEffect(() => {
     // Narrative-question limits are ProDoc limits: only the platform scope lists them.
@@ -69,7 +104,11 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
     Promise.all([
       narrativesReq,
       fetch(`/api/admin/settings/word-limits?variant=${storeVariant}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-    ]).then(([qs, data]) => {
+      fetch(`/api/admin/settings/labels?variant=${storeVariant}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]).then(([qs, data, labelData]) => {
+      const flat: Record<string, string> = {};
+      for (const leaf of flattenLabelLeaves((labelData as { overrides?: unknown }).overrides ?? {})) flat[leaf.path] = leaf.base;
+      setLabelOverrides(flat);
       const qList: NarrativeQuestion[] = Array.isArray(qs) ? qs : [];
       setQuestions(qList);
       const overrides = ((data as { overrides?: Record<string, number> }).overrides ?? {});

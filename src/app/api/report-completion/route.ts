@@ -8,6 +8,7 @@ import { getWordLimits } from "@/lib/word-limits";
 import { wordCount } from "@/lib/word-count";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { hasModule } from "@/lib/update-modules";
+import { changedHighLevelSql } from "@/lib/risk";
 import { reportVariant } from "@/lib/report-variant";
 import { hiddenSectionsFor } from "@/lib/report-sections";
 import { getHiddenReportSections } from "@/lib/section-settings";
@@ -111,7 +112,8 @@ export async function GET(req: NextRequest) {
       //     updated likelihood + impact and mitigation entered;
       //   • carried over: it answered "Since the last report, this risk…" (risk_status) —
       //       unchanged → complete (values are copied from the previous report);
-      //       changed   → updated likelihood + impact + mitigation entered;
+      //       changed   → updated likelihood + impact entered, plus a mitigation only when the
+      //                   resulting level is High / Very high (mitigationRequired in lib/risk.ts);
       //       happened  → updated impact + a mitigation (what happened / what was done).
       // Uses updated_* (not the approved ProDoc columns). No status yet = incomplete.
       // A final report asks no updated assessment, only "Did this risk occur?":
@@ -139,7 +141,8 @@ export async function GET(req: NextRequest) {
                      AND EXISTS (SELECT 1 FROM reporting_platform.risk_categories rc WHERE rc.risk_id = risk_management.id)
                      AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
                   OR risk_status = 'unchanged'
-                  OR (risk_status = 'changed' AND updated_likelihood IS NOT NULL AND updated_impact IS NOT NULL AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
+                  OR (risk_status = 'changed' AND updated_likelihood IS NOT NULL AND updated_impact IS NOT NULL
+                      AND (NOT (${changedHighLevelSql()}) OR NULLIF(TRIM(updated_mitigation), '') IS NOT NULL))
                   OR (risk_status = 'happened' AND updated_impact IS NOT NULL AND NULLIF(TRIM(updated_mitigation), '') IS NOT NULL)
                 )::int AS ok
            FROM reporting_platform.risk_management WHERE report_id = $1`,
@@ -327,7 +330,10 @@ export async function GET(req: NextRequest) {
       // risk_description only counts for risks added in this report: carried-over risks
       // keep the ProDoc's description, which the partner can't edit.
       overIn(
-        `SELECT CASE WHEN source_risk_id IS NULL THEN risk_description END AS risk_description, updated_mitigation
+        `SELECT CASE WHEN source_risk_id IS NULL THEN risk_description END AS risk_description,
+                CASE WHEN source_risk_id IS NULL OR risk_status = 'happened'
+                          OR (risk_status = 'changed' AND ${changedHighLevelSql()})
+                     THEN updated_mitigation END AS updated_mitigation
            FROM reporting_platform.risk_management WHERE report_id = $1`,
         [reportId],
         { risk_description: "risk_management.risk_description", updated_mitigation: "risk_management.updated_mitigation" }

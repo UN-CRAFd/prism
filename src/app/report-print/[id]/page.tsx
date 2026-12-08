@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Loader2, Printer } from "lucide-react";
 import { formatDate, shortName, formatUsd } from "@/lib/utils";
-import { likelihoodLabel, impactLabel } from "@/lib/risk";
+import { likelihoodLabel, impactLabel, mitigationRequired } from "@/lib/risk";
 import { statusLabel } from "@/lib/indicators";
 import { documentTitle } from "@/lib/project-updates";
 import labels from "@/lib/labels";
@@ -1284,7 +1284,7 @@ export default function ReportPrintPage() {
                     </Td>
                     <Td>{likelihoodLabel(r.updated_likelihood) || "—"}</Td>
                     <Td>{impactLabel(r.updated_impact) || "—"}</Td>
-                    <Td>{r.updated_mitigation || "—"}</Td>
+                    <Td>{(mitigationRequired(r.risk_status, r.updated_likelihood, r.updated_impact, r.source_risk_id == null) && r.updated_mitigation) || "—"}</Td>
                     <Td>{r.source_risk_id == null || !r.risk_status ? "—" : labels.risk.status[r.risk_status]}</Td>
                   </tr>
                 ))}

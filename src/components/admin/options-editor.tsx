@@ -11,8 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { baseOptions, registerOptionVariantOverrides, resolveLockedItems, type OptionGroup } from "@/lib/options";
 import { LOCKED_STATUS_GROUPS } from "@/lib/report-status";
-import { OPTION_VARIANT_GROUPS, type ReportVariant } from "@/lib/report-variant";
+import { OPTION_VARIANT_GROUPS, PRODOC_ONLY_OPTION_GROUPS, PRODOC_SHARED_OPTION_GROUPS, type ReportVariant } from "@/lib/report-variant";
 import { mergeScoped, type SettingsScope } from "@/components/admin/settings-scope";
+import { unsavedText, type PendingController } from "@/components/admin/pending-edits";
 import type { OrgSuggestion } from "@/lib/org-suggestions";
 import { findLikelyMatch, insertAlphabetical } from "@/lib/org-names";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -34,10 +35,22 @@ const ALL_GROUP_KEYS = Object.keys(baseOptions);
 // platform dropdowns always come from the main (annual) set. The two scopes are
 // edited in separate editors on the Settings page.
 const VARIANT_GROUP_KEYS = ALL_GROUP_KEYS.filter((k) => (OPTION_VARIANT_GROUPS as readonly string[]).includes(k));
-const PLATFORM_GROUP_KEYS = ALL_GROUP_KEYS.filter((k) => !(OPTION_VARIANT_GROUPS as readonly string[]).includes(k));
+// Lists only the project document uses are edited on the Project document tab (main set), not here.
+const PLATFORM_GROUP_KEYS = ALL_GROUP_KEYS.filter((k) => !(OPTION_VARIANT_GROUPS as readonly string[]).includes(k) && !PRODOC_ONLY_OPTION_GROUPS.includes(k));
+// Project document tab: its own lists plus the ones it shares with the report forms (same stored set as the annual report).
+const PRODOC_GROUP_KEYS = ALL_GROUP_KEYS.filter((k) => PRODOC_ONLY_OPTION_GROUPS.includes(k) || PRODOC_SHARED_OPTION_GROUPS.includes(k));
+// Shared lists that are NOT report-form lists (one main set for everything): they are also shown on the
+// report tabs, but always read and saved in the main ("annual") set, whichever tab is open.
+const MAIN_SET_SHARED_KEYS = PRODOC_SHARED_OPTION_GROUPS.filter((k) => !(OPTION_VARIANT_GROUPS as readonly string[]).includes(k));
+const withMainSetShared = (keys: string[]) => [...keys, ...MAIN_SET_SHARED_KEYS.filter((k) => !keys.includes(k))];
+/** Which stored set a list lives in: report-form lists in the tab's own copy, every other list in the main set. */
+const storeOf = (key: string, tabStore: ReportVariant): ReportVariant =>
+  (OPTION_VARIANT_GROUPS as readonly string[]).includes(key) ? tabStore : "annual";
 // Final reports use two fixed work plan statuses (Completed / Not completed,
 // lib/workplan.ts), so the editable progress scale isn't listed for them.
 const FINAL_VARIANT_GROUP_KEYS = VARIANT_GROUP_KEYS.filter((k) => k !== "workplanStatus");
+const VARIANT_TAB_KEYS = withMainSetShared(VARIANT_GROUP_KEYS);
+const FINAL_TAB_KEYS = withMainSetShared(FINAL_VARIANT_GROUP_KEYS);
 
 // Monotonic client-side row ids — only ever used as React keys.
 let UID_SEQ = 0;
@@ -86,14 +99,27 @@ function isModified(groupKey: string, rows: Row[]): boolean {
 // `variant` is fixed for the lifetime of an instance. scope "platform" edits the
 // dropdowns outside the report form (always the main set); scope "report" edits
 // the report-form dropdowns of `variant`.
-export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
+export function OptionsEditor({
+  variant = "annual", scope, controller,
+}: {
+  variant?: ReportVariant;
+  scope: SettingsScope;
+  /** Settings tabs: shared pending-edits controller. All tabs stay mounted; "Save & apply" saves every tab's edits. */
+  controller?: PendingController;
+}) {
   const platform = scope === "platform";
-  const storeVariant: ReportVariant = platform ? "annual" : variant;
+  const prodoc = scope === "prodoc";
+  const storeVariant: ReportVariant = platform || prodoc ? "annual" : variant;
   // Module-level arrays, so the identity is stable across renders (effect deps below).
   const GROUP_KEYS = platform
     ? PLATFORM_GROUP_KEYS
-    : variant === "final" ? FINAL_VARIANT_GROUP_KEYS : VARIANT_GROUP_KEYS;
+    : prodoc ? PRODOC_GROUP_KEYS
+    : variant === "final" ? FINAL_TAB_KEYS : VARIANT_TAB_KEYS;
   const [groups, setGroups] = useState<Record<string, Row[]>>(() =>
+    Object.fromEntries(GROUP_KEYS.map((k) => [k, baseRows(k)]))
+  );
+  // The lists as last loaded / saved: what "unsaved" is measured against.
+  const [savedGroups, setSavedGroups] = useState<Record<string, Row[]>>(() =>
     Object.fromEntries(GROUP_KEYS.map((k) => [k, baseRows(k)]))
   );
   const [loading, setLoading] = useState(true);
@@ -108,14 +134,18 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`/api/admin/settings/options?variant=${storeVariant}`);
-        if (!res.ok) throw new Error("Failed to load options");
-        const data = await res.json();
+        // Report-form lists come from the tab's own copy; shared main-set lists from the main set.
+        const stores = Array.from(new Set(GROUP_KEYS.map((k) => storeOf(k, storeVariant))));
+        const loaded: Partial<Record<ReportVariant, Record<string, { items?: unknown }>>> = {};
+        for (const st of stores) {
+          const res = await fetch(`/api/admin/settings/options?variant=${st}`);
+          if (!res.ok) throw new Error("Failed to load options");
+          loaded[st] = ((await res.json()).overrides ?? {}) as Record<string, { items?: unknown }>;
+        }
         if (cancelled) return;
-        const overrides = (data.overrides ?? {}) as Record<string, { items?: unknown }>;
         const next: Record<string, Row[]> = {};
         for (const key of GROUP_KEYS) {
-          const ov = overrides[key]?.items;
+          const ov = loaded[storeOf(key, storeVariant)]?.[key]?.items;
           next[key] = LOCKED_STATUS_GROUPS.includes(key)
             ? toRows(key, resolveLockedItems(key, ov))
             : Array.isArray(ov)
@@ -123,6 +153,7 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
               : baseRows(key);
         }
         setGroups(next);
+        setSavedGroups(next);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load options");
       } finally {
@@ -214,6 +245,12 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
           const at = insertAlphabetical(rows, { uid: makeUid(), value, label: value, description: "" });
           return { ...prev, [ORG_KEY]: at };
         });
+        // ...and in the saved snapshot, so the name the server just saved doesn't count as an unsaved edit.
+        setSavedGroups((prev) => {
+          const rows = prev[ORG_KEY] ?? [];
+          if (rows.some((x) => x.value.trim().toLowerCase() === value.toLowerCase())) return prev;
+          return { ...prev, [ORG_KEY]: insertAlphabetical(rows, { uid: makeUid(), value, label: value, description: "" }) };
+        });
       }
     } catch {
       setSuggestionError("Network error. Please try again.");
@@ -266,27 +303,36 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
   async function save(mine: Record<string, { items: unknown }>) {
     setSaving(true); setError(null); setSuccess(false);
     try {
-      const cur = await fetch(`/api/admin/settings/options?variant=${storeVariant}`);
-      if (!cur.ok) { setError("Could not read the stored options; nothing was saved."); return; }
-      const stored = ((await cur.json()).overrides ?? {}) as Record<string, { items: unknown }>;
-      // Groups this editor lists are replaced by `mine`; every other stored group is kept.
-      const listed = new Set(GROUP_KEYS);
-      const overrides = mergeScoped(stored, mine, (k) => listed.has(k));
-      const res = await fetch("/api/admin/settings/options", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overrides, variant: storeVariant }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setError(data?.error ?? "Failed to save options"); return; }
+      // One stored set per place a listed dropdown lives in (usually one; on a report tab that also
+      // lists a shared main-set dropdown, two). Everything is read first, so a failed read saves nothing.
+      const stores = Array.from(new Set(GROUP_KEYS.map((k) => storeOf(k, storeVariant))));
+      const payloads: { store: ReportVariant; overrides: Record<string, { items: unknown }> }[] = [];
+      for (const st of stores) {
+        const cur = await fetch(`/api/admin/settings/options?variant=${st}`);
+        if (!cur.ok) { setError("Could not read the stored options; nothing was saved."); return; }
+        const stored = ((await cur.json()).overrides ?? {}) as Record<string, { items: unknown }>;
+        // Groups this editor lists in this set are replaced by `mine`; every other stored group is kept.
+        const listed = new Set(GROUP_KEYS.filter((k) => storeOf(k, storeVariant) === st));
+        const mineHere = Object.fromEntries(Object.entries(mine).filter(([k]) => listed.has(k)));
+        payloads.push({ store: st, overrides: mergeScoped(stored, mineHere, (k) => listed.has(k)) });
+      }
+      for (const { store, overrides } of payloads) {
+        const res = await fetch("/api/admin/settings/options", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ overrides, variant: store }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { setError(data?.error ?? "Failed to save options"); return; }
+      }
       setSuccess(true);
-      if (storeVariant === "annual") {
+      if (stores.includes("annual")) {
         // Reload so the new main options are re-injected and applied app-wide.
         setTimeout(() => window.location.reload(), 600);
       } else {
         // A variant copy only affects that report type's form: register it on
         // the client (never touch the main set) and stay on this variant.
-        registerOptionVariantOverrides(storeVariant, overrides);
+        registerOptionVariantOverrides(storeVariant, payloads[0].overrides);
       }
     } catch {
       setError("Network error. Please try again.");
@@ -318,7 +364,67 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
 
   function handleResetAll() {
     setGroups(Object.fromEntries(GROUP_KEYS.map((k) => [k, baseRows(k)])));
+    // Platform editor: saved at once, as before. Settings tabs: only this tab goes back to the defaults,
+    // as an unsaved change that "Save & apply" saves together with the other tabs' edits.
+    if (controller) { setSuccess(false); return; }
     save({});
+  }
+
+  // ── Pending edits across the Settings tabs ──
+  const groupSig = (key: string, rows: Row[] | undefined) => JSON.stringify(cleanItems(baseOptions[key], rows ?? []));
+  const unsavedKeys = GROUP_KEYS.filter((k) => groupSig(k, groups[k]) !== groupSig(k, savedGroups[k]));
+  const latest = useRef({ groups, savedGroups });
+  latest.current = { groups, savedGroups };
+  const unsavedCount = unsavedKeys.length;
+  useEffect(() => { controller?.report(prodoc ? "prodoc" : variant, unsavedCount); }, [controller, prodoc, variant, unsavedCount]);
+  useEffect(() => {
+    if (!controller) return;
+    return controller.register(prodoc ? "prodoc" : variant, {
+      count: () => GROUP_KEYS.filter((k) => groupSig(k, latest.current.groups[k]) !== groupSig(k, latest.current.savedGroups[k])).length,
+      collect: () => {
+        // Only the dropdowns edited in this tab are written (back to the default = override removed).
+        const changed: Record<string, { items: unknown } | null> = {};
+        for (const key of GROUP_KEYS) {
+          const rows = latest.current.groups[key] ?? [];
+          if (groupSig(key, rows) === groupSig(key, latest.current.savedGroups[key])) continue;
+          if (!isModified(key, rows)) { changed[key] = null; continue; }
+          const items = cleanItems(baseOptions[key], rows);
+          if (items.length === 0) return { error: `"${baseOptions[key].label}" must have at least one option.` };
+          const values = items.map((i) => i.value);
+          if (new Set(values).size !== values.length) return { error: `"${baseOptions[key].label}" has duplicate values.` };
+          changed[key] = { items };
+        }
+        const stores = Array.from(new Set(Object.keys(changed).map((k) => storeOf(k, storeVariant))));
+        return {
+          parts: stores.map((st) => ({
+            store: st,
+            apply: (stored: Record<string, unknown>) => {
+              const out = { ...stored };
+              for (const [k, v] of Object.entries(changed)) {
+                if (storeOf(k, storeVariant) !== st) continue;
+                if (v === null) delete out[k]; else out[k] = v;
+              }
+              return out;
+            },
+          })),
+        };
+      },
+      markSaved: () => setSavedGroups(latest.current.groups),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controller, prodoc, variant, storeVariant]);
+
+  async function saveAllTabs() {
+    if (!controller) return;
+    setSaving(true); setError(null); setSuccess(false);
+    try {
+      const err = await controller.saveAll();
+      if (err) setError(err); else setSuccess(true);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) {
@@ -347,7 +453,12 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
         <Button variant="outline" size="sm" onClick={handleResetAll} disabled={saving || modifiedGroups.length === 0}>
           <RotateCcw className="size-4 mr-1.5" /> Reset all
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={saving}>
+        {controller && controller.total > 0 && (
+          <span className="text-xs font-medium text-crafd-yellow-900">
+            {unsavedText(controller.total, controller.tabsWithChanges)}
+          </span>
+        )}
+        <Button size="sm" onClick={controller ? saveAllTabs : handleSave} disabled={saving || (!!controller && controller.total === 0)}>
           {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
           Save &amp; apply
         </Button>
@@ -389,6 +500,16 @@ export function OptionsEditor({ variant = "annual", scope }: { variant?: ReportV
                   <ChevronRight className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")} />
                   <span className="font-medium text-sm">{group.label}</span>
                   <span className="text-xs text-muted-foreground">({rows.length})</span>
+                  {key === ORG_KEY && platform && (
+                    <span className="text-xs text-muted-foreground italic">Also used in the project document and reports.</span>
+                  )}
+                  {PRODOC_SHARED_OPTION_GROUPS.includes(key) && (
+                    <span className="text-xs text-muted-foreground italic">
+                      {prodoc
+                        ? (MAIN_SET_SHARED_KEYS.includes(key) ? "Also used in the reports." : "Also used in the annual report.")
+                        : (variant === "annual" || MAIN_SET_SHARED_KEYS.includes(key)) ? "Also used in the project document." : null}
+                    </span>
+                  )}
                   {(modified || suggestionCount > 0) && (
                     <span className="ml-auto flex items-center gap-2">
                       {suggestionCount > 0 && (

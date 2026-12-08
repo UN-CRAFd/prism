@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 export default function AdminSettingsPage() {
   // Which report type's copy of the labels / options / word limits is edited.
   const [variant, setVariant] = useState<ReportVariant>("annual");
+  // Label search carried across report types when opened from "Also found in".
+  const [labelSearch, setLabelSearch] = useState("");
   const variantLabel = REPORT_VARIANTS.find((v) => v.value === variant)?.label ?? "";
   const appliesTo = `Changes apply to ${variantLabel.toLowerCase()}s only`;
   const [currentPassword, setCurrentPassword] = useState("");
@@ -259,7 +261,7 @@ export default function AdminSettingsPage() {
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    onClick={() => setVariant(v.value)}
+                    onClick={() => { setLabelSearch(""); setVariant(v.value); }}
                     className={cn(
                       "rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer",
                       active
@@ -289,7 +291,13 @@ export default function AdminSettingsPage() {
                 <span className="font-medium">Reset all</span> to clear every override for {variantLabel.toLowerCase()}s.
                 {variant === "annual" && " Groups marked “Also used in the project document” are shared with it."}
               </p>
-              <LabelsEditor key={variant} scope="report" variant={variant} />
+              <LabelsEditor
+                key={variant}
+                scope="report"
+                variant={variant}
+                initialSearch={labelSearch}
+                onOpenVariant={(v, s) => { setLabelSearch(s); setVariant(v); }}
+              />
             </div>
 
             <div className="rounded-xl border bg-card p-6">

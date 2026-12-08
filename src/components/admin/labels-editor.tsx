@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import {
   baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, setNested, type LabelLeaf,
 } from "@/lib/labels";
-import { LABEL_VARIANT_GROUPS, type ReportVariant } from "@/lib/report-variant";
+import { LABEL_VARIANT_GROUPS, REPORT_VARIANTS, type ReportVariant } from "@/lib/report-variant";
 import { mergeScoped, PRODOC_SHARED_LABEL_GROUPS, type SettingsScope } from "@/components/admin/settings-scope";
 
 // All editable label leaves (dot paths), computed once from the compiled-in
@@ -43,7 +43,19 @@ function toArray(value: string): string[] {
 // `variant` is fixed for the lifetime of an instance. scope "platform" edits the
 // groups outside the report form (always the main set); scope "report" edits the
 // report-form groups of `variant`.
-export function LabelsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
+export function LabelsEditor({
+  variant = "annual",
+  scope,
+  initialSearch = "",
+  onOpenVariant,
+}: {
+  variant?: ReportVariant;
+  scope: SettingsScope;
+  /** Search text to start with — carried over when switching report type from a match below. */
+  initialSearch?: string;
+  /** Report scope: switch the page to another report type, keeping the search. */
+  onOpenVariant?: (variant: ReportVariant, search: string) => void;
+}) {
   const platform = scope === "platform";
   const storeVariant: ReportVariant = platform ? "annual" : variant;
   const LEAVES = platform ? PLATFORM_LEAVES : VARIANT_LEAVES;
@@ -54,7 +66,7 @@ export function LabelsEditor({ variant = "annual", scope }: { variant?: ReportVa
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
 
   // Load stored overrides and overlay them onto the defaults.
@@ -81,6 +93,41 @@ export function LabelsEditor({ variant = "annual", scope }: { variant?: ReportVa
   }, [LEAVES, storeVariant]);
 
   const q = search.trim().toLowerCase();
+
+  // Each report type stores its own wording, so text seen on a final report or
+  // update may not exist in this one. While searching, the other report types
+  // are checked too (their stored overrides only — defaults are shared) and
+  // listed with a link that opens them with the same search.
+  const crossVariant = !platform && !!onOpenVariant;
+  const [otherOverrides, setOtherOverrides] = useState<Partial<Record<ReportVariant, Record<string, string>>> | null>(null);
+  const wantOthers = crossVariant && q !== "" && otherOverrides === null;
+  useEffect(() => {
+    if (!wantOthers) return;
+    let cancelled = false;
+    Promise.all(
+      REPORT_VARIANTS.filter((v) => v.value !== storeVariant).map(async (v) => {
+        const res = await fetch(`/api/admin/settings/labels?variant=${v.value}`);
+        if (!res.ok) return [v.value, {}] as const;
+        const data = await res.json();
+        const flat: Record<string, string> = {};
+        for (const leaf of flattenLabelLeaves(data.overrides ?? {})) flat[leaf.path] = leaf.base;
+        return [v.value, flat] as const;
+      })
+    )
+      .then((entries) => { if (!cancelled) setOtherOverrides(Object.fromEntries(entries)); })
+      .catch(() => { if (!cancelled) setOtherOverrides({}); });
+    return () => { cancelled = true; };
+  }, [wantOthers, storeVariant]);
+  const otherMatches = useMemo(() => {
+    if (!crossVariant || !q || !otherOverrides) return [];
+    return REPORT_VARIANTS.filter((v) => v.value !== storeVariant)
+      .map((v) => {
+        const flat = otherOverrides[v.value] ?? {};
+        const count = LEAVES.filter((l) => (flat[l.path] ?? "").toLowerCase().includes(q)).length;
+        return { ...v, count };
+      })
+      .filter((v) => v.count > 0);
+  }, [crossVariant, q, otherOverrides, storeVariant, LEAVES]);
   const modifiedCount = useMemo(
     () => LEAVES.reduce((n, l) => (values[l.path] !== l.base ? n + 1 : n), 0),
     [values, LEAVES]
@@ -211,6 +258,24 @@ export function LabelsEditor({ variant = "annual", scope }: { variant?: ReportVa
           Save &amp; apply
         </Button>
       </div>
+
+      {otherMatches.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Also found in:{" "}
+          {otherMatches.map((v, i) => (
+            <span key={v.value}>
+              {i > 0 && " · "}
+              <button
+                type="button"
+                onClick={() => onOpenVariant?.(v.value, search)}
+                className="font-medium text-foreground underline underline-offset-2 hover:text-crafd-yellow-900"
+              >
+                {v.label} ({v.count})
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
 
       {error && (
         <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

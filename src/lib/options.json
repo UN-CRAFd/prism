@@ -204,10 +204,10 @@
     "items": [
       { "value": "Communications", "label": "Communications" },
       { "value": "Finance", "label": "Finance" },
-      { "value": "Organisation", "label": "Organisation" },
+      { "value": "Organization", "label": "Organization" },
       { "value": "Operations", "label": "Operations" },
       { "value": "Methodology", "label": "Methodology" },
-      { "value": "Partnership", "label": "Partnership" },
+      { "value": "Partnerships", "label": "Partnerships" },
       { "value": "Other", "label": "Other" }
     ]
   },

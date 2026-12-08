@@ -1,7 +1,7 @@
 -- Lessons-learned categories: use nouns throughout (the dropdown mixed nouns and
 -- adjectives). Renames the stored values to match lib/options.json:
 --   Financial      → Finance
---   Organizational → Organisation
+--   Organizational → Organization
 --   Operational    → Operations
 --
 -- lessons_learned.category is a comma-joined TEXT list (multiselect, see
@@ -32,7 +32,7 @@ UPDATE reporting_platform.lessons_learned
    SET category = regexp_replace(
                     regexp_replace(
                       regexp_replace(category, '\mFinancial\M', 'Finance', 'g'),
-                    '\mOrganizational\M', 'Organisation', 'g'),
+                    '\mOrganizational\M', 'Organization', 'g'),
                   '\mOperational\M', 'Operations', 'g')
  WHERE category ~ '\m(Financial|Organizational|Operational)\M';
 

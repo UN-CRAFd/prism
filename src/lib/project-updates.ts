@@ -120,6 +120,55 @@ export function documentTitle(r: {
   return `${type.charAt(0).toUpperCase()}${type.slice(1)} Report ${r.year}`;
 }
 
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Year and month index from a "YYYY-MM..." string; read off the text so no
+ *  time-zone shift can move it into the neighbouring month. */
+function yearMonth(s: string | null | undefined): { y: number; m: number } | null {
+  const match = /^(\d{4})-(\d{2})/.exec(s ?? "");
+  return match ? { y: Number(match[1]), m: Number(match[2]) - 1 } : null;
+}
+
+function fmtYearMonth({ y, m }: { y: number; m: number }): string {
+  return `${MONTH_ABBR[m]} ${y}`;
+}
+
+/** The period a document covers, for its header:
+ *  - Final report  → whole project, start to end ("Jan 2024 — Jan 2026")
+ *  - Annual report → its year, clipped to the project's start/end ("Jun 2024 — Dec 2024")
+ *  - Project update → the single month it is due, else created ("May 2026")
+ *  The project end is start + duration months, as on the partner timeline.
+ *  Returns null for a final report whose project has no start date/duration. */
+export function reportingPeriod(r: {
+  data_type?: string;
+  report_type?: string | null;
+  year: number;
+  project_start_date?: string | null;
+  project_duration_months?: number | null;
+  report_submission_date?: string | null;
+  created_at?: string | null;
+}): string | null {
+  if (r.data_type === "prodoc") return null;
+  if (r.data_type === "update") {
+    const ym = yearMonth(r.report_submission_date) ?? yearMonth(r.created_at);
+    return ym ? fmtYearMonth(ym) : null;
+  }
+  const start = yearMonth(r.project_start_date);
+  const months = r.project_duration_months ?? 0;
+  const end = start && months > 0
+    ? { y: start.y + Math.floor((start.m + months) / 12), m: (start.m + months) % 12 }
+    : null;
+  if (r.report_type === "final") {
+    return start && end ? `${fmtYearMonth(start)} — ${fmtYearMonth(end)}` : null;
+  }
+  const key = ({ y, m }: { y: number; m: number }) => y * 12 + m;
+  const yearStart = { y: r.year, m: 0 };
+  const yearEnd = { y: r.year, m: 11 };
+  const from = start && key(start) > key(yearStart) ? start : yearStart;
+  const to = end && key(end) < key(yearEnd) ? end : yearEnd;
+  return `${fmtYearMonth(from)} — ${fmtYearMonth(to)}`;
+}
+
 type UpdateSibling = { year: number; update_types?: string[] | null; update_index?: string | null };
 
 /** The `update_index` a new update of these types gets, given the updates the

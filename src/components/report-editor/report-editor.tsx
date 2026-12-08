@@ -24,7 +24,7 @@ import { reportVariant } from "@/lib/report-variant";
 import { useReportVariant } from "@/lib/use-report-variant";
 import { CommentsProvider, ItemComments } from "@/components/report-editor/comments-context";
 import type { Report } from "@/lib/types";
-import { DOC_ID_PARAM, documentPath, documentTitle, resolveDocument } from "@/lib/project-updates";
+import { DOC_ID_PARAM, documentPath, documentTitle, reportingPeriod, resolveDocument } from "@/lib/project-updates";
 import { updatePagesFor } from "@/lib/update-sections";
 import { JustificationSection } from "@/components/report-editor/sections/justification-section";
 import { HactSection } from "@/components/report-editor/sections/hact-section";
@@ -896,11 +896,30 @@ export function ReportEditor({
               not up here — tabs that look alike are told apart by that headline. */}
           {selectedReport ? (
             <>
-              <div className="flex items-center gap-3 min-w-0">
-                <h1 className="t-title-banner capitalize truncate min-w-0">
-                  {documentTitle(selectedReport)}
-                </h1>
-              </div>
+              {(() => {
+                const title = documentTitle(selectedReport);
+                const period = reportingPeriod({ ...selectedReport, data_type: dataType });
+                // With the period shown, the title's year is redundant: drop it
+                // ("Annual Report 2024" → "Annual Report", "2026-BR" → "BR").
+                const shownTitle = period ? title.replace(/^\d{4}-| \d{4}(?= \(|$)/, "") : title;
+                return (
+                  <div className="flex items-center gap-3 min-w-0">
+                    <h1 className="t-title-banner capitalize truncate min-w-0">{shownTitle}</h1>
+                    {period && (
+                      // Static chip, not a control: outlined pill with no hover or
+                      // pointer so it doesn't read as clickable; the screen-reader
+                      // label and tooltip say what the dates are.
+                      <span
+                        className="inline-flex items-center h-7 px-3 rounded-full border border-white/25 bg-white/10 text-neutral-100 text-sm font-medium tabular-nums whitespace-nowrap shrink-0 cursor-default select-text"
+                        title="Reporting period"
+                      >
+                        <span className="sr-only">Reporting period: </span>
+                        {period}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
               <Hint label={selectedReport.project_title}>
                 <p className="text-neutral-400 text-sm mt-1 truncate">
                   {bannerTitle}

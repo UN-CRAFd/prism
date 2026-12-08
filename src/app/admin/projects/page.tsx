@@ -416,9 +416,22 @@ export default function ProjectsPage() {
 
   const confirm = useConfirm();
 
-  async function handleDelete(id: number) {
-    if (!await confirm({ message: "Delete this project?" })) return;
-    const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; title: string; status: string } | null>(null);
+
+  function handleDelete(id: number) {
+    const p = projects.find((x) => x.id === id);
+    setPendingDelete({ id, title: p?.project_title || "this project document", status: prodocStatusLabel(prodocByProject[id]?.status) });
+  }
+
+  async function applyDelete({ actorName, reason }: { actorName: string; reason: string }) {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setPendingDelete(null);
+    const res = await fetch(`/api/projects/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor_name: actorName, reason: reason || null }),
+    });
     if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to delete"); return; }
     load();
   }
@@ -846,6 +859,19 @@ export default function ProjectsPage() {
       toStatus="Archived"
       onCancel={() => setPendingArchive(null)}
       onConfirm={applyArchive}
+    />
+    <StatusChangeDialog
+      open={pendingDelete !== null}
+      title={`Delete project document "${pendingDelete?.title ?? ""}"?`}
+      confirmLabel="Delete"
+      destructive
+      deleteItemType="project document"
+      requireName
+      reasonPlaceholder="Why is this being deleted? (optional)"
+      fromStatus={pendingDelete?.status || "Project Document"}
+      toStatus="Deleted"
+      onCancel={() => setPendingDelete(null)}
+      onConfirm={applyDelete}
     />
     </div>
   );

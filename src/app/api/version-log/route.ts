@@ -15,6 +15,10 @@ import { hasSnapshotCols } from "@/lib/version-log";
 // apart by reports.data_type), "prodoc" and "project" (automatic project-status changes and
 // archiving). actor_role is "admin" | "partner".
 //
+// Deletions (to_status "Deleted", written by the DELETE handlers) use entity_type "partner",
+// "project", "report" or "update" (a project update), carry the admin's name and optional reason,
+// and may have no project (partner deletions).
+//
 // Enrichment (all computed here, nothing stored):
 //   document_label / doc_type  from the reports row (documentTitle), else the stored entity_label
 //   days_in_previous_status    days since this document's previous log row (LAG over
@@ -64,16 +68,23 @@ export async function GET() {
        LEFT JOIN reporting_platform.projects p  ON p.id  = l.project_id
        LEFT JOIN reporting_platform.partners pt ON pt.id = p.partner_id
        LEFT JOIN reporting_platform.reports r
-              ON l.entity_type IN ('report', 'prodoc') AND r.id = l.entity_id
+              ON l.entity_type IN ('report', 'prodoc', 'update') AND r.id = l.entity_id
        ORDER BY l.created_at DESC, l.id DESC`
     );
 
     const out = rows.map((r) => {
-      const entityType = r.entity_type as string;
+      // Entries written by an older project deletion (entity_type "project", to_status
+      // "Deleted") are Project Document deletions.
+      const entityType =
+        r.entity_type === "project" && r.to_status === "Deleted" ? "prodoc" : (r.entity_type as string);
       const dataType = r.doc_data_type as string | null;
-      let docType: "prodoc" | "annual" | "final" | "report" | "update" | "project";
+      let docType: "prodoc" | "annual" | "final" | "report" | "update" | "project" | "partner";
       let label: string;
-      if (entityType === "project") {
+      const isDeletion = r.to_status === "Deleted";
+      if (entityType === "partner") {
+        docType = "partner";
+        label = "Partner";
+      } else if (entityType === "project") {
         docType = "project";
         label = "Project status";
       } else if (dataType) {
@@ -93,20 +104,30 @@ export async function GET() {
       } else {
         // The document row is gone: fall back to what was logged.
         label = (r.entity_label as string | null) ?? (entityType === "prodoc" ? "Project Document" : "Report");
-        docType = entityType === "prodoc" ? "prodoc" : "report";
+        const stored = (r.entity_label as string | null) ?? "";
+        docType =
+          entityType === "prodoc" ? "prodoc"
+          : entityType === "update" ? "update"
+          : stored.startsWith("Final") ? "final"
+          : stored.startsWith("Annual") ? "annual"
+          : "report";
       }
 
       const role = r.actor_role as string;
       // A deleted project (or document) keeps its rows: fall back to what was stored on the row.
-      const projectDeleted = r.live_project_id == null;
-      const projectTitle =
-        (r.project_title as string | null) ?? (r.stored_project_title as string | null) ?? "Deleted project";
+      // Partner entries belong to no project.
+      const noProject = entityType === "partner";
+      const projectDeleted = !noProject && r.live_project_id == null;
+      const projectTitle = noProject
+        ? "—"
+        : (r.project_title as string | null) ?? (r.stored_project_title as string | null) ?? "Deleted project";
       const partnerName =
         (r.partner_long_name as string | null) ??
         (r.partner_short_name as string | null) ??
-        (r.stored_partner_name as string | null);
+        (r.stored_partner_name as string | null) ??
+        (noProject ? (r.entity_label as string | null) : null);
       const byLabel =
-        entityType === "project"
+        entityType === "project" && !isDeletion
           ? "PRISM (automatic)"
           : role === "partner"
           ? ((r.actor_org as string | null) ?? partnerName ?? "Partner")
@@ -120,7 +141,7 @@ export async function GET() {
         entity_id: r.entity_id,
         project_id: r.project_id,
         // Stable grouping key: the id while the project exists, else its stored title.
-        project_key: r.project_id != null ? String(r.project_id) : `deleted:${projectTitle}`,
+        project_key: noProject ? `partner:${r.entity_id}` : r.project_id != null ? String(r.project_id) : `deleted:${projectTitle}`,
         project_deleted: projectDeleted,
         project_title: projectTitle,
         project_short_name: r.project_short_name,
@@ -140,7 +161,7 @@ export async function GET() {
         first_entry: r.first_entry,
         days_vs_due: daysVsDue,
         // Admin status moves should carry a note (partner rows never do).
-        flag_no_note: role === "admin" && !((r.reason as string | null) ?? "").trim() && entityType !== "project",
+        flag_no_note: role === "admin" && !isDeletion && !((r.reason as string | null) ?? "").trim() && entityType !== "project",
         // Only when CRAF'd submits for the partner: an admin move from a partner-editable
         // status (Open / Partner Review) into CRAF'd review.
         flag_on_behalf:

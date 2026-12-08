@@ -17,11 +17,11 @@ import { reportStatusStyle } from "@/lib/reports";
 import { documentStatusLabel } from "@/lib/status-label";
 import { shortName } from "@/lib/utils";
 
-type DocType = "prodoc" | "annual" | "final" | "report" | "update" | "project";
+type DocType = "prodoc" | "annual" | "final" | "report" | "update" | "project" | "partner";
 
 interface Entry {
   id: number;
-  entity_type: "report" | "prodoc" | "project";
+  entity_type: "report" | "prodoc" | "project" | "partner" | "update";
   entity_id: number;
   project_id: number | null;
   /** Id while the project exists, else its stored title: groups a deleted project's rows. */
@@ -54,6 +54,7 @@ const DOC_TYPE_OPTIONS = [
   { value: "annual", label: "Annual Report" },
   { value: "final", label: "Final Report" },
   { value: "update", label: "Project Update" },
+  { value: "partner", label: "Partner" },
 ];
 
 const ROWS_PER_PAGE = 50;
@@ -97,10 +98,14 @@ function dueText(e: Entry): string | null {
 }
 
 function StatusPill({ status, kind }: { status: string; kind: Entry["entity_type"] }) {
+  const deleted = status === "Deleted";
   return (
-    <span className={cn("inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap", reportStatusStyle(status))}>
+    <span className={cn(
+      "inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+      deleted ? "border-red-200 bg-red-50 text-red-700" : reportStatusStyle(status)
+    )}>
       {/* Project status changes (e.g. Ongoing → Closed) are a different list — show raw. */}
-      {kind === "project" ? status : documentStatusLabel(kind, status)}
+      {kind === "project" || kind === "partner" || deleted ? status : documentStatusLabel(kind, status)}
     </span>
   );
 }
@@ -182,6 +187,12 @@ function groupByProject(entries: Entry[]): ProjectGroup[] {
   return out.sort((a, b) => b.latest - a.latest);
 }
 
+function statusText(e: Entry, status: string): string {
+  return e.entity_type === "project" || e.entity_type === "partner" || status === "Deleted"
+    ? status
+    : documentStatusLabel(e.entity_type, status);
+}
+
 function csvCell(v: unknown): string {
   const s = v == null ? "" : String(v);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -195,11 +206,11 @@ function downloadCsv(rows: Entry[]) {
   const lines = rows.map((e) =>
     [
       fmtDateTime(e.created_at),
-      e.project_title,
+      e.entity_type === "partner" ? (e.partner_name ?? e.partner_short_name ?? "") : e.project_title,
       e.partner_name ?? e.partner_short_name ?? "",
       e.document_label,
-      e.from_status ? (e.entity_type === "project" ? e.from_status : documentStatusLabel(e.entity_type, e.from_status)) : "",
-      e.entity_type === "project" ? e.to_status : documentStatusLabel(e.entity_type, e.to_status),
+      e.from_status ? statusText(e, e.from_status) : "",
+      statusText(e, e.to_status),
       e.by_label,
       e.actor_role === "admin" ? "CRAF'd" : "Partner",
       e.reason ?? "",
@@ -306,11 +317,15 @@ export default function VersionLogPage() {
   useEffect(() => { load(); }, [load]);
 
   // Automatic project-status changes are hidden (and not counted) unless asked for.
-  const base = useMemo(() => (showProject ? entries : entries.filter((e) => e.entity_type !== "project")), [entries, showProject]);
+  // Deletions are always shown.
+  const base = useMemo(
+    () => (showProject ? entries : entries.filter((e) => e.entity_type !== "project" || e.to_status === "Deleted")),
+    [entries, showProject]
+  );
 
   const projectOptions = useMemo(() => {
     const m = new Map<string, string>();
-    for (const e of base) m.set(e.project_key, (e.project_short_name || e.project_title) + (e.project_deleted ? " (deleted)" : ""));
+    for (const e of base) if (e.entity_type !== "partner") m.set(e.project_key, (e.project_short_name || e.project_title) + (e.project_deleted ? " (deleted)" : ""));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
   }, [base]);
   const partnerOptions = useMemo(
@@ -327,7 +342,7 @@ export default function VersionLogPage() {
   );
   // One option per label ("Approved" is both the ProDoc value and the report "Closed" value);
   // picking a label matches every status value that shows it.
-  const statusLabel = (e: Entry) => (e.entity_type === "project" ? e.to_status : documentStatusLabel(e.entity_type, e.to_status));
+  const statusLabel = (e: Entry) => statusText(e, e.to_status);
   const statusOptions = useMemo(
     () => [...new Set(base.map(statusLabel))].sort().map((v) => ({ value: v, label: v })),
     [base]
@@ -370,7 +385,8 @@ export default function VersionLogPage() {
       ),
     [filtered, sortKey, sortDir]
   );
-  const projects = useMemo(() => groupByProject(filtered), [filtered]);
+  // Partner-only entries have no project, so the by-project view skips them.
+  const projects = useMemo(() => groupByProject(filtered.filter((e) => e.entity_type !== "partner")), [filtered]);
 
   // Any filter, sort or view change starts again on page 1.
   useEffect(() => { setPage(1); }, [view, sortKey, sortDir, showProject, filterProject, filterPartner, filterDocType, filterTo, filterBy, dateFrom, dateTo, flaggedOnly]);
@@ -542,19 +558,20 @@ export default function VersionLogPage() {
               </TableHeader>
               <TableBody>
                 {pagedRows.map((e) => {
-                  const title = e.project_short_name || e.project_title;
+                  const isPartner = e.entity_type === "partner";
+                  const title = isPartner ? (e.partner_name ?? e.partner_short_name ?? "") : e.project_short_name || e.project_title;
                   return (
                     <TableRow key={e.id}>
                       <TableCell className="py-3 text-xs tabular-nums text-muted-foreground whitespace-nowrap">{fmtDateTime(e.created_at)}</TableCell>
                       <TableCell className="py-3 min-w-0">
-                        <Hint label={e.project_title}>
+                        <Hint label={isPartner ? title : e.project_title}>
                           <p className="truncate text-sm font-medium">
                             {title}
-                            {e.project_deleted && <span className="ml-1.5 font-normal text-muted-foreground">(deleted)</span>}
+                            {(e.project_deleted || isPartner) && <span className="ml-1.5 font-normal text-muted-foreground">(deleted)</span>}
                           </p>
                         </Hint>
                         <p className="truncate text-xs text-muted-foreground">
-                          {[e.document_label, e.partner_short_name ? shortName(e.partner_short_name) : e.partner_name].filter(Boolean).join(" · ")}
+                          {isPartner ? "Partner" : [e.document_label, e.partner_short_name ? shortName(e.partner_short_name) : e.partner_name].filter(Boolean).join(" · ")}
                         </p>
                       </TableCell>
                       <TableCell className="py-3">

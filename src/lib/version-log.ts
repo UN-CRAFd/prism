@@ -41,10 +41,11 @@ export async function hasSnapshotCols(client?: PoolClient): Promise<boolean> {
 }
 
 export interface VersionLogEntry {
-  entity_type: "report" | "prodoc" | "project";
+  entity_type: "report" | "prodoc" | "project" | "partner" | "update";
   entity_id: number;
   entity_label?: string | null;
-  project_id: number;
+  /** Null for entries not tied to a project (partner deletions). */
+  project_id: number | null;
   from_status?: string | null;
   to_status: string;
   actor_role: "admin" | "partner";
@@ -86,10 +87,14 @@ export async function logStatusChange(
        reason, snapshot, project_title, partner_name)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL,
       (SELECT p.project_title FROM reporting_platform.projects p WHERE p.id = $4),
-      (SELECT COALESCE(pt.long_name, pt.short_name)
-         FROM reporting_platform.projects p
-         JOIN reporting_platform.partners pt ON pt.id = p.partner_id
-        WHERE p.id = $4))
+      CASE WHEN $1::text = 'partner'
+        THEN (SELECT COALESCE(pt.long_name, pt.short_name)
+                FROM reporting_platform.partners pt WHERE pt.id = $2)
+        ELSE (SELECT COALESCE(pt.long_name, pt.short_name)
+                FROM reporting_platform.projects p
+                JOIN reporting_platform.partners pt ON pt.id = p.partner_id
+               WHERE p.id = $4)
+      END)
   `
     : `
     INSERT INTO reporting_platform.version_log
@@ -122,4 +127,16 @@ export async function logStatusChange(
       logger.error("version_log insert failed", err, { entity_type, entity_id });
     }
   }
+}
+
+/** Reads { actor_name, reason } from a DELETE request body. Returns null when the name is
+ *  missing or blank (the caller answers 400 "Please enter your name"). */
+export async function readDeleteActor(
+  request: Request
+): Promise<{ actorName: string; reason: string | null } | null> {
+  const body = (await request.json().catch(() => null)) as { actor_name?: unknown; reason?: unknown } | null;
+  const actorName = typeof body?.actor_name === "string" ? body.actor_name.trim() : "";
+  if (!actorName) return null;
+  const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+  return { actorName, reason: reason || null };
 }

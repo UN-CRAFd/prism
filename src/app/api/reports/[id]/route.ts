@@ -4,10 +4,11 @@ import { requireSession, requireAdmin, guardReport, forbidden } from "@/lib/auth
 import { loadOptionOverrides } from "@/lib/option-settings";
 import { optionValues } from "@/lib/options";
 import { logger } from "@/lib/logger";
-import { logStatusChange } from "@/lib/version-log";
+import { logStatusChange, readDeleteActor } from "@/lib/version-log";
 import { refreshProjectStatuses } from "@/lib/project-status";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { hasUpdateIndex } from "@/lib/report-conflict";
+import { documentTitle } from "@/lib/project-updates";
 import { submissionDateError } from "@/lib/submission-date";
 
 const ALLOWED_FIELDS = ["year", "report_submission_date", "authorized", "status"];
@@ -263,37 +264,69 @@ export async function PATCH(
 
 // DELETE /api/reports/[id] — delete a report (indicator_data cascade)
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const gate = await requireAdmin();
   if (gate instanceof NextResponse) return gate;
 
+  const actor = await readDeleteActor(request);
+  if (!actor) return NextResponse.json({ error: "Please enter your name" }, { status: 400 });
+
+  const client = await pool.connect();
   try {
     const { id } = await params;
-    // A project always keeps exactly one project document, so prodocs can't be
-    // deleted — only reporting-year rows can.
-    const rows = await query<{ id: number }>(
-      `DELETE FROM reporting_platform.reports
-        WHERE id = $1 AND data_type <> 'prodoc' RETURNING id`,
+    const updateCols = [
+      ...((await hasUpdateModuleColumns()) ? ["update_types"] : []),
+      ...((await hasUpdateIndex()) ? ["update_index"] : []),
+    ];
+    await client.query("BEGIN");
+    const found = await client.query<{
+      id: number; project_id: number; status: string | null; data_type: string;
+      report_type: string | null; year: number;
+      update_types?: string[] | null; update_index?: string | null;
+    }>(
+      `SELECT id, project_id, status, data_type, report_type, year${updateCols.map((c) => `, ${c}`).join("")}
+         FROM reporting_platform.reports WHERE id = $1 FOR UPDATE`,
       [id]
     );
-    if (rows.length === 0) {
-      const existing = await query<{ data_type: string }>(
-        `SELECT data_type FROM reporting_platform.reports WHERE id = $1`,
-        [id]
-      );
-      if (existing.length && existing[0].data_type === "prodoc") {
-        return NextResponse.json(
-          { error: "Project documents cannot be deleted; each project keeps exactly one." },
-          { status: 409 }
-        );
-      }
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: "Report not found" }, { status: 404 });
     }
+    const doc = found.rows[0];
+    // A project always keeps exactly one project document, so prodocs can't be
+    // deleted — only reporting-year rows can.
+    if (doc.data_type === "prodoc") {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: "Project documents cannot be deleted; each project keeps exactly one." },
+        { status: 409 }
+      );
+    }
+
+    await logStatusChange(
+      {
+        entity_type: doc.data_type === "update" ? "update" : "report",
+        entity_id: doc.id,
+        entity_label: documentTitle(doc),
+        project_id: doc.project_id,
+        from_status: doc.status,
+        to_status: "Deleted",
+        actor_role: "admin",
+        actor_name: actor.actorName,
+        reason: actor.reason,
+      },
+      client
+    );
+    await client.query(`DELETE FROM reporting_platform.reports WHERE id = $1`, [id]);
+    await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     logger.error("DELETE /api/reports/[id] error:", err);
     return NextResponse.json({ error: "Failed to delete report" }, { status: 500 });
+  } finally {
+    client.release();
   }
 }

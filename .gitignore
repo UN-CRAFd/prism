@@ -52,3 +52,4 @@ CLAUDE.md
 
 # local partner import files (never commit)
 scripts-local/
+db/check-only.sql

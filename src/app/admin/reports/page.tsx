@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useConfirm } from "@/components/ui/confirm-dialog";
+import { StatusChangeDialog } from "@/components/ui/status-change-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
@@ -172,15 +172,21 @@ export default function ReportsPage() {
     setArchiveView("active");
   }
 
-  const confirm = useConfirm();
+  const [pendingDelete, setPendingDelete] = useState<{ row: ReportRow; title: string } | null>(null);
 
-  async function handleDelete(r: ReportRow) {
-    if (!await confirm({
-      title: `Delete the ${r.year} ${r.report_type ?? "annual"} report for ${shortName(r.partner_short_name)}?`,
-      message: "This deletes the report and everything in it. It cannot be undone.",
-      variant: "destructive",
-    })) return;
-    const res = await fetch(`/api/reports/${r.id}`, { method: "DELETE" });
+  function handleDelete(r: ReportRow) {
+    setPendingDelete({ row: r, title: `Delete project report: ${r.year} ${r.report_type ?? "annual"}, ${shortName(r.partner_short_name)}?` });
+  }
+
+  async function applyDelete({ actorName, reason }: { actorName: string; reason: string }) {
+    if (!pendingDelete) return;
+    const r = pendingDelete.row;
+    setPendingDelete(null);
+    const res = await fetch(`/api/reports/${r.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor_name: actorName, reason: reason || null }),
+    });
     if (res.ok) loadData();
     else setError("Failed to delete report");
   }
@@ -353,6 +359,19 @@ export default function ReportsPage() {
           </Table>
         )}
       </div>
+      <StatusChangeDialog
+        open={pendingDelete !== null}
+        title={pendingDelete?.title ?? ""}
+        confirmLabel="Delete"
+        destructive
+        deleteItemType="project report"
+        requireName
+        reasonPlaceholder="Why is this being deleted? (optional)"
+        fromStatus={reportStatusLabel(pendingDelete?.row.status)}
+        toStatus="Deleted"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={applyDelete}
+      />
     </div>
   );
 }

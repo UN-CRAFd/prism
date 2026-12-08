@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
+import pool, { query } from "@/lib/db";
 import { requireAdmin } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { logStatusChange, readDeleteActor } from "@/lib/version-log";
 import { clearFailures, partnerKey } from "@/lib/login-throttle";
 import { bumpPartnerVersion } from "@/lib/session-version";
 
@@ -76,33 +77,62 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const gate = await requireAdmin();
   if (gate instanceof NextResponse) return gate;
 
+  const actor = await readDeleteActor(request);
+  if (!actor) return NextResponse.json({ error: "Please enter your name" }, { status: 400 });
+
+  const client = await pool.connect();
   try {
     const { id } = await params;
 
-    const projects = await query(
+    const projects = await client.query(
       `SELECT id FROM reporting_platform.projects WHERE partner_id = $1 LIMIT 1`,
       [id]
     );
-    if (projects.length > 0) {
+    if (projects.rows.length > 0) {
       return NextResponse.json(
         { error: "Cannot delete partner with existing projects. Remove projects first." },
         { status: 409 }
       );
     }
 
-    const rows = await query(`DELETE FROM reporting_platform.partners WHERE id = $1 RETURNING id`, [id]);
-    if (rows.length === 0) {
+    await client.query("BEGIN");
+    const found = await client.query<{ id: number; name: string }>(
+      `SELECT id, COALESCE(long_name, short_name) AS name
+         FROM reporting_platform.partners WHERE id = $1 FOR UPDATE`,
+      [id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: "Partner not found" }, { status: 404 });
     }
+    await logStatusChange(
+      {
+        entity_type: "partner",
+        entity_id: found.rows[0].id,
+        entity_label: found.rows[0].name,
+        project_id: null,
+        from_status: null,
+        to_status: "Deleted",
+        actor_role: "admin",
+        actor_name: actor.actorName,
+        reason: actor.reason,
+      },
+      client
+    );
+    await client.query(`DELETE FROM reporting_platform.partners WHERE id = $1`, [id]);
+    await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     logger.error("DELETE /api/partners/[id] error:", err);
     return NextResponse.json({ error: "Failed to delete partner" }, { status: 500 });
+  } finally {
+    client.release();
   }
 }

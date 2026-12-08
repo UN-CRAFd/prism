@@ -4,6 +4,7 @@ import { requireSession, requireAdmin, guardProject, guardProjectOpen } from "@/
 import { sanitizeRichText } from "@/lib/sanitize";
 import { isGrantSizeOutOfRange } from "@/lib/grant-limits";
 import { logger } from "@/lib/logger";
+import { logStatusChange, readDeleteActor } from "@/lib/version-log";
 import { ADMIN_ONLY_CLASSIFICATION_FIELDS, stripAdminOnlyProjectFields } from "@/lib/project-fields";
 import { refreshProjectStatuses } from "@/lib/project-status";
 
@@ -184,11 +185,14 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const gate = await requireAdmin();
   if (gate instanceof NextResponse) return gate;
+
+  const actor = await readDeleteActor(request);
+  if (!actor) return NextResponse.json({ error: "Please enter your name" }, { status: 400 });
 
   const { id } = await params;
 
@@ -209,6 +213,32 @@ export async function DELETE(
     }
 
     await client.query("BEGIN");
+    const found = await client.query<{ id: number; project_title: string; prodoc_id: number | null; prodoc_status: string | null }>(
+      `SELECT p.id, p.project_title,
+              (SELECT r.id FROM reporting_platform.reports r WHERE r.project_id = p.id AND r.data_type = 'prodoc' LIMIT 1) AS prodoc_id,
+              (SELECT r.status FROM reporting_platform.reports r WHERE r.project_id = p.id AND r.data_type = 'prodoc' LIMIT 1) AS prodoc_status
+         FROM reporting_platform.projects p WHERE p.id = $1 FOR UPDATE OF p`,
+      [id]
+    );
+    if (found.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+    // Log first, in this transaction: if the entry can't be written, nothing is deleted.
+    await logStatusChange(
+      {
+        entity_type: "prodoc",
+        entity_id: found.rows[0].prodoc_id ?? found.rows[0].id,
+        entity_label: found.rows[0].project_title,
+        project_id: found.rows[0].id,
+        from_status: found.rows[0].prodoc_status,
+        to_status: "Deleted",
+        actor_role: "admin",
+        actor_name: actor.actorName,
+        reason: actor.reason,
+      },
+      client
+    );
     // Drop the prodoc first (reports.project_id is ON DELETE RESTRICT); its
     // section data cascades via report_id. Project-level children cascade with
     // the project itself.

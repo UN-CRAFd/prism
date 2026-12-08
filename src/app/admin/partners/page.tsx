@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { StatusChangeDialog } from "@/components/ui/status-change-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -275,9 +276,22 @@ export default function PartnersPage() {
 
   const confirm = useConfirm();
 
-  async function handleDelete(id: number) {
-    if (!await confirm({ message: "Delete this partner?" })) return;
-    const res = await fetch(`/api/partners/${id}`, { method: "DELETE" });
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; name: string } | null>(null);
+
+  function handleDelete(id: number) {
+    const p = partners.find((x) => x.id === id);
+    setPendingDelete({ id, name: p?.long_name || p?.short_name || "this partner" });
+  }
+
+  async function applyDelete({ actorName, reason }: { actorName: string; reason: string }) {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setPendingDelete(null);
+    const res = await fetch(`/api/partners/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor_name: actorName, reason: reason || null }),
+    });
     if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to delete"); return; }
     load();
   }
@@ -539,6 +553,19 @@ export default function PartnersPage() {
         </div>
       </div>
     )}
+      <StatusChangeDialog
+        open={pendingDelete !== null}
+        title={`Delete partner "${pendingDelete?.name ?? ""}"?`}
+        confirmLabel="Delete"
+        destructive
+        deleteItemType="partner"
+        requireName
+        reasonPlaceholder="Why is this being deleted? (optional)"
+        fromStatus={"Partner"}
+        toStatus="Deleted"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={applyDelete}
+      />
     </div>
   );
 }

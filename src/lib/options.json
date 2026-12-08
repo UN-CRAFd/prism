@@ -90,7 +90,7 @@
   },
   "prodocStatus": {
     "label": "Project document status",
-    "description": "Workflow status of a project document (ProDoc): Open (partner editing) → Under Review (CRAF'd) → Partner Review (partner editing) → Approved. Open and Partner Review let the partner edit and submit. The values are fixed; only the labels can be renamed. Reports and project updates use the Report status list instead.",
+    "description": "Workflow status of a project document: Open (partner editing) → Under Review (CRAF'd) → Partner Review (partner editing) → Approved. Open and Partner Review let the partner edit and submit. The values are fixed; only the labels can be renamed. Reports and project updates use the Report status list instead.",
     "kind": "keyed",
     "items": [
       { "value": "Open", "label": "Template with partner" },

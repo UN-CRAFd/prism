@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   MAX_WORD_LIMIT, WORD_LIMITS, WORD_LIMIT_SECTIONS, SECTION_PRODOC_NARRATIVES,
@@ -10,6 +8,8 @@ import {
 } from "@/lib/limits";
 import type { ReportVariant } from "@/lib/report-variant";
 import { mergeScoped, type SettingsScope } from "@/components/admin/settings-scope";
+import { entriesFor, type SettingsFilter } from "@/lib/settings-scope";
+import type { BlockContext } from "@/components/admin/settings-block";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
 import { baseLabels, flattenLabelLeaves } from "@/lib/labels";
 import { cn, LINK_CLASS } from "@/lib/utils";
@@ -46,23 +46,18 @@ interface NarrativeQuestion {
 
 interface Row { key: string; label: string; section: string }
 
-// Sections that only exist on project updates; not listed for final reports.
-const UPDATE_ONLY_SECTIONS = ["HACT", "Justification"];
-
-/** Whether a fixed limit is edited in this scope. "platform": the project document
- *  limits (shared by every report type, always the main storage). "report": the
- *  report / project-update limits of the chosen variant (annual, final or update). */
-function shownFor(scope: SettingsScope, variant: ReportVariant, key: string): boolean {
-  if (scope !== "report") return !isVariantWordLimitKey(key);
-  if (!isVariantWordLimitKey(key)) return false;
-  return variant !== "final" || !UPDATE_ONLY_SECTIONS.includes(WORD_LIMITS[key].section);
-}
-
-// The parent remounts the editor (key={variant}) when the variant changes, so
-// `variant` is fixed for the lifetime of an instance.
-export function WordLimitsEditor({ variant = "annual", scope }: { variant?: ReportVariant; scope: SettingsScope }) {
-  const platform = scope !== "report"; // "platform" / "prodoc": the project document limits (main set)
-  const storeVariant: ReportVariant = platform ? "annual" : variant;
+// Headless editor for the Word limits block of ONE filter: the project document limits (main copy, plus the
+// narrative-question limits) or the report-form limits of one report type's own copy. Which limits are listed
+// comes from lib/settings-scope.ts. It reports its unsaved state to the block and saves through the block's
+// single Save button.
+export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFilter; ctx: BlockContext; editorId: string }) {
+  const { report, register } = ctx;
+  const platform = filter === "prodoc"; // the project document limits (main copy)
+  const variant: ReportVariant = platform ? "annual" : (filter as ReportVariant);
+  const storeVariant: ReportVariant = variant;
+  const scope: SettingsScope = platform ? "prodoc" : "report";
+  const listedKeys = useMemo(() => new Set(entriesFor(filter, { kind: "wordLimit" }).map((e) => e.key)), [filter]);
+  const shownFor = (_scope: SettingsScope, _variant: ReportVariant, key: string) => listedKeys.has(key);
   // Row labels follow the CURRENT labels (this tab's copy: defaults + stored overrides).
   const [labelOverrides, setLabelOverrides] = useState<Record<string, string>>({});
   const rowLabelOf = (key: string, fallback: string): string => {
@@ -78,9 +73,6 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
   // savedValues: what the server last held — compared against to enable Save
   const [savedValues, setSavedValues] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Every registered field plus the (admin-managed) ProDoc narrative questions.
   const rows: Row[] = useMemo(() => {
@@ -130,7 +122,7 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
 
   const reset = (key: string) => {
     setValues((prev) => ({ ...prev, [key]: String(defaultWordLimit(key)) }));
-    setSaveSuccess(false);
+    
   };
 
   const anyChanged = rows.some((r) => {
@@ -139,63 +131,63 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
     return !isNaN(cur) && !isNaN(saved) && cur !== saved;
   });
 
-  async function handleSave() {
-    setSaving(true);
-    setSaveError(null);
-    setSaveSuccess(false);
+  const latest = useRef({ values, rows, savedValues });
+  latest.current = { values, rows, savedValues };
+  const dirtyCount = rows.filter((r) => {
+    const cur = parseInt(values[r.key] ?? "", 10);
+    const saved = parseInt(savedValues[r.key] ?? "", 10);
+    return !isNaN(cur) && !isNaN(saved) && cur !== saved;
+  }).length;
+  useEffect(() => { report(editorId, dirtyCount, 0); }, [report, editorId, dirtyCount]);
 
-    const limits: Record<string, number> = {};
-    for (const r of rows) {
-      const v = parseInt(values[r.key] ?? "", 10);
-      if (!Number.isInteger(v) || v <= 0 || v > MAX_WORD_LIMIT) {
-        setSaveError(`"${r.label}" (${r.section}) must be a whole number from 1 to ${MAX_WORD_LIMIT.toLocaleString("en-US")}.`);
-        setSaving(false);
-        return;
-      }
-      limits[r.key] = v;
-    }
-
-    try {
-      // The platform and report (annual) editors share one stored object and the PUT
-      // replaces all of it, so read the current value again and replace only this
-      // scope's keys. Keys of the other scope are kept exactly as stored (and, for
-      // final / update, only report-form keys are sent: the server rejects shared ones).
-      const cur = await fetch(`/api/admin/settings/word-limits?variant=${storeVariant}`);
-      if (!cur.ok) { setSaveError("Could not read the stored limits; nothing was saved."); return; }
-      const stored = ((await cur.json()).overrides ?? {}) as Record<string, number>;
-      const mine = new Set(rows.map((r) => r.key));
-      const scopeKeys = (key: string) => (platform ? !isVariantWordLimitKey(key) : isVariantWordLimitKey(key));
-      const kept = Object.fromEntries(
-        Object.entries(stored).filter(([k]) => !scopeKeys(k) && (storeVariant === "annual" || isVariantWordLimitKey(k)))
-      );
-      // `kept` holds the other scope's keys; this scope's keys come from `limits`, but a
-      // key of this scope that is no longer listed (e.g. a deleted narrative question)
-      // is left as stored rather than silently dropped.
-      const orphans = Object.fromEntries(
-        Object.entries(stored).filter(([k]) => scopeKeys(k) && !mine.has(k) && (storeVariant === "annual" || isVariantWordLimitKey(k)))
-      );
-      const toSend = mergeScoped<number>({ ...kept, ...orphans }, limits, (k) => mine.has(k));
-      const res = await fetch("/api/admin/settings/word-limits", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ limits: toSend, variant: storeVariant }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setSaveError(data?.error ?? "Failed to save.");
-        return;
-      }
-      const newSaved: Record<string, string> = {};
-      for (const [k, v] of Object.entries(limits)) newSaved[k] = String(v);
-      setSavedValues(newSaved);
-      invalidateWordLimits(); // editors re-read the limits
-      setSaveSuccess(true);
-    } catch {
-      setSaveError("Network error. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  useEffect(() => {
+    return register(editorId, {
+      save: async () => {
+        const { values, rows } = latest.current;
+        const limits: Record<string, number> = {};
+        for (const r of rows) {
+          const v = parseInt(values[r.key] ?? "", 10);
+          if (!Number.isInteger(v) || v <= 0 || v > MAX_WORD_LIMIT) {
+            return { error: `"${r.label}" (${r.section}) must be a whole number from 1 to ${MAX_WORD_LIMIT.toLocaleString("en-US")}.` };
+          }
+          limits[r.key] = v;
+        }
+        try {
+          // The project document limits and the annual report-form limits share one stored object and the PUT
+          // replaces all of it, so read the current value again and replace only this editor's keys. Other keys
+          // are kept exactly as stored (and, for final / update, only report-form keys are sent: the server
+          // rejects shared ones).
+          const cur = await fetch(`/api/admin/settings/word-limits?variant=${storeVariant}`);
+          if (!cur.ok) return { error: "Could not read the stored limits; nothing was saved." };
+          const stored = ((await cur.json()).overrides ?? {}) as Record<string, number>;
+          const mine = new Set(rows.map((r) => r.key));
+          const scopeKeys = (key: string) => (platform ? !isVariantWordLimitKey(key) : isVariantWordLimitKey(key));
+          const kept = Object.fromEntries(
+            Object.entries(stored).filter(([k]) => !scopeKeys(k) && (storeVariant === "annual" || isVariantWordLimitKey(k)))
+          );
+          // A key of this scope that is no longer listed (e.g. a deleted narrative question) is left as stored.
+          const orphans = Object.fromEntries(
+            Object.entries(stored).filter(([k]) => scopeKeys(k) && !mine.has(k) && (storeVariant === "annual" || isVariantWordLimitKey(k)))
+          );
+          const toSend = mergeScoped<number>({ ...kept, ...orphans }, limits, (k) => mine.has(k));
+          const res = await fetch("/api/admin/settings/word-limits", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ limits: toSend, variant: storeVariant }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) return { error: (data as { error?: string })?.error ?? "Failed to save." };
+          const newSaved: Record<string, string> = {};
+          for (const [k, v] of Object.entries(limits)) newSaved[k] = String(v);
+          setSavedValues(newSaved);
+          invalidateWordLimits(); // editors re-read the limits
+          return {};
+        } catch {
+          return { error: "Network error. Please try again." };
+        }
+      },
+    });
+  }, [register, editorId, storeVariant, platform]);
 
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
@@ -220,7 +212,7 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
                   value={values[key] ?? ""}
                   onChange={(e) => {
                     setValues((prev) => ({ ...prev, [key]: e.target.value }));
-                    setSaveSuccess(false);
+                    
                   }}
                 />
                 <span className="text-xs text-muted-foreground w-28 shrink-0">
@@ -238,25 +230,6 @@ export function WordLimitsEditor({ variant = "annual", scope }: { variant?: Repo
           </div>
         );
       })}
-
-      <div className="flex items-center gap-3 pt-2">
-        <Button onClick={handleSave} disabled={saving || !anyChanged}>
-          {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
-          Save
-        </Button>
-        {saveError && (
-          <span className="flex items-center gap-1.5 text-sm text-red-700">
-            <AlertCircle className="size-4 shrink-0" />
-            {saveError}
-          </span>
-        )}
-        {saveSuccess && !saveError && (
-          <span className="flex items-center gap-1.5 text-sm text-green-700">
-            <CheckCircle2 className="size-4 shrink-0" />
-            Saved.
-          </span>
-        )}
-      </div>
     </div>
   );
 }

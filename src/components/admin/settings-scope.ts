@@ -28,39 +28,6 @@ export function mergeScoped<T>(
   return { ...out, ...mine };
 }
 
-/** Like mergeScoped, but decided per LABEL (dot path) instead of per top-level group, for editors
- *  that list only some keys of a group. Stored leaves (strings / string lists) the editor does not
- *  own are kept; the editor's own leaves are replaced by `mine`. */
-export function mergeLeaves(
-  stored: Record<string, unknown> | null | undefined,
-  mine: Record<string, unknown>,
-  owns: (path: string) => boolean
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  const put = (target: Record<string, unknown>, path: string, value: unknown) => {
-    const parts = path.split(".");
-    let node = target;
-    for (let i = 0; i < parts.length - 1; i++) {
-      const next = node[parts[i]];
-      node = (next && typeof next === "object" && !Array.isArray(next)
-        ? next
-        : (node[parts[i]] = {})) as Record<string, unknown>;
-    }
-    node[parts[parts.length - 1]] = value;
-  };
-  const walk = (obj: unknown, prefix: string, visit: (path: string, value: unknown) => void) => {
-    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
-    for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
-      const path = prefix ? `${prefix}.${k}` : k;
-      if (v && typeof v === "object" && !Array.isArray(v)) walk(v, path, visit);
-      else visit(path, v);
-    }
-  };
-  walk(stored, "", (path, v) => { if (!owns(path)) put(out, path, v); });
-  walk(mine, "", (path, v) => put(out, path, v));
-  return out;
-}
-
 /** Apply label changes to a stored overrides object: `changes` maps a dot path to its new override,
  *  or to `undefined` to drop the override (the value is back to the default). Everything else in
  *  `stored` is kept; objects left empty are removed. Used when several tabs save at once, so a tab

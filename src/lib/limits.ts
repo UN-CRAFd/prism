@@ -15,8 +15,8 @@ export interface WordLimitDef {
 
 export const MAX_WORD_LIMIT = 5_000;
 
-export const SECTION_PRODOC_GENERAL = "ProDoc › General information";
-export const SECTION_PRODOC_NARRATIVES = "ProDoc › Narratives";
+export const SECTION_PRODOC_GENERAL = "Project document › General information";
+export const SECTION_PRODOC_NARRATIVES = "Project document › Narratives";
 
 /** Order the sections are listed in Admin › Settings. */
 export const WORD_LIMIT_SECTIONS = [

@@ -78,29 +78,10 @@ export const VARIANT_ONLY_LABEL_KEYS: Record<string, ReportVariant[]> = {
   "tabInstructions.hact": ["update"],
 };
 
-/** Whether the Settings tab lists this label: report tabs hide project-document-only keys and the
- *  keys of other report types; the project document tab lists only what the ProDoc reads. */
-export function labelAppliesToVariant(path: string, tab: SettingsTab): boolean {
-  const audience = labelAudience(path);
-  if (tab === "prodoc") return audience === "prodoc" || audience === "both";
-  if (audience === "prodoc") return false;
-  // Report tabs only list report-form groups (a shared key of a project document group isn't one).
-  if (!(LABEL_VARIANT_GROUPS as readonly string[]).includes(path.split(".")[0])) return false;
-  const only = VARIANT_ONLY_LABEL_KEYS[path];
-  return !only || only.includes(tab);
-}
-
 // ── Project document (ProDoc) ───────────────────────────────────────────────
 // The ProDoc reads the MAIN label / option set (the same stored object as the annual report:
-// app_settings "label_overrides" / "option_overrides", no ":variant" suffix). The "Project document"
-// tab in Admin › Settings therefore saves with variant "annual"; it only lists the keys the ProDoc uses.
-
-/** Settings tabs: the three report types plus the project document. */
-export type SettingsTab = ReportVariant | "prodoc";
-export const SETTINGS_TABS: { value: SettingsTab; label: string }[] = [
-  ...REPORT_VARIANTS,
-  { value: "prodoc", label: "Project document" },
-];
+// app_settings "label_overrides" / "option_overrides", no ":variant" suffix). Which Settings filter shows
+// which key is defined in lib/settings-scope.ts; this classification feeds it.
 
 /** Label groups only the project document uses (not part of the report-form groups). */
 export const PRODOC_ONLY_LABEL_GROUPS: readonly string[] = [
@@ -155,18 +136,6 @@ export function labelAudience(path: string): LabelAudience {
   if (under(path, SHARED_LABEL_KEYS)) return "both";
   return "report";
 }
-
-/** Dropdown lists (options.json) only the project document uses: shown on the Project document tab only. */
-export const PRODOC_ONLY_OPTION_GROUPS: readonly string[] = [
-  "projectStatus", "projectRole", "allocationModality", "investmentType", "investmentTheme",
-  "genderEqualityMarker", "geographicScope", "prodocStatus", "documentType", "sdgPriority",
-  "projectPartners",
-];
-/** Dropdown lists both the project document and the report forms use: riskCategory is a report-form list
- *  (per-report-type copy; the ProDoc reads the annual copy). implementingOrganizations is also read by both
- *  (General Info, report Partnerships / Transfers pickers) but is one main-set list, edited only in
- *  Platform settings › Dropdown options. */
-export const PRODOC_SHARED_OPTION_GROUPS: readonly string[] = ["riskCategory"];
 
 /** Top-level groups of labels.json that belong to the report form, and so are
  *  kept per variant. Every other group (app chrome, admin pages, ProDoc, home

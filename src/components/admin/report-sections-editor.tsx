@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -11,40 +10,35 @@ import {
   type HiddenReportSections, type HideableVariant,
 } from "@/lib/report-sections";
 import { cn } from "@/lib/utils";
+import type { BlockContext } from "@/components/admin/settings-block";
 
-const COLUMNS: { variant: HideableVariant; label: string }[] = [
-  { variant: "annual", label: "Annual report" },
-  { variant: "final", label: "Final report" },
-];
+const API = "/api/admin/settings/report-sections";
+const COLUMN_LABEL: Record<HideableVariant, string> = { annual: "Annual report", final: "Final report" };
 
-function normalise(h: HiddenReportSections): Record<HideableVariant, string[]> {
-  return {
-    annual: [...(h.annual ?? [])].sort(),
-    final: [...(h.final ?? [])].sort(),
-  };
-}
+const normaliseList = (list: string[] | undefined) => [...(list ?? [])].sort();
 
-// Which report sections annual and final reports show. Project updates pick
-// their pages per update type in the update-module matrix instead.
-export function ReportSectionsEditor() {
-  const [hidden, setHidden] = useState<Record<HideableVariant, string[]>>({ annual: [], final: [] });
-  const [saved, setSaved] = useState<Record<HideableVariant, string[]>>({ annual: [], final: [] });
+// Headless editor for the "Sections shown" block of the Annual or Final report filter: which report sections
+// that report type shows (checked = shown). Only that report type's list is written; the other one is read
+// again just before saving and kept exactly as stored. Project updates pick their pages per update type in
+// the update-module matrix instead.
+export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: HideableVariant; ctx: BlockContext; editorId: string }) {
+  const { report, register } = ctx;
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/admin/settings/report-sections");
+        const res = await fetch(API);
         if (!res.ok) throw new Error("Failed to load report sections");
         const data = await res.json();
         if (cancelled) return;
-        const h = normalise(data.hidden ?? {});
-        setHidden(h);
-        setSaved(h);
+        const list = normaliseList((data.hidden as HiddenReportSections | undefined)?.[variant]);
+        setHidden(list);
+        setSaved(list);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load report sections");
       } finally {
@@ -52,106 +46,79 @@ export function ReportSectionsEditor() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [variant]);
 
-  const changed = useMemo(
-    () => JSON.stringify(normalise(hidden)) !== JSON.stringify(saved),
-    [hidden, saved]
-  );
+  const changed = useMemo(() => JSON.stringify(normaliseList(hidden)) !== JSON.stringify(saved), [hidden, saved]);
+  const latest = useRef({ hidden });
+  latest.current = { hidden };
+  useEffect(() => { report(editorId, changed ? 1 : 0, 0); }, [report, editorId, changed]);
 
-  const toggle = (variant: HideableVariant, section: string, shown: boolean) => {
-    setHidden((prev) => {
-      const set = new Set(prev[variant]);
-      if (shown) set.delete(section); else set.add(section);
-      return { ...prev, [variant]: [...set] };
+  useEffect(() => {
+    return register(editorId, {
+      save: async () => {
+        try {
+          const cur = await fetch(API);
+          if (!cur.ok) return { error: "Could not read the stored sections; nothing was saved." };
+          const stored = ((await cur.json()).hidden ?? {}) as HiddenReportSections;
+          const body = { annual: normaliseList(stored.annual), final: normaliseList(stored.final), [variant]: normaliseList(latest.current.hidden) };
+          const res = await fetch(API, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hidden: body }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) return { error: (data as { error?: string })?.error ?? "Failed to save report sections" };
+          const h = (data.hidden ?? body) as HiddenReportSections;
+          setSaved(normaliseList(h[variant]));
+          setHiddenReportSections({ annual: normaliseList(h.annual), final: normaliseList(h.final) }); // client copy used by the sidebar / tabs
+          return {};
+        } catch {
+          return { error: "Network error. Please try again." };
+        }
+      },
     });
-    setSuccess(false);
-  };
+  }, [register, editorId, variant]);
 
-  async function handleSave() {
-    setSaving(true); setError(null); setSuccess(false);
-    try {
-      const res = await fetch("/api/admin/settings/report-sections", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hidden: normalise(hidden) }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setError(data?.error ?? "Failed to save report sections"); return; }
-      const h = normalise(data.hidden ?? hidden);
-      setHidden(h);
-      setSaved(h);
-      setHiddenReportSections(h); // client copy used by the sidebar / tabs
-      setSuccess(true);
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const toggle = (section: string, shown: boolean) =>
+    setHidden((prev) => { const set = new Set(prev); if (shown) set.delete(section); else set.add(section); return [...set]; });
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (loading) return <div className="flex items-center gap-2 py-6 justify-center text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading…</div>;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="rounded-lg border overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="text-left">Section</TableHead>
               <TableHead className="text-left">Group</TableHead>
-              {COLUMNS.map((c) => (
-                <TableHead key={c.variant} className="text-center w-36">{c.label}</TableHead>
-              ))}
+              <TableHead className="text-center w-36">{COLUMN_LABEL[variant]}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {REPORT_SECTIONS.map((s) => {
               const locked = NEVER_HIDDEN_SECTIONS.includes(s.value);
+              const shown = locked || !hidden.includes(s.value);
               return (
                 <TableRow key={s.value}>
                   <TableCell className="text-left">{s.label}</TableCell>
                   <TableCell className={cn("text-left", GROUP_STYLES[s.group].header)}>{s.group}</TableCell>
-                  {COLUMNS.map((c) => {
-                    const shown = locked || !hidden[c.variant].includes(s.value);
-                    return (
-                      <TableCell key={c.variant} className="text-center">
-                        <input
-                          type="checkbox"
-                          className="accent-crafd-yellow size-4 align-middle disabled:opacity-60"
-                          checked={shown}
-                          disabled={locked || saving}
-                          onChange={(e) => toggle(c.variant, s.value, e.target.checked)}
-                          aria-label={`Show ${s.label} in ${c.label.toLowerCase()}s`}
-                          title={locked ? "Always shown: it holds the authorization the report is submitted under." : undefined}
-                        />
-                      </TableCell>
-                    );
-                  })}
+                  <TableCell className="text-center">
+                    <input
+                      type="checkbox"
+                      className="accent-crafd-yellow size-4 align-middle disabled:opacity-60"
+                      checked={shown}
+                      disabled={locked}
+                      onChange={(e) => toggle(s.value, e.target.checked)}
+                      aria-label={`Show ${s.label} in ${COLUMN_LABEL[variant].toLowerCase()}s`}
+                      title={locked ? "Always shown: it holds the authorization the report is submitted under." : undefined}
+                    />
+                  </TableCell>
                 </TableRow>
               );
             })}
           </TableBody>
         </Table>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <Button onClick={handleSave} disabled={saving || !changed}>
-          {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
-          Save
-        </Button>
-        {error && (
-          <span className="flex items-center gap-1.5 text-sm text-red-700">
-            <AlertCircle className="size-4 shrink-0" />
-            {error}
-          </span>
-        )}
-        {success && !error && (
-          <span className="flex items-center gap-1.5 text-sm text-green-700">
-            <CheckCircle2 className="size-4 shrink-0" />
-            Saved.
-          </span>
-        )}
       </div>
     </div>
   );

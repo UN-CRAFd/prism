@@ -379,10 +379,10 @@ export default function AdminHomePage() {
     orgSuggestionCount > 0
       ? [{
           key: "org-suggestions",
-          href: "/admin/settings?open=implementingOrganizations",
+          href: "/admin/settings?tab=general&open=implementingOrganizations",
           title: `Review new partner organizations (${orgSuggestionCount})`,
           partner: "",
-          meta: "Settings › Implementing organizations",
+          meta: "Settings › General › Implementing organizations",
           pill: { label: `${orgSuggestionCount} new`, className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
           action: "Review",
           dot: "bg-crafd-yellow",

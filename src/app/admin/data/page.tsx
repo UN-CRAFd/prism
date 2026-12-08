@@ -283,7 +283,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
       ...leadCols,
       { header: "Achievement", headClass: "w-[30%]", cell: (r, ctx) => trunc(r.achievement, `ach-${r.id}`, ctx) },
       { header: "Significance", headClass: "w-[30%]", cell: (r, ctx) => trunc(r.significance, `sig-${r.id}`, ctx) },
-      { header: "Links", cell: (r) => <LinksList raw={r.links as string | null} /> },
+      { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
@@ -292,7 +292,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
       ...leadCols,
       { header: "Partner Organization", headClass: "w-[160px]", cell: (r) => <p className="break-words font-medium">{(r.partner_organization as string) ?? "—"}</p> },
       { header: "Result of Partnership", headClass: "w-[40%]", cell: (r, ctx) => trunc(r.result, `pres-${r.id}`, ctx) },
-      { header: "Links", cell: (r) => <LinksList raw={r.links as string | null} /> },
+      { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
@@ -302,7 +302,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
       { header: "Context", headClass: "w-[24%]", cell: (r, ctx) => trunc(r.context, `rctx-${r.id}`, ctx) },
       { header: "Data-driven decision", headClass: "w-[24%]", cell: (r, ctx) => trunc(r.data_driven_decision, `ddd-${r.id}`, ctx) },
       { header: "Resulting impact", headClass: "w-[24%]", cell: (r, ctx) => trunc(r.resulting_impact, `ri-${r.id}`, ctx) },
-      { header: "Links", cell: (r) => <LinksList raw={r.links as string | null} /> },
+      { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
@@ -321,7 +321,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
       { header: "Type", headClass: "w-[140px]", cell: (r) => <Tag value={r.type as string | null} /> },
       { header: "Description", headClass: "w-[28%]", cell: (r, ctx) => trunc(r.description, `cdesc-${r.id}`, ctx) },
       { header: "Reach / Indicator", headClass: "w-[20%]", cell: (r, ctx) => trunc(r.reach_indicator, `creach-${r.id}`, ctx) },
-      { header: "Links / Materials", cell: (r) => <LinksList raw={r.links as string | null} /> },
+      { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {

@@ -1032,156 +1032,69 @@ export function AppSidebar() {
                     </div>
                   );
 
-                  // Report list not loaded yet: just the open report, named from the URL.
-                  if (reports.length === 0) {
-                    return (
-                      <div className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-2">
-                        {openRow(`Report ${openAdminReport.year}`)}
-                      </div>
-                    );
-                  }
-
-                  // All reports, grouped by project (A–Z), newest year first.
-                  const byProject = new Map<number, { projectId: number; label: string; rows: SidebarReport[] }>();
-                  for (const r of reports) {
-                    const g = byProject.get(r.project_id) ?? { projectId: r.project_id, label: r.project_short_name || r.project_title, rows: [] };
-                    g.rows.push(r);
-                    byProject.set(r.project_id, g);
-                  }
-                  // Only the open report's project is shown; if the open report
-                  // can't be matched to a project, fall back to every group.
-                  const allGroups = Array.from(byProject.values()).sort((x, y) => x.label.localeCompare(y.label));
-                  const groups = adminActiveReport
-                    ? allGroups.filter((g) => g.projectId === adminActiveReport.project_id)
-                    : allGroups;
+                  // Only the open report and its tabs — never the full list of every
+                  // project's reports (other reports are reached via Project Reports).
+                  // Named from the URL until the report list has loaded.
+                  const projectLabel = adminActiveReport
+                    ? adminActiveReport.project_short_name || adminActiveReport.project_title
+                    : null;
                   return (
                     <div className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-2">
-                      {groups.map((g, gi) => (
-                        <div key={g.label} className="flex flex-col gap-0.5">
-                          <NameTip text={g.label}>
-                            <p
-                              className={cn(
-                                "px-3 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wider truncate",
-                                gi > 0 && "mt-2 border-t border-crafd-grey-100 pt-3",
-                                "text-crafd-grey-600"
-                              )}
-                            >
-                              {g.label}
-                            </p>
-                          </NameTip>
-                          {g.rows
-                            // With a report open, list only that report (not the project's others).
-                            .filter((r) => !adminActiveReport || r.id === adminActiveReport.id)
-                            .slice()
-                            .sort((x, y) => y.year - x.year || x.id - y.id)
-                            .map((r) =>
-                              r.id === adminActiveReport?.id ? (
-                                <div key={r.id}>{openRow(documentTitle(r))}</div>
-                              ) : (
-                                <Link
-                                  key={r.id}
-                                  href={`/admin/report-editor/${reportSlug(r)}/${r.year}/overview`}
-                                  className="flex items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                                >
-                                  <span className="truncate">{documentTitle(r)}</span>
-                                </Link>
-                              )
-                            )}
-                        </div>
-                      ))}
+                      {projectLabel && (
+                        <NameTip text={projectLabel}>
+                          <p className="px-3 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wider truncate text-crafd-grey-600">
+                            {projectLabel}
+                          </p>
+                        </NameTip>
+                      )}
+                      {openRow(adminActiveReport ? documentTitle(adminActiveReport) : `Report ${openAdminReport.year}`)}
                     </div>
                   );
                 })()}
                 {updateOpen && (() => {
-                  // All updates grouped by project title (A–Z), newest year first.
-                  // Only the open one is bold (no fill) and expands to the sections
-                  // it unlocked.
-                  const byProject = new Map<string, UpdateSidebarReport[]>();
-                  for (const u of updates) {
-                    const rows = byProject.get(u.project_title) ?? [];
-                    rows.push(u);
-                    byProject.set(u.project_title, rows);
-                  }
-                  // Only the open update's project is shown; if the open update
-                  // can't be matched to a project, fall back to every group.
-                  const allGroups = Array.from(byProject.entries()).sort((x, y) => x[0].localeCompare(y[0]));
-                  const groups = adminActiveUpdate
-                    ? allGroups.filter(([title]) => title === adminActiveUpdate.project_title)
-                    : allGroups;
-                  const linkFor = (u: UpdateSidebarReport) =>
-                    documentPath(
-                      "/admin/project-update-editor",
-                      { id: u.id, data_type: "update", year: u.year },
-                      projectSlug(u.project_short_name, u.project_title),
-                      firstUnlockedSection(u.unlocked_sections ?? [])
-                    );
-
-                  // List not loaded yet: just the open update, named from the URL.
-                  if (updates.length === 0) {
-                    return openAdminUpdate ? (
+                  // Only the open update and the sections it unlocked — never the
+                  // full list of every project's updates (others are reached via
+                  // Project Updates). Named from the URL until the list has loaded.
+                  if (!openAdminUpdate) return null;
+                  const u = adminActiveUpdate;
+                  if (!u) {
+                    return (
                       <div className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-2">
                         <span className={cn("flex items-center rounded-md px-3 py-1.5 text-sm font-medium", NAV_PARENT_ACTIVE)}>
                           {`Project Update ${openAdminUpdate.year}`}
                         </span>
                       </div>
-                    ) : null;
+                    );
                   }
+                  const slug = projectSlug(u.project_short_name, u.project_title);
                   return (
                     <div className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-2">
-                      {groups.map(([title, rows], gi) => (
-                        <div key={title} className="flex flex-col gap-0.5">
-                          <NameTip text={title}>
-                            <p
-                              className={cn(
-                                "px-3 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wider truncate",
-                                gi > 0 && "mt-2 border-t border-crafd-grey-100 pt-3",
-                                "text-crafd-grey-600"
-                              )}
-                            >
-                              {title}
-                            </p>
-                          </NameTip>
-                          {rows
-                            // With an update open, list only that update (not the project's others).
-                            .filter((u) => !(adminActiveUpdate && openAdminUpdate) || u.id === adminActiveUpdate.id)
-                            .slice()
-                            .sort((x, y) => y.year - x.year || x.id - y.id)
-                            .map((u) =>
-                              u.id === adminActiveUpdate?.id && openAdminUpdate ? (
-                                <div key={u.id}>
-                                  <Link
-                                    href={linkFor(u)}
-                                    className={cn("flex items-center gap-1 rounded-md px-3 py-1.5 transition-colors", NAV_PARENT_ACTIVE)}
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      setUpdateSectionsCollapsed((v) => !v);
-                                    }}
-                                  >
-                                    <span className="truncate text-sm font-medium">{documentTitle(u)}</span>
-                                    {updateSectionsCollapsed
-                                      ? <ChevronRight className="size-3 shrink-0" />
-                                      : <ChevronDown className="size-3 shrink-0" />}
-                                  </Link>
-                                  {!updateSectionsCollapsed &&
-                                    renderUpdateSections(
-                                      "/admin/project-update-editor",
-                                      { id: u.id, year: u.year, slug: projectSlug(u.project_short_name, u.project_title), unlocked: u.unlocked_sections ?? [] },
-                                      openAdminUpdate.section
-                                    )}
-                                </div>
-                              ) : (
-                                <Link
-                                  key={u.id}
-                                  href={linkFor(u)}
-                                  onClick={() => setUpdateSectionsCollapsed(false)}
-                                  className="flex items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                                >
-                                  <span className="truncate">{documentTitle(u)}</span>
-                                </Link>
-                              )
-                            )}
-                        </div>
-                      ))}
+                      <NameTip text={u.project_title}>
+                        <p className="px-3 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wider truncate text-crafd-grey-600">
+                          {u.project_title}
+                        </p>
+                      </NameTip>
+                      <div>
+                        <Link
+                          href={documentPath("/admin/project-update-editor", { id: u.id, data_type: "update", year: u.year }, slug, firstUnlockedSection(u.unlocked_sections ?? []))}
+                          className={cn("flex items-center gap-1 rounded-md px-3 py-1.5 transition-colors", NAV_PARENT_ACTIVE)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setUpdateSectionsCollapsed((v) => !v);
+                          }}
+                        >
+                          <span className="truncate text-sm font-medium">{documentTitle(u)}</span>
+                          {updateSectionsCollapsed
+                            ? <ChevronRight className="size-3 shrink-0" />
+                            : <ChevronDown className="size-3 shrink-0" />}
+                        </Link>
+                        {!updateSectionsCollapsed &&
+                          renderUpdateSections(
+                            "/admin/project-update-editor",
+                            { id: u.id, year: u.year, slug, unlocked: u.unlocked_sections ?? [] },
+                            openAdminUpdate.section
+                          )}
+                      </div>
                     </div>
                   );
                 })()}

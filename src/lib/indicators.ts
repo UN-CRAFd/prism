@@ -38,3 +38,22 @@ export const STATUS_COLORS: Record<IndicatorStatus, { bg: string; text: string; 
   achieved:          { bg: "bg-green-50",  text: "text-green-700",  border: "border-green-300"  },
   not_achieved:      { bg: "bg-red-50",    text: "text-red-700",    border: "border-red-300"    },
 };
+
+// ── "Has data" for removing a standard indicator from a project ──────────────
+// Baseline / target YEARS are not data (they can be pre-filled from the project dates).
+const hasText = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== "";
+
+/** Does this indicator line hold anything that would be lost by removing it? A project
+ *  document line: baseline value, target value, linked outcomes / outputs. A report or
+ *  project update line: achieved value, status, description (comment). */
+export function indicatorLineHasData(
+  dataType: string,
+  l: {
+    baseline_value?: unknown; target_value?: unknown; linked_results?: string[] | null;
+    achieved_value?: unknown; status?: unknown; comment?: unknown;
+  }
+): boolean {
+  return dataType === "prodoc"
+    ? hasText(l.baseline_value) || hasText(l.target_value) || (l.linked_results ?? []).length > 0
+    : hasText(l.achieved_value) || hasText(l.status) || hasText(l.comment);
+}

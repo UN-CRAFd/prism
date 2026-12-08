@@ -5,7 +5,7 @@ import { ChevronDown, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ComboboxItem } from "@/components/ui/combobox";
+import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InfoPopover } from "@/components/ui/info-popover";
 import { RequiredMark } from "@/components/ui/required-mark";
@@ -13,7 +13,7 @@ import { HEAD_TEXT, HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR } from "@/components
 import labels from "@/lib/labels";
 import { optionValues } from "@/lib/options";
 import { numericYear, isValidYear, numericAmount } from "@/lib/numeric-input";
-import { cycleLabel, CYCLE_KEYS, DEFAULT_CYCLE } from "@/lib/indicators";
+import { cycleLabel, CYCLE_KEYS, DEFAULT_CYCLE, indicatorLineHasData } from "@/lib/indicators";
 import { type ContributorActivity } from "@/components/report-editor/contributor-matrix";
 import { resultOptions, resultLabel, uncoveredResults, type ResultOption } from "@/lib/workplan";
 import {
@@ -117,6 +117,8 @@ export function ProdocIndicatorsSection({
   readOnly,
   fillHeight,
   activities,
+  otherDocsWithData = {},
+  standardToAdd = [],
 }: {
   lines: ProdocIndicatorLine[];
   indicatorItems: ComboboxItem[];
@@ -129,7 +131,12 @@ export function ProdocIndicatorsSection({
   readOnly: boolean;
   fillHeight: boolean;
   activities: ContributorActivity[];
+  /** Admin: other documents of this project that hold data for each standard indicator. */
+  otherDocsWithData?: Record<number, string[]>;
+  /** Admin: non-archived standard indicators not yet on this project document. */
+  standardToAdd?: ComboboxItem[];
 }) {
+  const [pickingStandard, setPickingStandard] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<ProdocIndicatorEdit | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -452,7 +459,26 @@ export function ProdocIndicatorsSection({
                     </div>
                   </td>
                   {line.is_standard ? (
-                    <td className="px-2 py-3" />
+                    <td className="px-2 py-3">
+                      {/* Admin only: removes this standard indicator from this project (its ProDoc and
+                          all its reports). The server refuses while any of them holds data. */}
+                      {isAdmin && (() => {
+                        // Greyed out while the indicator has data here or in any other document of the project.
+                        const v = valuesFor(line);
+                        const blockers = [
+                          ...(indicatorLineHasData("prodoc", { baseline_value: v.baseline_value, target_value: v.target_value, linked_results: v.linked_results }) ? ["Project Document"] : []),
+                          ...(otherDocsWithData[line.indicator_id] ?? []),
+                        ];
+                        const blocked = blockers.length > 0;
+                        return (
+                        <div className="flex items-center justify-end">
+                          <Hint label={blocked ? `Has data in ${blockers.join(", ")} — clear it first to remove.` : "Remove indicator"} disabled>
+                            <button disabled={readOnly || blocked || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className={"text-muted-foreground hover:text-destructive disabled:opacity-40 " + (blocked ? "disabled:cursor-not-allowed hover:text-muted-foreground" : "")} aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
+                          </Hint>
+                        </div>
+                        );
+                      })()}
+                    </td>
                   ) : (
                     <td className="px-2 py-3">
                       {isEditing ? (
@@ -568,10 +594,33 @@ export function ProdocIndicatorsSection({
           </Hint>
         ) : <span />}
         {!creating && (
-          <Button type="button" variant="add" size="sm" onClick={() => openCreate("")} className="gap-1 shrink-0">
-            <Plus className="size-4" />
-            Add indicator
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Admin only: bring back a standard indicator that was removed from this project. */}
+            {isAdmin && standardToAdd.length > 0 && (
+              pickingStandard ? (
+                <>
+                  <div className="w-72">
+                    <Combobox
+                      items={standardToAdd}
+                      placeholder="Search standard indicators."
+                      disabled={readOnly}
+                      onSelect={(item) => { setPickingStandard(false); void onAdd(item); }}
+                    />
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPickingStandard(false)}>{labels.common.cancel}</Button>
+                </>
+              ) : (
+                <Button type="button" variant="add" size="sm" onClick={() => setPickingStandard(true)} disabled={readOnly} className="gap-1">
+                  <Plus className="size-4" />
+                  Add standard indicator
+                </Button>
+              )
+            )}
+            <Button type="button" variant="add" size="sm" onClick={() => openCreate("")} className="gap-1 shrink-0">
+              <Plus className="size-4" />
+              Add indicator
+            </Button>
+          </div>
         )}
       </div>
     )

@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, type CSSProperties } from "react";
+import { Trash2 } from "lucide-react";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,7 +16,7 @@ import { usePastYears, PastYearChips, FilterChip } from "@/components/report-edi
 import { useStickySet } from "@/components/report-editor/sticky-filter";
 import { Badge } from "@/components/report-editor/scale-select";
 import { FALLBACK_COLORS } from "@/lib/risk";
-import { statusKeysFor, statusLabel, cycleLabel, STATUS_COLORS, type IndicatorStatus } from "@/lib/indicators";
+import { statusKeysFor, statusLabel, cycleLabel, STATUS_COLORS, indicatorLineHasData, type IndicatorStatus } from "@/lib/indicators";
 import { numericAmount } from "@/lib/numeric-input";
 import type { IndicatorMatrixRow, IndicatorRecord, IndicatorState, IndicatorYearCell } from "@/components/report-editor/types";
 import { Tag } from "@/components/ui/tag";
@@ -63,6 +65,11 @@ export interface IndicatorsSectionProps {
   indicatorStates: Record<number, IndicatorState>;
   updateIndicator: (id: number, patch: Partial<IndicatorState>) => void;
   isAdmin: boolean;
+  /** Admin only: remove a standard indicator from this project (see DELETE /api/indicator-data). */
+  onRemoveStandard?: (row: IndicatorMatrixRow) => void;
+  /** Other documents of the project that hold data per standard indicator, and this document's name. */
+  otherDocsWithData?: Record<number, string[]>;
+  currentDocLabel?: string;
   // Freeze the column headers to the top while the matrix body scrolls.
   fillHeight?: boolean;
 }
@@ -77,6 +84,9 @@ export function IndicatorsSection({
   indicatorStates,
   updateIndicator,
   isAdmin,
+  onRemoveStandard,
+  otherDocsWithData = {},
+  currentDocLabel,
   fillHeight = false,
 }: IndicatorsSectionProps) {
   const statusKeys = statusKeysFor(indicatorReportType);
@@ -180,6 +190,27 @@ export function IndicatorsSection({
                               <InfoPopover description={row.indicator_description} meansOfVerification={row.means_of_verification} />
                             </span>
                           </p>
+                          {isAdmin && row.is_standard && onRemoveStandard && (() => {
+                            // Greyed out while the indicator has data here or in any other document of the project.
+                            const blockers = [
+                              ...(indicatorLineHasData(isUpdate ? "update" : "report", state) ? [currentDocLabel ?? "this document"] : []),
+                              ...(otherDocsWithData[row.indicator_id] ?? []),
+                            ];
+                            const blocked = blockers.length > 0;
+                            return (
+                              <Hint label={blocked ? `Has data in ${blockers.join(", ")} — clear it first to remove.` : "Remove indicator"} disabled>
+                                <button
+                                  type="button"
+                                  disabled={blocked}
+                                  onClick={() => onRemoveStandard(row)}
+                                  className="shrink-0 mt-0.5 text-muted-foreground enabled:hover:text-destructive disabled:opacity-40 disabled:cursor-not-allowed"
+                                  aria-label={`Remove indicator ${row.indicator_name}`}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </Hint>
+                            );
+                          })()}
                           <ItemComments section="indicators" itemId={row.currentLineId} />
                         </div>
                         {/* Theme/type and standard/custom tags are omitted here —

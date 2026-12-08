@@ -27,6 +27,7 @@ import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/admin/shared";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
+import { useErrorToast } from "@/components/ui/error-toast";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { ReadOnlyProvider } from "@/components/ui/read-only-context";
 import { InfoPopover } from "@/components/ui/info-popover";
@@ -342,6 +343,21 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       setLibrary(await libRes.json());
     } catch { /* quiet — stale data stays visible */ }
   }, []);
+
+  // Admin: which other documents of this project hold data for each standard indicator
+  // (greys out the remove button). The ProDoc's own data is read live by the section.
+  const [otherDocsWithData, setOtherDocsWithData] = useState<Record<number, string[]>>({});
+  const { toast, showToast } = useErrorToast();
+  const loadStandardUsage = useCallback(async (prodocId: string) => {
+    try {
+      const res = await fetch(`/api/indicator-data?reportId=${prodocId}&usage=1`);
+      if (res.ok) setOtherDocsWithData(await res.json());
+    } catch { /* the server still refuses removal when there is data */ }
+  }, []);
+  useEffect(() => {
+    if (!selectedProdocId || isPartner) return;
+    loadStandardUsage(selectedProdocId);
+  }, [selectedProdocId, isPartner, loadStandardUsage]);
 
   // Load risk + indicator data once per selected prodoc, regardless of which tab
   // is active. With keep-alive, all tabs may be mounted before the user visits them.
@@ -1315,14 +1331,30 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   }
 
   async function handleIndicatorDelete(id: number) {
-    if (!await confirm({ message: "Remove this indicator from the project document?", confirmLabel: "Remove", variant: "default" })) return;
-    handleSaveStateChange("saving");
-    setError(null);
     const capturedLine = indicatorLines.find((l) => l.id === id);
+    const message = capturedLine?.is_standard
+      ? "Remove this standard indicator from this project? It will be removed from the project document and all its reports. Other projects are not affected."
+      : "Remove this indicator from the project document?";
+    if (!await confirm({ message, confirmLabel: "Remove", variant: "default" })) return;
+    // A standard indicator that turns out to hold data is refused (409) without touching the
+    // document, so that is not an autosave: it only shows a toast and leaves the save status alone.
+    const standard = !!capturedLine?.is_standard;
+    if (!standard) handleSaveStateChange("saving");
+    setError(null);
     const capturedIndex = indicatorLines.findIndex((l) => l.id === id);
     const capturedReportId = Number(selectedProdocId);
     const res = await fetch(`/api/indicator-data?id=${id}`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json(); setError(err.error || "Failed to remove"); handleSaveStateChange("error"); return; }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      if (standard && res.status === 409) {
+        showToast(err.error || "This indicator has data. Clear it first.");
+        if (selectedProdocId) loadStandardUsage(selectedProdocId);
+        return;
+      }
+      setError(err.error || "Failed to remove"); handleSaveStateChange("error"); return;
+    }
+    if (standard && selectedProdocId) loadStandardUsage(selectedProdocId);
+    handleSaveStateChange("saving");
     setIndicatorLines((prev) => prev.filter((l) => l.id !== id));
     handleSaveStateChange("saved");
     if (capturedLine) {
@@ -1509,6 +1541,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             {error}
           </Notice>
         )}
+        {toast}
 
         {statusReadOnly && selectedProdocId && (
           <Notice variant="status" icon={<Lock />} className="mb-4">
@@ -1661,7 +1694,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                           <th className={cn("text-left px-4 py-3 w-96", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.risk}<RequiredMark /></th>
                           <th className={cn("text-left px-4 py-3 w-32", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.likelihood}<RequiredMark /></th>
                           <th className={cn("text-left px-4 py-3 w-32", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.impact}<RequiredMark /></th>
-                          <th className={cn("text-left px-4 py-3 w-28", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.riskLevel}</th>
+                          <th className={cn("text-left px-4 py-3 w-28", stickyHead, HEAD_COLOR, HEAD_TEXT, "bg-[#3E3E3E] font-semibold text-white")} style={stickyHeadStyle}>{labels.risk.columns.riskLevel}</th>
                           <th className={cn("text-left pl-4 pr-2 py-3", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.approvedMitigation}</th>
                           <th className={cn("text-left px-4 py-3 w-[1%] whitespace-nowrap", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.actions}</th>
                         </tr>
@@ -1688,7 +1721,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <td className="px-4 py-3 align-top">
                                     <ScaleSelect kind="impact" value={risk.impact} placeholder={labels.risk.selectImpact} onValueChange={(v) => updateRiskAssessment(risk.id, { impact: v })} />
                                   </td>
-                                  <td className="px-4 py-3 align-top">
+                                  <td className="px-4 py-3 align-top bg-[#E7E7E7]">
                                     <div className="flex h-8 items-center"><RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} /></div>
                                   </td>
                                   <td className="px-4 py-3 align-top">
@@ -1726,7 +1759,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <td className="px-4 py-3 align-top">
                                     <ScaleSelect kind="impact" value={risk.impact} placeholder={labels.risk.selectImpact} onValueChange={(v) => updateRiskAssessment(risk.id, { impact: v })} />
                                   </td>
-                                  <td className="px-4 py-3 align-top">
+                                  <td className="px-4 py-3 align-top bg-[#E7E7E7]">
                                     <div className="flex h-8 items-center"><RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} /></div>
                                   </td>
                                   <td className="pl-4 pr-2 py-3 align-top">
@@ -1749,21 +1782,23 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                             </tr>
                             {!isEditing && expandedRiskIds.has(risk.id) && (risk.risk_description || risk.approved_mitigation) && (
                               <tr className="bg-crafd-yellow-50">
-                                <td colSpan={7} className="px-4 pb-4 pt-1">
-                                  <div className="grid gap-4 md:grid-cols-2">
-                                    {risk.risk_description && (
-                                      <div>
-                                        <p className="text-xs font-semibold text-crafd-grey-600 mb-1">{labels.risk.columns.riskDescription}</p>
-                                        <p className="text-sm text-crafd-grey-800 whitespace-pre-wrap">{risk.risk_description}</p>
-                                      </div>
-                                    )}
-                                    {risk.approved_mitigation && (
-                                      <div>
-                                        <p className="text-xs font-semibold text-crafd-grey-600 mb-1">{labels.risk.columns.approvedMitigation}</p>
-                                        <p className="text-sm text-crafd-grey-800 whitespace-pre-wrap">{risk.approved_mitigation}</p>
-                                      </div>
-                                    )}
-                                  </div>
+                                <td colSpan={4} className="px-4 pb-4 pt-1">
+                                  {risk.risk_description && (
+                                    <div>
+                                      <p className="text-xs font-semibold text-crafd-grey-600 mb-1">{labels.risk.columns.riskDescription}</p>
+                                      <p className="text-sm text-crafd-grey-800 whitespace-pre-wrap">{risk.risk_description}</p>
+                                    </div>
+                                  )}
+                                </td>
+                                {/* Risk level column stays dark through the expanded row too. */}
+                                <td className="bg-[#E7E7E7]" />
+                                <td colSpan={2} className="px-4 pb-4 pt-1">
+                                  {risk.approved_mitigation && (
+                                    <div>
+                                      <p className="text-xs font-semibold text-crafd-grey-600 mb-1">{labels.risk.columns.approvedMitigation}</p>
+                                      <p className="text-sm text-crafd-grey-800 whitespace-pre-wrap">{risk.approved_mitigation}</p>
+                                    </div>
+                                  )}
                                 </td>
                               </tr>
                             )}
@@ -1794,7 +1829,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <ScaleSelect kind="impact" value={newRiskImpact} placeholder={labels.risk.selectImpact} onValueChange={(v) => { setNewRiskImpact(v); if (newRiskErrors.impact) setNewRiskErrors((p) => ({ ...p, impact: false })); }} />
                                 </div>
                               </td>
-                              <td className={cn("px-4 py-3 align-top", stickyFoot)} style={stickyFootStyle}>
+                              <td className={cn("px-4 py-3 align-top", stickyFoot, "bg-[#E7E7E7]")} style={stickyFootStyle}>
                                 <div className="flex h-8 items-center"><RiskLevelBadge likelihood={newRiskLikelihood} impact={newRiskImpact} /></div>
                               </td>
                               {/* Mitigation and Actions merged for the draft row: the textarea at full
@@ -1844,6 +1879,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                     readOnly={readOnly}
                     fillHeight={fillHeight}
                     activities={activities}
+                    otherDocsWithData={otherDocsWithData}
+                    standardToAdd={isPartner ? [] : library
+                      .filter((lib) => lib.is_standard && !indicatorLines.some((l) => l.indicator_id === lib.id))
+                      .map((lib) => ({ id: lib.id, label: lib.name, hint: "Standard", is_standard: true }))}
                   />
                 )}
               </div>

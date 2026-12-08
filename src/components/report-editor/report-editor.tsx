@@ -22,6 +22,8 @@ import { LoadingState } from "@/components/admin/shared";
 import { reportSectionsFor, isSectionHidden, editorTabFor } from "@/lib/report-sections";
 import { reportVariant } from "@/lib/report-variant";
 import { useReportVariant } from "@/lib/use-report-variant";
+import { useErrorToast } from "@/components/ui/error-toast";
+import type { EditorFirstPaint } from "@/lib/editor-first-paint";
 import { CommentsProvider, ItemComments } from "@/components/report-editor/comments-context";
 import type { Report } from "@/lib/types";
 import { DOC_ID_PARAM, documentPath, documentTitle, resolveDocument } from "@/lib/project-updates";
@@ -78,6 +80,9 @@ export interface ReportEditorProps {
   forceReadOnly?: boolean;
   basePath?: string;
   dataType?: "report" | "update";
+  /** Variant + tab-instruction texts worked out on the server (lib/editor-first-paint.ts), so the
+   *  first paint — before the report has loaded — is the same on the server and in the browser. */
+  firstPaint?: EditorFirstPaint;
 }
 
 export function ReportEditor({
@@ -85,6 +90,7 @@ export function ReportEditor({
   forceReadOnly = false,
   basePath = "/partner",
   dataType = "report",
+  firstPaint,
 }: ReportEditorProps = {}) {
   const { user } = useAuth();
   const params = useParams<{ project: string; year: string; section: string }>();
@@ -125,6 +131,9 @@ export function ReportEditor({
   const [indicatorRecords, setIndicatorRecords] = useState<IndicatorRecord[]>([]);
   const [indicatorStates, setIndicatorStates] = useState<Record<number, IndicatorState>>({});
   const [loadingIndicators, setLoadingIndicators] = useState(false);
+  // Admin: other documents of this project holding data per standard indicator (greys out remove).
+  const [otherDocsWithData, setOtherDocsWithData] = useState<Record<number, string[]>>({});
+  const { toast, showToast } = useErrorToast();
 
   // Undo / redo over the parent-managed section edits. History is per section
   // visit (reset when the section or report changes, inside the hook).
@@ -351,12 +360,43 @@ export function ReportEditor({
         };
       }
       setIndicatorStates(states);
+      if (mode === "admin") {
+        fetch(`/api/indicator-data?reportId=${id}&usage=1`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: Record<number, string[]> | null) => { if (d) setOtherDocsWithData(d); })
+          .catch(() => {});
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error");
     } finally {
       setLoadingIndicators(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Admin: remove a standard indicator from this project (its ProDoc and every report / update).
+  // The server refuses with a message naming the documents when any of them holds data.
+  async function removeStandardIndicator(row: IndicatorMatrixRow) {
+    if (!await confirm({
+      message: "Remove this standard indicator from this project? It will be removed from the project document and all its reports. Other projects are not affected.",
+      confirmLabel: "Remove",
+      variant: "default",
+    })) return;
+    setError(null);
+    try {
+      const res = await fetch(`/api/indicator-data?id=${row.currentLineId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        // Normally prevented by the greyed-out button; the server is the safety net.
+        showToast(body?.error ?? "Failed to remove indicator");
+        if (reportId != null) await loadIndicators(reportId);
+        return;
+      }
+      if (reportId != null) await loadIndicators(reportId);
+    } catch {
+      setError("Failed to remove indicator");
+    }
+  }
 
   const fetchCompletion = useCallback(async (id: number) => {
     try {
@@ -946,6 +986,7 @@ export function ReportEditor({
             {error}
           </Notice>
         )}
+        {toast}
 
         {statusReadOnly && !sectionLoading && !notFound && (
           <Notice variant="status" icon={<Lock />} className="mb-4">
@@ -957,11 +998,17 @@ export function ReportEditor({
         {params.section !== "overview" && params.section !== "testimonials" && !notFound && (() => {
           // Funding & Expenditure: one Notice with the Budget, Transfers and Complementary Funding
           // texts as separate paragraphs (Transfers / Complementary only when shown).
+          // Until the report has loaded, the texts come from the server-provided first paint (same
+          // string on server and client); afterwards from the live labels, switched to the variant.
+          const instructionText = (key: string): string | null | undefined =>
+            !selectedReport && firstPaint
+              ? firstPaint.tabInstructions[key]
+              : (labels.tabInstructions as Record<string, unknown>)[key] as string | undefined;
           if (params.section === "expenditure") {
             const texts = [
-              labels.tabInstructions.expenditure,
-              showTransfers ? labels.tabInstructions.transfers : null,
-              showComplementary ? labels.tabInstructions.complementary : null,
+              instructionText("expenditure"),
+              showTransfers ? instructionText("transfers") : null,
+              showComplementary ? instructionText("complementary") : null,
             ].filter((t): t is string => typeof t === "string" && t.trim() !== "");
             return texts.length > 0 ? (
               <Notice variant="info" className="mb-4">
@@ -971,8 +1018,9 @@ export function ReportEditor({
           }
           // A final report asks a different risk question (did it occur? what did you do?),
           // so it has its own instruction.
-          const instructionKey = params.section === "risk" && variant === "final" ? "riskFinal" : params.section;
-          const instruction = labels.tabInstructions[instructionKey as keyof typeof labels.tabInstructions];
+          const instructionVariant = selectedReport ? variant : (firstPaint?.variant ?? null);
+          const instructionKey = params.section === "risk" && instructionVariant === "final" ? "riskFinal" : params.section;
+          const instruction = instructionText(instructionKey);
           return typeof instruction === "string" && instruction.trim() !== "" ? (
             <Notice variant="info" className="mb-4">{formatInstruction(instruction)}</Notice>
           ) : null;
@@ -1133,6 +1181,9 @@ export function ReportEditor({
                     indicatorStates={indicatorStates}
                     updateIndicator={updateIndicator}
                     isAdmin={mode === "admin"}
+                    onRemoveStandard={mode === "admin" && !readOnly ? removeStandardIndicator : undefined}
+                    otherDocsWithData={otherDocsWithData}
+                    currentDocLabel={selectedReport ? documentTitle(selectedReport) : undefined}
                     fillHeight={fillHeight}
                   />
                 )}

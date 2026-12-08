@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { query } from "@/lib/db";
-import { requireSession, requireAdmin, guardReport, guardRow } from "@/lib/authz";
+import pool, { query } from "@/lib/db";
+import { requireSession, requireAdmin, guardReport, guardRow, forbidden } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { hasUpdateIndex } from "@/lib/report-conflict";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { documentTitle } from "@/lib/project-updates";
+import { indicatorLineHasData } from "@/lib/indicators";
 
 // Per-report indicator lines. Keyed by reportId for consistency with every other
 // section route. Each row joins its master indicator for display fields.
@@ -90,12 +91,55 @@ const SELECT_ALL = `
    WHERE r.data_type = 'report'
    ORDER BY r.year DESC, pt.short_name, p.project_title, d.sort_order ASC, d.id ASC`;
 
+async function standardIndicatorUsage(reportId: string): Promise<Record<number, string[]>> {
+  const withIndex = await hasUpdateIndex();
+  const withTypes = await hasUpdateModuleColumns();
+  const rows = await query<{
+    indicator_id: number; data_type: string; report_type: string | null; year: number;
+    update_types: string[] | null; update_index: string | null;
+    baseline_value: string | null; target_value: string | null; linked_results: string[] | null;
+    achieved_value: string | null; status: string | null; comment: string | null;
+  }>(
+    `SELECT d.indicator_id, r.data_type::text AS data_type, r.report_type::text AS report_type, r.year,
+            ${withTypes ? "r.update_types" : "NULL::text[] AS update_types"},
+            ${withIndex ? "r.update_index" : "NULL::text AS update_index"},
+            d.baseline_value, d.target_value, d.linked_results, d.achieved_value, d.status, d.comment
+       FROM reporting_platform.indicator_data d
+       JOIN reporting_platform.indicators i ON i.id = d.indicator_id AND i.is_standard
+       JOIN reporting_platform.reports r ON r.id = d.report_id
+      WHERE r.project_id = (SELECT project_id FROM reporting_platform.reports WHERE id = $1)
+        AND d.report_id <> $1
+      ORDER BY r.year, r.id`,
+    [reportId]
+  );
+  const out: Record<number, string[]> = {};
+  for (const r of rows) {
+    if (!indicatorLineHasData(r.data_type, r)) continue;
+    (out[r.indicator_id] ??= []).push(documentTitle(r));
+  }
+  return out;
+}
+
 export async function GET(req: NextRequest) {
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
 
   const reportId = req.nextUrl.searchParams.get("reportId");
   const matrix = req.nextUrl.searchParams.get("matrix");
+
+  // Admin: which OTHER documents of this report's project hold data for each standard
+  // indicator, as { indicator_id: [document names] }. Drives the greyed-out trash button
+  // (the open document's own data is read from its live editor state).
+  if (reportId && req.nextUrl.searchParams.get("usage")) {
+    const adminGate = await requireAdmin();
+    if (adminGate instanceof NextResponse) return adminGate;
+    try {
+      return NextResponse.json(await standardIndicatorUsage(reportId));
+    } catch (err) {
+      logger.error("GET /api/indicator-data (usage) error:", err);
+      return NextResponse.json({ error: "Request failed" }, { status: 500 });
+    }
+  }
   if (!reportId) {
     // Cross-report "Full Data" listing is admin-only.
     const gate = await requireAdmin();
@@ -502,12 +546,90 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+// Removing a STANDARD indicator is an admin action scoped to ONE project: it deletes the
+// indicator's line on the project document and on every report and project update of that
+// project (the library and other projects are untouched). Allowed only while all of those
+// lines are empty; otherwise 409 names the documents that hold data. Comments on those lines
+// (item_comments is a soft reference to indicator_data.id, so nothing cascades) are deleted in
+// the same transaction rather than left orphaned. Deleting from the ProDoc as well is what keeps
+// syncAnnualIndicators from re-adding the line to the reports.
+const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+
+async function removeStandardIndicatorFromProject(projectId: number, indicatorId: number): Promise<NextResponse> {
+  const withIndex = await hasUpdateIndex();
+  const withTypes = await hasUpdateModuleColumns();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const lines = await client.query<{
+      id: number; report_id: number; data_type: string; report_type: string | null; year: number;
+      update_types: string[] | null; update_index: string | null;
+      baseline_value: string | null; baseline_year: number | null; target_value: string | null; target_year: number | null;
+      linked_results: string[] | null; achieved_value: string | null; status: string | null; comment: string | null;
+    }>(
+      `SELECT d.id, d.report_id, r.data_type::text AS data_type, r.report_type::text AS report_type, r.year,
+              ${withTypes ? "r.update_types" : "NULL::text[] AS update_types"},
+              ${withIndex ? "r.update_index" : "NULL::text AS update_index"},
+              d.baseline_value, d.baseline_year, d.target_value, d.target_year, d.linked_results,
+              d.achieved_value, d.status, d.comment
+         FROM reporting_platform.indicator_data d
+         JOIN reporting_platform.reports r ON r.id = d.report_id
+        WHERE r.project_id = $1 AND d.indicator_id = $2
+        FOR UPDATE OF d`,
+      [projectId, indicatorId]
+    );
+
+    const withData = lines.rows.filter((l) => indicatorLineHasData(l.data_type, l));
+    if (withData.length > 0) {
+      await client.query("ROLLBACK");
+      const names = withData.map((l) => documentTitle(l));
+      return NextResponse.json(
+        { error: `This indicator has data in ${names.join(", ")}. Clear it there first.` },
+        { status: 409 }
+      );
+    }
+
+    const ids = lines.rows.map((l) => l.id);
+    if (ids.length > 0) {
+      await client.query(
+        `DELETE FROM reporting_platform.item_comments
+          WHERE section = 'indicators' AND item_id = ANY($1::int[]) AND report_id = ANY($2::int[])`,
+        [ids, lines.rows.map((l) => l.report_id)]
+      );
+      await client.query(`DELETE FROM reporting_platform.indicator_data WHERE id = ANY($1::int[])`, [ids]);
+    }
+    await client.query("COMMIT");
+    return NextResponse.json({ ok: true, removed: ids.length });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    logger.error("DELETE /api/indicator-data (standard, project scope) error:", err);
+    return NextResponse.json({ error: "Request failed" }, { status: 500 });
+  } finally {
+    client.release();
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
+
+  // Standard indicator lines: admin only, and removed project-wide (see above).
+  const line = await query<{ indicator_id: number; project_id: number; is_standard: boolean }>(
+    `SELECT d.indicator_id, r.project_id, i.is_standard
+       FROM reporting_platform.indicator_data d
+       JOIN reporting_platform.indicators i ON i.id = d.indicator_id
+       JOIN reporting_platform.reports r ON r.id = d.report_id
+      WHERE d.id = $1`,
+    [id]
+  );
+  if (line[0]?.is_standard) {
+    if (session.role !== "admin") return forbidden();
+    return removeStandardIndicatorFromProject(line[0].project_id, line[0].indicator_id);
+  }
+
   const gate = await guardRow(session, "indicator_data", id, { requireOpen: true });
   if (gate) return gate;
 

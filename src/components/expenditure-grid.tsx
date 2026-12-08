@@ -70,6 +70,9 @@ interface ExpenditurePayload {
   /** The page is a project update. Everything beyond the annual report's table
    *  — the entered indirect support costs and the budget flags — hangs off this. */
   isUpdate?: boolean;
+  /** The page is a final report: years closed by earlier annual reports show
+   *  approved and spent only, without their own Difference column. */
+  isFinal?: boolean;
   /** True when `currentYear` is still running: the update is not standing in for
    *  the annual report, so its column asks for spending to date, not a closed
    *  annual figure. */
@@ -173,6 +176,9 @@ function frozenLayout(proposed: boolean) {
 // read as approved project period. Matches the work plan grid's treatment.
 const EXTENSION_HEAD = "bg-crafd-yellow-300 text-crafd-grey-800";
 const EXTENSION_CELL = "bg-crafd-yellow-100";
+// The line where one year's columns start: darker than the cell grid, so years stay
+// apart even where a past year's cells are faded (opacity also fades the border).
+const YEAR_EDGE = "border-l-crafd-grey-400";
 
 // A collapsed border vanishes under a sticky cell; redraw it with an inset shadow.
 const HEAD_SHADOW = `inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // bottom
@@ -548,6 +554,9 @@ export function ExpenditurePartnerEditor({
   // approved annual budget.
   const reportYearSet = new Set(data.reportYears);
   const hasReport = (year: number) => year === currentYear || reportYearSet.has(year);
+  // Final report: an earlier annual report's year shows approved and spent only —
+  // its own Difference is dropped (the Total group keeps one for the whole project).
+  const yearDiff = (year: number) => !(data.isFinal === true && year !== currentYear);
 
   // Normally the table stops at the report year — later years are nobody's
   // business yet. An extension changes that: the point of the page is the time
@@ -670,7 +679,7 @@ export function ExpenditurePartnerEditor({
   // or the approved budget alone, plus a planned-budget column where the year
   // can still be planned.
   // A plannable year: approved annual budget | planned annual budget | difference.
-  const yearSpan = (y: number) => (forecastYearSet.has(y) || hasReport(y) ? 3 : 1);
+  const yearSpan = (y: number) => (forecastYearSet.has(y) ? 3 : hasReport(y) ? (yearDiff(y) ? 3 : 2) : 1);
 
   const withIndirect = (sub: number, mult: number) => sub * mult; // sub, indirect, or total via mult
 
@@ -772,7 +781,7 @@ export function ExpenditurePartnerEditor({
             const pl = plannedYear ? plannedYear(y) : null;
             return (
               <Fragment key={y}>
-                <td className={cn("px-2 py-2 text-right border-l border-t", extensionSet.has(y) && EXTENSION_CELL)}><Num value={ap} kind="approved" blank={extensionSet.has(y) ? "—" : undefined} /></td>
+                <td className={cn("px-2 py-2 text-right border-l border-t", YEAR_EDGE, extensionSet.has(y) && EXTENSION_CELL)}><Num value={ap} kind="approved" blank={extensionSet.has(y) ? "—" : undefined} /></td>
                 {planInput ? (
                   <td className="px-1 py-1 text-right border-t bg-crafd-yellow/10">
                     <AmountInput
@@ -798,6 +807,7 @@ export function ExpenditurePartnerEditor({
               exp={ex}
               strong={strong}
               past={y !== currentYear}
+              showDiff={yearDiff(y)}
               expInput={y === currentYear ? expInput : undefined}
             />
           );
@@ -909,7 +919,7 @@ export function ExpenditurePartnerEditor({
             {/* nowrap: a year label that wrapped would make this row taller
                 than the row below expects, and the two would overlap. */}
             {columnYears.map((y) => (
-              <th key={y} colSpan={yearSpan(y)} className={cn("px-2 py-2 text-center border-l border-b whitespace-nowrap", HEAD_DIVIDER, HEAD_COLOR, HEAD_TEXT, y === currentYear ? CURRENT_YEAR_HEAD : extensionSet.has(y) ? EXTENSION_HEAD : HEAD_BG, fillHeight && "sticky top-0 z-30 h-8")}>
+              <th key={y} colSpan={yearSpan(y)} className={cn("px-2 py-2 text-center border-l border-b whitespace-nowrap", HEAD_DIVIDER, YEAR_EDGE, HEAD_COLOR, HEAD_TEXT, y === currentYear ? CURRENT_YEAR_HEAD : extensionSet.has(y) ? EXTENSION_HEAD : HEAD_BG, fillHeight && "sticky top-0 z-30 h-8")}>
                 {y}
                 {/* The year being reported is only part of a year unless this
                     update is also the annual report. */}
@@ -942,7 +952,7 @@ export function ExpenditurePartnerEditor({
               forecastYearSet.has(y)
                 ? <PlannedYearHead key={y} current={y === currentYear} extension={extensionSet.has(y)} fillHeight={fillHeight} top={headRowHeight} />
                 : hasReport(y)
-                  ? <FragmentYearHead key={y} current={y === currentYear} toDate={y === currentYear && toDate} fillHeight={fillHeight} top={headRowHeight} />
+                  ? <FragmentYearHead key={y} current={y === currentYear} toDate={y === currentYear && toDate} showDiff={yearDiff(y)} fillHeight={fillHeight} top={headRowHeight} />
                   : <ApprovedOnlyHead key={y} fillHeight={fillHeight} extension={extensionSet.has(y)} top={headRowHeight} />
             )}
           </tr>
@@ -1045,7 +1055,7 @@ export function ExpenditurePartnerEditor({
                       const pl = plannedFor(y, c.id);
                       return (
                         <Fragment key={y}>
-                          <td className={cn("px-2 py-2 text-right border-l border-t", extensionSet.has(y) && EXTENSION_CELL)}>
+                          <td className={cn("px-2 py-2 text-right border-l border-t", YEAR_EDGE, extensionSet.has(y) && EXTENSION_CELL)}>
                             <Num value={ap} kind="approved" blank={extensionSet.has(y) ? "—" : undefined} />
                           </td>
                           <td className="px-1 py-1 text-right border-t bg-crafd-yellow/10">
@@ -1073,7 +1083,7 @@ export function ExpenditurePartnerEditor({
                         past={y !== currentYear}
                         approved={ap}
                         exp={ex}
-                        diff={num(ap) - num(ex)}
+                        diff={yearDiff(y) ? num(ap) - num(ex) : null}
                         expInput={edits[c.id]?.exp ?? ""}
                         onExp={(v) => update(c.id, { exp: numericAmount(v) })}
                       />
@@ -1195,7 +1205,7 @@ function PlannedYearHead({ current = false, extension = false, fillHeight = fals
   const bg = current ? CURRENT_YEAR_HEAD : extension ? EXTENSION_HEAD : SUBHEAD_BG;
   return (
     <>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
       <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[110px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Estimated annual expenditure</th>
       <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Difference</th>
     </>
@@ -1208,15 +1218,15 @@ function PlannedYearHead({ current = false, extension = false, fillHeight = fals
 // difference is this year's approved annual budget less this year's spending.
 // `top` is the measured height of the row above, so this row pins directly
 // under it however tall it turns out to be.
-function FragmentYearHead({ current, toDate = false, fillHeight = false, top }: { current: boolean; toDate?: boolean; fillHeight?: boolean; top: number }) {
+function FragmentYearHead({ current, toDate = false, showDiff = true, fillHeight = false, top }: { current: boolean; toDate?: boolean; showDiff?: boolean; fillHeight?: boolean; top: number }) {
   const sticky = fillHeight && "sticky z-30";
   const style = fillHeight ? { position: "sticky" as const, top } : undefined;
   const bg = current ? CURRENT_YEAR_HEAD : SUBHEAD_BG;
   return (
     <>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
       <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{toDate ? "Annual expenditure (to date)" : "Annual expenditure"}{current && <RequiredMark />}</th>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Difference</th>
+      {showDiff && <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Difference</th>}
     </>
   );
 }
@@ -1228,14 +1238,14 @@ function FragmentYearHead({ current, toDate = false, fillHeight = false, top }: 
 function ApprovedOnlyHead({ fillHeight = false, extension = false, top }: { fillHeight?: boolean; extension?: boolean; top: number }) {
   const sticky = fillHeight && "sticky z-30";
   return (
-    <th style={fillHeight ? { position: "sticky", top } : undefined} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, extension ? EXTENSION_HEAD : SUBHEAD_BG, sticky)}>Approved annual budget</th>
+    <th style={fillHeight ? { position: "sticky", top } : undefined} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, extension ? EXTENSION_HEAD : SUBHEAD_BG, sticky)}>Approved annual budget</th>
   );
 }
 
 // Body / footer cell for a non-current year: only the approved annual budget.
 function ApprovedOnlyCell({ approved, extension = false }: { approved: number | null; extension?: boolean }) {
   return (
-    <td className={cn("px-2 py-2 text-right border-l border-t", extension && EXTENSION_CELL)}>
+    <td className={cn("px-2 py-2 text-right border-l border-t", YEAR_EDGE, extension && EXTENSION_CELL)}>
       <Num value={approved} kind="approved" blank={extension ? "—" : undefined} />
     </td>
   );
@@ -1249,13 +1259,14 @@ function YearCells({
   past?: boolean;
   approved: number | null;
   exp: number | null;
-  diff: number;
+  /** Null drops the Difference cell (earlier years on a final report). */
+  diff: number | null;
   expInput: string;
   onExp: (v: string) => void;
 }) {
   return (
     <>
-      <td className={cn("px-2 py-2 text-right border-l border-t", past && "bg-neutral-50 opacity-60")}>
+      <td className={cn("px-2 py-2 text-right border-l border-t", YEAR_EDGE, past && "bg-neutral-50 opacity-60")}>
         <Num value={approved} kind="approved" />
       </td>
       <td className={cn("px-1 py-1 text-right border-t", editable && "bg-crafd-yellow/10", past && "bg-neutral-50 opacity-60")}>
@@ -1269,7 +1280,7 @@ function YearCells({
           <Num value={exp} />
         )}
       </td>
-      <td className={cn("px-2 py-2 text-right border-t", past && "bg-neutral-50 opacity-60")}><Num value={diff} kind="diff" /></td>
+      {diff !== null && <td className={cn("px-2 py-2 text-right border-t", past && "bg-neutral-50 opacity-60")}><Num value={diff} kind="diff" /></td>}
     </>
   );
 }
@@ -1278,7 +1289,7 @@ function YearCells({
 // editable — the indirect support costs row on a project update, where what was
 // spent is entered rather than derived from the rate.
 function FooterYearCells({
-  approved, exp, strong, past = false, expInput,
+  approved, exp, strong, past = false, showDiff = true, expInput,
 }: {
   approved: number;
   // Null where nothing has been entered — the indirect support costs row on an
@@ -1286,11 +1297,12 @@ function FooterYearCells({
   exp: number | null;
   strong?: boolean;
   past?: boolean;
+  showDiff?: boolean;
   expInput?: { value: string; onChange: (v: string) => void };
 }) {
   return (
     <>
-      <td className={cn("px-2 py-2 text-right border-l border-t", past && "opacity-60")}><Num value={approved} kind="approved" /></td>
+      <td className={cn("px-2 py-2 text-right border-l border-t", YEAR_EDGE, past && "opacity-60")}><Num value={approved} kind="approved" /></td>
       <td className={cn(expInput ? "px-1 py-1 bg-crafd-yellow/10" : "px-2 py-2", "text-right border-t", past && "opacity-60")}>
         {expInput ? (
           <AmountInput
@@ -1303,7 +1315,7 @@ function FooterYearCells({
           <Num value={exp} kind={strong ? "strong" : "plain"} />
         )}
       </td>
-      <td className={cn("px-2 py-2 text-right border-t", past && "opacity-60")}><Num value={approved - num(exp)} kind="diff" /></td>
+      {showDiff && <td className={cn("px-2 py-2 text-right border-t", past && "opacity-60")}><Num value={approved - num(exp)} kind="diff" /></td>}
     </>
   );
 }

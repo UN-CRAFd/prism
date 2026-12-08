@@ -122,10 +122,10 @@ export async function GET(req: NextRequest) {
   try {
     const moduleCols = await hasUpdateModuleColumns();
     const meta = await query<{
-      project_id: number; year: number; data_type: string; indirect_cost_rate: string;
+      project_id: number; year: number; data_type: string; report_type: string | null; indirect_cost_rate: string;
       update_types: string[] | null; update_modules: string[] | null; update_months: number | null;
     }>(
-      `SELECT r.project_id, r.year, r.data_type, p.indirect_cost_rate,
+      `SELECT r.project_id, r.year, r.data_type, r.report_type, p.indirect_cost_rate,
               ${moduleCols
                 ? "r.update_types, r.update_modules, r.update_months"
                 : "NULL::text[] AS update_types, NULL::text[] AS update_modules, NULL::integer AS update_months"}
@@ -136,7 +136,7 @@ export async function GET(req: NextRequest) {
     );
     if (!meta.length) return NextResponse.json({ error: "Report not found" }, { status: 404 });
     const {
-      project_id, year, data_type: reportDataType, indirect_cost_rate,
+      project_id, year, data_type: reportDataType, report_type: reportType, indirect_cost_rate,
       update_types, update_modules, update_months,
     } = meta[0];
 
@@ -329,6 +329,9 @@ export async function GET(req: NextRequest) {
       // Everything the page does beyond the plain annual-report table — the
       // entered indirect support costs and the budget flags — is for updates.
       isUpdate,
+      // A final report: the earlier annual reports' years drop their Difference
+      // column (the Total group keeps its own).
+      isFinal: !isUpdate && reportType === "final",
       // The page's version (see the note at the top of this file).
       proposedBudget,
       forecastsAvailable,

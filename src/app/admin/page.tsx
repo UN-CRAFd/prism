@@ -4,10 +4,11 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Building2, ClipboardList, FilePen, FolderKanban, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/shared";
+import { OrgMultiFilter } from "@/components/admin/org-multi-filter";
 import { useAuth } from "@/lib/auth-context";
 import { editorTabFor } from "@/lib/report-sections";
 import { reportStatusLabel } from "@/lib/status-label";
@@ -72,6 +73,8 @@ interface QueueRow {
   dot: string;
   /** One-line preview shown under the meta line (feedback answer / comment text). */
   preview?: string;
+  /** YYYY-MM-DD the item was last submitted for review (reports.submitted_at). */
+  submittedAt?: string;
 }
 
 const PILL_BASE = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold shrink-0";
@@ -88,6 +91,12 @@ function statusPill(status: string, pct: number): QueueRow["pill"] {
     return { label: "Under Review", className: `${PILL_BASE} bg-crafd-yellow-200 text-black` };
   }
   return { label: reportStatusLabel(status as Report["status"]), className: `${PILL_BASE} border border-crafd-grey-400 bg-white text-crafd-grey-800` };
+}
+
+// "3 Dec 2026" from a plain YYYY-MM-DD.
+function formatSubmitted(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 const notArchived = (r: { archived?: boolean }) => r.archived !== true;
@@ -161,7 +170,24 @@ export default function AdminHomePage() {
   const [loading, setLoading] = useState(true);
   const [greeting, setGreeting] = useState("Good day");
   const [today, setToday] = useState<Date | null>(null);
-  const [org, setOrg] = useState("");
+  // Organisation filter and sort live in the URL (?org=A&org=B&sort=newest) so a refresh keeps them.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const orgSel = useMemo(() => searchParams.getAll("org"), [searchParams]);
+  const sortDir: "oldest" | "newest" = searchParams.get("sort") === "newest" ? "newest" : "oldest";
+  function updateUrl(next: { org?: string[]; sort?: "oldest" | "newest" }) {
+    const p = new URLSearchParams(searchParams.toString());
+    if (next.org) {
+      p.delete("org");
+      next.org.forEach((o) => p.append("org", o));
+    }
+    if (next.sort) {
+      if (next.sort === "oldest") p.delete("sort");
+      else p.set("sort", next.sort);
+    }
+    const q = p.toString();
+    router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+  }
   // Pill filter for the Action queue (component state only; reload shows the normal view).
   const [filter, setFilter] = useState<"review" | "due" | "feedback" | "comments" | "organizations" | null>(null);
 
@@ -234,7 +260,8 @@ export default function AdminHomePage() {
             href: documentHref(r),
             title: `${r.project_title} — ${documentLabel(r)}`,
             partner: shortName(r.partner_short_name),
-            meta: `Submitted ${today ? timeAgo(when) : ""}`.trim(),
+            meta: r.submitted_at ?? r.under_review_at ? "" : `Last edited ${today ? timeAgo(when) : ""}`.trim(),
+            submittedAt: r.submitted_at ?? r.under_review_at ?? undefined,
             pill: statusPill(r.status, 0),
             action: "Review",
             dot: "bg-crafd-yellow",
@@ -262,7 +289,8 @@ export default function AdminHomePage() {
           } satisfies QueueRow,
         };
       });
-    return [...docs, ...addressed].sort((a, b) => b.sort - a.sort).map((x) => x.row);
+    // Current order (newest activity first); the submitted-date sort is applied on top of it below.
+    return [...docs, ...addressed].sort((a, b) => b.sort - a.sort).map((x): QueueRow => x.row);
   }, [prodocs, reports, updates, comments, today]);
 
   // ── Due soon: open reports/updates due within 30 days or already past ──
@@ -393,9 +421,16 @@ export default function AdminHomePage() {
   const orgs = Array.from(
     new Set([...reviewRows, ...dueRows, ...activityRows, ...feedbackRows, ...openCommentRows].map((r) => r.partner).filter(Boolean))
   ).sort();
-  const inOrg = (r: QueueRow) => !org || r.partner === org;
+  const inOrg = (r: QueueRow) => orgSel.length === 0 || orgSel.includes(r.partner);
+  // Rows with a submitted date sort by it; rows without one stay at the bottom in their current order.
+  const sortedReview = (() => {
+    const dated = reviewRows.filter((r) => r.submittedAt);
+    const undated = reviewRows.filter((r) => !r.submittedAt);
+    dated.sort((a, b) => (sortDir === "oldest" ? 1 : -1) * (a.submittedAt as string).localeCompare(b.submittedAt as string));
+    return [...dated, ...undated];
+  })();
   const groups = [
-    { id: "review" as const, title: "Awaiting your review", rows: reviewRows.filter(inOrg) },
+    { id: "review" as const, title: "Awaiting your review", rows: sortedReview.filter(inOrg) },
     { id: "due" as const, title: "Due soon · with partner", rows: dueRows.filter(inOrg) },
   ].filter((g) => !filter || g.id === filter);
   // The pill filters show one group only, so Recent edits is hidden while one is active.
@@ -464,6 +499,9 @@ export default function AdminHomePage() {
             <p className="text-xs text-crafd-grey-800 mt-0.5 truncate" title={r.preview}>{r.preview}</p>
           )}
         </div>
+        {r.submittedAt && (
+          <span className="text-xs text-crafd-grey-600 shrink-0 hidden sm:inline">Submitted {formatSubmitted(r.submittedAt)}</span>
+        )}
         {r.pill && <span className={`${r.pill.className} hidden sm:inline-flex`}>{r.pill.label}</span>}
         <Button
           size="sm"
@@ -514,21 +552,18 @@ export default function AdminHomePage() {
         <section>
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-xl font-semibold">Action queue</h2>
-            <label className="flex items-center gap-2 text-sm text-crafd-grey-600">
-              Organisation
+            <div className="flex items-center gap-2">
+              <OrgMultiFilter options={orgs} value={orgSel} onChange={(org) => updateUrl({ org })} />
               <select
-                value={org}
-                onChange={(e) => setOrg(e.target.value)}
+                aria-label="Sort"
+                value={sortDir}
+                onChange={(e) => updateUrl({ sort: e.target.value as "oldest" | "newest" })}
                 className="h-8 rounded-md border border-crafd-grey-400 bg-white px-2 text-sm text-black cursor-pointer"
               >
-                <option value="">All</option>
-                {orgs.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
+                <option value="oldest">Oldest submitted first</option>
+                <option value="newest">Newest submitted first</option>
               </select>
-            </label>
+            </div>
           </div>
 
           {/* Filter pills: counts of what needs attention; each links to its page or jumps to the queue. */}

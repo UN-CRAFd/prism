@@ -19,6 +19,8 @@ export interface Report {
   report_type?: "annual" | "final" | null;
   report_submission_date?: string | null;
   submitted_at?: string | null;
+  /** Date of the last version_log change to Under Review (fallback when submitted_at is empty). */
+  under_review_at?: string | null;
   authorized?: boolean;
   data_type?: "report" | "prodoc" | "update";
   unlocked_sections?: string[];

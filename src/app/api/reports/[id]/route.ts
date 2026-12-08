@@ -160,6 +160,9 @@ export async function PUT(
         ? `${report_type.charAt(0).toUpperCase()}${report_type.slice(1)} Report ${year}`
         : `Annual Report ${year}`;
 
+    // Moving to Under Review is a submission: record when (same as report-submit / prodoc-submit).
+    if (newStatus === "Under Review") setClauses.push("submitted_at = now()");
+
     const client = await pool.connect();
     try {
       await client.query("BEGIN");

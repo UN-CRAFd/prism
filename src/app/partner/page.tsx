@@ -261,10 +261,6 @@ function ProjectBox({
             ))}
           </div>
 
-          {project.timeline.length > 0 && (
-            <HorizontalTimeline events={project.timeline} />
-          )}
-
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{h.nextSteps}</h3>
             <div className="rounded-lg border overflow-hidden">
@@ -291,6 +287,10 @@ function ProjectBox({
               </div>
             </div>
           </div>
+
+          {project.timeline.length > 0 && (
+            <HorizontalTimeline events={project.timeline} />
+          )}
         </div>
       )}
     </div>

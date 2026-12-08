@@ -160,6 +160,11 @@ export async function GET(request: Request) {
           WHERE vl.entity_id = r.id
             AND vl.entity_type IN ('prodoc', 'report', 'update')
             AND vl.to_status IN ('Approved', 'Closed'))  AS approved_at,
+        (SELECT TO_CHAR(MAX(vl.created_at), 'YYYY-MM-DD')
+           FROM reporting_platform.version_log vl
+          WHERE vl.entity_id = r.id
+            AND vl.entity_type IN ('prodoc', 'report', 'update')
+            AND vl.to_status = 'Under Review')           AS under_review_at,
         TO_CHAR(pr.project_start_date, 'YYYY-MM-DD')   AS project_start_date,
         pr.project_duration_months,
         pr.partner_id                                   AS owner_partner_id,

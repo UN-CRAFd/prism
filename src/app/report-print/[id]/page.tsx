@@ -698,6 +698,34 @@ export default function ReportPrintPage() {
           })()}
         </Section>
 
+        {/* ── Key Achievements ── */}
+        <Section num={secNum("achievements")} title={labels.sections.keyAchievements} error={sectionErrors["achievements"]} hide={isHidden("achievements")}>
+          {(() => {
+            if (!achievements) return null;
+            const rows = achievements.filter((x) => hasText(x.achievement, x.significance, x.links));
+            return rows.length > 0 ? (
+              <table style={TABLE_STYLE}>
+                <thead>
+                  <tr>
+                    <Th align="left" width="34%">{labels.keyAchievements.columns.achievement}</Th>
+                    <Th align="left" width="34%">{labels.keyAchievements.columns.significance}</Th>
+                    <Th align="left" width="32%">{labels.common.columns.links}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((x) => (
+                    <tr key={x.id}>
+                      <Td>{x.achievement || "—"}</Td>
+                      <Td>{x.significance || "—"}</Td>
+                      <Td><LinksCell value={x.links} /></Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <Empty />;
+          })()}
+        </Section>
+
         {/* ── Results ── */}
         <Section num={secNum("results")} title={labels.sections.results} error={sectionErrors["results"]} hide={isHidden("results")}>
           {(() => {
@@ -720,34 +748,6 @@ export default function ReportPrintPage() {
                       <Td>{r.data_driven_decision || "—"}</Td>
                       <Td>{r.resulting_impact || "—"}</Td>
                       <Td><LinksCell value={r.links} /></Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <Empty />;
-          })()}
-        </Section>
-
-        {/* ── Key Achievements ── */}
-        <Section num={secNum("achievements")} title={labels.sections.keyAchievements} error={sectionErrors["achievements"]} hide={isHidden("achievements")}>
-          {(() => {
-            if (!achievements) return null;
-            const rows = achievements.filter((x) => hasText(x.achievement, x.significance, x.links));
-            return rows.length > 0 ? (
-              <table style={TABLE_STYLE}>
-                <thead>
-                  <tr>
-                    <Th align="left" width="34%">{labels.keyAchievements.columns.achievement}</Th>
-                    <Th align="left" width="34%">{labels.keyAchievements.columns.significance}</Th>
-                    <Th align="left" width="32%">{labels.common.columns.links}</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((x) => (
-                    <tr key={x.id}>
-                      <Td>{x.achievement || "—"}</Td>
-                      <Td>{x.significance || "—"}</Td>
-                      <Td><LinksCell value={x.links} /></Td>
                     </tr>
                   ))}
                 </tbody>

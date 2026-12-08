@@ -67,12 +67,12 @@ export const UPDATE_MODULE_GROUPS: UpdateModuleGroup[] = [
     modules: [{ value: "surveys", label: "Surveys", section: "surveys" }],
   },
   {
-    label: "Results",
-    modules: [{ value: "results", label: "Results", section: "results" }],
-  },
-  {
     label: "Key Achievements",
     modules: [{ value: "achievements", label: "Key Achievements", section: "achievements" }],
+  },
+  {
+    label: "Results",
+    modules: [{ value: "results", label: "Results", section: "results" }],
   },
   {
     label: "Partnerships",
@@ -153,7 +153,7 @@ export type UpdateRequirements = Record<string, string[]>;
 // sections, since an update standing in for one of those carries everything a
 // report would. The narrower types tick only what they need.
 const FULL_REPORT_MODULES = [
-  "surveys", "results", "achievements", "partnerships", "lessons",
+  "surveys", "achievements", "results", "partnerships", "lessons",
   "external_coverage", "testimonials", "workplan", "indicators",
   "expenditure", "risk_management", "transfers", "complementary",
 ];

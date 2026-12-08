@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 
 // The one quiet style for "tag" chips. Small, muted text; two looks:
 //   neutral   (default) light grey — an item's category, cycle, type, "Standard", …
+//   strong              darker grey — a "Final Report" tag
 //   highlight           light cream — a tag that calls out something noteworthy,
 //                       e.g. "Custom" (indicators) and "Added in <year>" (risks)
 // Coloured status / rating badges (risk levels, survey ratings, status pills) are
@@ -13,6 +14,8 @@ const TAG_BASE =
 export const TAG_VARIANTS = {
   neutral: "border-crafd-grey-200 bg-neutral-50",
   highlight: "border-crafd-yellow bg-crafd-yellow-50",
+  // One step darker than neutral: "Final Report" (next to the neutral "Annual Report").
+  strong: "border-crafd-grey-400 bg-crafd-grey-100 text-crafd-grey-800",
 } as const;
 
 export function Tag({

@@ -17,9 +17,10 @@ export type ReportStatus = string;
 export type ReportStatusVariant = "light" | "dark";
 
 export const LIGHT_STATUS_STYLES: Record<string, string> = {
-  Open:           "bg-crafd-yellow-100 text-crafd-grey-800 border-crafd-yellow-600",
+  // Open ("To complete") is lighter than Partner Review ("To revise") so the two read apart.
+  Open:           "bg-crafd-yellow-50 text-crafd-grey-800 border-crafd-yellow-500",
   "Under Review": "bg-crafd-grey-100 text-crafd-grey-800 border-crafd-grey-200",
-  "Partner Review": "bg-crafd-yellow-100 text-crafd-grey-800 border-crafd-yellow-600",
+  "Partner Review": "bg-crafd-yellow-200 text-crafd-grey-800 border-crafd-yellow-900",
   Closed:         "bg-white text-crafd-grey-400 border-crafd-grey-100",
   Approved:       "bg-green-50 text-green-900 border-green-200",
 };

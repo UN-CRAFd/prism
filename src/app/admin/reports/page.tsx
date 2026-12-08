@@ -320,7 +320,7 @@ export default function ReportsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Tag className="capitalize">{r.report_type ?? "annual"}</Tag>
+                    <Tag variant={r.report_type === "final" ? "strong" : "neutral"} className="capitalize">{r.report_type ?? "annual"}</Tag>
                   </TableCell>
                   <TableCell className="font-medium tabular-nums">{r.year}</TableCell>
                   <Tooltip delayDuration={0}>

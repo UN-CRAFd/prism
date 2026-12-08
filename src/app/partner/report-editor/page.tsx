@@ -126,7 +126,7 @@ export default function ReportEditorPage() {
                             <p className="text-base font-semibold truncate">{report.project_title}</p>
                             {/* Annual vs Final: a project can have both in the same year. */}
                             {/* Neutral grey tag, so it reads apart from the yellow status pill. */}
-                            <Tag>
+                            <Tag variant={report.report_type === "final" ? "strong" : "neutral"}>
                               {report.report_type === "final" ? labels.dashboard.finalReport : labels.dashboard.annualReport}
                             </Tag>
                             <StatusPill

@@ -24,6 +24,20 @@ const RETURN_COLS = `id, report_id, kind, ${FIELDS.join(", ")}, sort_order`;
 const PHOTO_COLS =
   "id, testimonial_id, photo_link, photo_file_name, photo_mime_type, photo_size_bytes, (photo_content IS NOT NULL) AS has_file, photo_label, photo_credits, sort_order";
 
+// Author / Title of the leadership quote: at most 100 characters.
+const PERSON_MAX = 100;
+const PERSON_LABEL: Record<string, string> = { person_name: "Author", person_title: "Title" };
+function tooLong(body: Record<string, unknown>, keep: Record<string, unknown> = {}): string | null {
+  for (const f of ["person_name", "person_title"]) {
+    const v = body[f];
+    // A longer value already saved is left alone (only newly entered text is checked).
+    if (typeof v === "string" && v.length > PERSON_MAX && v !== keep[f]) {
+      return `${PERSON_LABEL[f]} must be at most ${PERSON_MAX} characters.`;
+    }
+  }
+  return null;
+}
+
 type Kind = "leadership" | "ground";
 
 function isKind(v: unknown): v is Kind {
@@ -155,6 +169,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const lengthErr = tooLong(body);
+    if (lengthErr) return NextResponse.json({ error: lengthErr }, { status: 400 });
+
     const cols = ["report_id", "kind", ...FIELDS, "sort_order"];
     const values = [reportId, kind, ...FIELDS.map((f) => body[f] ?? null), count + 1];
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(", ");
@@ -193,6 +210,12 @@ export async function PATCH(req: NextRequest) {
     // its description (quote), so it never blanks person_name / person_title.
     const sent = FIELDS.filter((f) => f in body);
     if (sent.length === 0) return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+    const current = await query<Record<string, unknown>>(
+      `SELECT person_name, person_title FROM reporting_platform.testimonials WHERE id = $1`,
+      [id]
+    );
+    const lengthErr = tooLong(body, current[0] ?? {});
+    if (lengthErr) return NextResponse.json({ error: lengthErr }, { status: 400 });
     const setClause = sent.map((f, i) => `${f} = $${i + 1}`).join(", ");
     const values = [...sent.map((f) => body[f] ?? null), id];
     const rows = await query(

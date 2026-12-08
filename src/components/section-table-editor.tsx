@@ -83,6 +83,8 @@ export interface SectionField {
   // Hold rows back from saving while this field is over its limit (Testimonials only);
   // other fields still autosave over the limit and just show the red counter.
   blockOverLimit?: boolean;
+  /** "input" only: hard character cap on typing (no counter). Longer saved values still display and can be shortened. */
+  maxLength?: number;
   // Mandatory column: /api/report-completion requires it, so the header gets a
   // red asterisk (<RequiredMark />).
   required?: boolean;
@@ -1015,7 +1017,7 @@ export function SectionTableEditor({
               {fields.map((f) => (
                 <td key={f.key} colSpan={1 + (f.spanCols?.length ?? 0)} className="px-4 py-3 align-top">
                   {f.type === "input" ? (
-                    <Input value={row.values[f.key]} onChange={(e) => updateField(i, f.key, e.target.value)} placeholder={f.placeholder} className="text-sm" />
+                    <Input value={row.values[f.key]} onChange={(e) => updateField(i, f.key, e.target.value)} placeholder={f.placeholder} maxLength={f.maxLength} className="text-sm" />
                   ) : f.type === "textarea" ? (
                     <div className="space-y-1">
                       <AutoTextarea value={row.values[f.key]} onChange={(e) => updateField(i, f.key, e.target.value)} placeholder={f.placeholder} />
@@ -1213,8 +1215,8 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
 // stay in the database but are no longer shown or checked.)
 const TESTIMONIAL_BASE_FIELDS = (limitKey: string, required: boolean): SectionField[] => [
   { key: "quote", header: labels.testimonials.columns.quote, type: "textarea", placeholder: labels.testimonials.placeholders.quote, headClass: "w-[30%] min-w-[240px]", limitKey, blockOverLimit: true, required },
-  { key: "person_name", header: labels.testimonials.columns.personName, type: "input", placeholder: labels.testimonials.placeholders.personName, headClass: "w-40", required },
-  { key: "person_title", header: labels.testimonials.columns.personTitle, type: "input", placeholder: labels.testimonials.placeholders.personTitle, headClass: "w-44", required },
+  { key: "person_name", header: labels.testimonials.columns.personName, type: "input", placeholder: labels.testimonials.placeholders.personName, headClass: "w-40", required, maxLength: 100 },
+  { key: "person_title", header: labels.testimonials.columns.personTitle, type: "input", placeholder: labels.testimonials.placeholders.personTitle, headClass: "w-44", required, maxLength: 100 },
   { key: "_photos", header: labels.testimonials.columns.photoOptional, type: "testimonial-photos", headClass: "w-64" },
 ];
 

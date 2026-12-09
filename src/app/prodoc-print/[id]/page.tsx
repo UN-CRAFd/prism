@@ -376,7 +376,7 @@ export default function ProdocPrintPage() {
             alt=""
             aria-hidden
             style={{
-              position: "absolute", top: -16, right: -12, width: 150, height: "auto",
+              position: "absolute", top: 8, right: 0, width: 150, height: "auto",
               opacity: 0.05, pointerEvents: "none",
             }}
           />

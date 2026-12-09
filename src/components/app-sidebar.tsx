@@ -818,11 +818,11 @@ export function AppSidebar() {
                               <NameTip text={p.project_title}><span className="truncate text-sm font-medium">
                                 {p.project_title}
                               </span></NameTip>
-                              {pActive && (
-                                prodocSectionsCollapsed
-                                  ? <ChevronRight className="size-3 shrink-0" />
-                                  : <ChevronDown className="size-3 shrink-0" />
-                              )}
+                              {/* A closed document shows a right arrow too, so every
+                                  document reads as expandable. */}
+                              {!pActive || prodocSectionsCollapsed
+                                ? <ChevronRight className="size-3 shrink-0" />
+                                : <ChevronDown className="size-3 shrink-0" />}
                             </span>
                           </Link>
                           {pActive && !prodocSectionsCollapsed &&
@@ -882,11 +882,11 @@ export function AppSidebar() {
                           >
                             <span className="flex items-center gap-1">
                               <span className="truncate text-sm font-medium capitalize">{it.primary}</span>
-                              {it.isActive && (
-                                reportSectionsCollapsed
-                                  ? <ChevronRight className="size-3 shrink-0" />
-                                  : <ChevronDown className="size-3 shrink-0" />
-                              )}
+                              {/* A closed report shows a right arrow too, so every
+                                  report reads as expandable. */}
+                              {!it.isActive || reportSectionsCollapsed
+                                ? <ChevronRight className="size-3 shrink-0" />
+                                : <ChevronDown className="size-3 shrink-0" />}
                             </span>
                             <NameTip text={it.secondary}><span className="truncate text-xs opacity-70">{it.secondary}</span></NameTip>
                           </Link>
@@ -942,11 +942,11 @@ export function AppSidebar() {
                           >
                             <span className="flex items-center gap-1">
                               <span className="truncate text-sm font-medium">{it.primary}</span>
-                              {it.isActive && (
-                                updateSectionsCollapsed
-                                  ? <ChevronRight className="size-3 shrink-0" />
-                                  : <ChevronDown className="size-3 shrink-0" />
-                              )}
+                              {/* A closed update shows a right arrow too, so every
+                                  update reads as expandable. */}
+                              {!it.isActive || updateSectionsCollapsed
+                                ? <ChevronRight className="size-3 shrink-0" />
+                                : <ChevronDown className="size-3 shrink-0" />}
                             </span>
                             <NameTip text={it.secondary}><span className="truncate text-xs opacity-70">{it.secondary}</span></NameTip>
                           </Link>
@@ -1134,9 +1134,10 @@ export function AppSidebar() {
                           <Link
                             key={p.id}
                             href={`/admin/prodoc-editor/${slug}/general`}
-                            className="flex items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            className="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
                             <NameTip text={openTitle(p)}><span className="truncate">{label(p)}</span></NameTip>
+                            <ChevronRight className="size-3 shrink-0" />
                           </Link>
                         );
                       })}

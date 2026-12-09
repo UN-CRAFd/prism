@@ -45,6 +45,7 @@ export interface ProdocIndicatorEdit {
   name: string;
   description: string | null;
   means_of_verification: string | null;
+  category: string | null;
   cycle: string | null;
   baseline_value: string | null;
   baseline_year: number | null;
@@ -189,6 +190,7 @@ export function ProdocIndicatorsSection({
       name: line.indicator_name,
       description: line.indicator_description,
       means_of_verification: line.means_of_verification,
+      category: line.category,
       cycle: line.cycle ?? DEFAULT_CYCLE,
       baseline_value: line.baseline_value,
       baseline_year: line.baseline_year,
@@ -210,6 +212,8 @@ export function ProdocIndicatorsSection({
       });
       setEditingId(null);
       setDraft(null);
+    } catch {
+      // The editor already shows the error; the edit row stays open with what was typed.
     } finally {
       setSavingId(null);
     }
@@ -374,16 +378,29 @@ export function ProdocIndicatorsSection({
                         <Input value={draft.name} onChange={(e) => updateDraft({ name: e.target.value })} placeholder={labels.placeholders.indicatorName} autoFocus />
                         <Textarea value={draft.description ?? ""} onChange={(e) => updateDraft({ description: e.target.value })} placeholder={labels.placeholders.indicatorDescription} className="min-h-[64px] resize-y" />
                         <Textarea value={draft.means_of_verification ?? ""} onChange={(e) => updateDraft({ means_of_verification: e.target.value })} placeholder={labels.placeholders.meansOfVerification} className="min-h-[64px] resize-y" />
-                        <Select value={draft.cycle ?? DEFAULT_CYCLE} onValueChange={(v) => updateDraft({ cycle: v })}>
-                          <SelectTrigger className="h-8">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {CYCLE_KEYS.map((k) => (
-                              <SelectItem key={k} value={k}>{cycleLabel(k)}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <div className="flex gap-1.5">
+                          <Select value={draft.category ?? CATEGORY_NONE} onValueChange={(v) => updateDraft({ category: v === CATEGORY_NONE ? null : v })}>
+                            <SelectTrigger className="h-8 w-44" aria-label="Category">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={CATEGORY_NONE} className="text-muted-foreground">No category</SelectItem>
+                              {optionValues("indicatorCategory").map((c) => (
+                                <SelectItem key={c} value={c}>{c}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Select value={draft.cycle ?? DEFAULT_CYCLE} onValueChange={(v) => updateDraft({ cycle: v })}>
+                            <SelectTrigger className="h-8 w-36">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {CYCLE_KEYS.map((k) => (
+                                <SelectItem key={k} value={k}>{cycleLabel(k)}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     ) : (
                       <div className="flex items-start gap-2">

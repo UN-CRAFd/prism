@@ -263,8 +263,8 @@ function ProjectBox({
 
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{h.nextSteps}</h3>
-            <div className="rounded-lg border overflow-hidden">
-              <div className="divide-y">
+            <div className="rounded-lg border border-crafd-yellow-300 bg-crafd-yellow-100 overflow-hidden">
+              <div className="divide-y divide-crafd-yellow-300">
                 {/* No action rows: one muted line at the top. */}
                 {project.actions.length === 0 && (
                   <div className="px-4 py-3">

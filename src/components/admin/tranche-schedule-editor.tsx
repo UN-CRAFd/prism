@@ -269,7 +269,7 @@ export function TrancheScheduleEditor({
                   Organization
                 </th>
                 <th className={cn("text-right px-4 py-2 whitespace-nowrap w-32", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>
-                  Amount total
+                  Amount total (USD)
                 </th>
                 {Array.from({ length: trancheCount }, (_, i) => {
                   const tn = i + 1;

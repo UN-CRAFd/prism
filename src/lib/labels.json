@@ -592,7 +592,7 @@
       "organizationName": "Institution / Organization",
       "website": "Website link",
       "partnerType": "Partner type",
-      "amountTransferred": "Amount transferred",
+      "amountTransferred": "Amount transferred (USD)",
       "linkedActivity": "Linked activity",
       "linkedActivities": "Linked activities",
       "total": "Total amount transferred"
@@ -612,7 +612,7 @@
       "contributorName": "Contributor name",
       "website": "Website link",
       "fundingType": "Funding type",
-      "contributionAmount": "Total contribution",
+      "contributionAmount": "Total contribution (USD)",
       "linkedActivities": "Linked activities",
       "total": "Total"
     },

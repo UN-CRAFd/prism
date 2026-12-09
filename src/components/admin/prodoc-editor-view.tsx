@@ -819,12 +819,17 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           description: patch.description,
           means_of_verification: patch.means_of_verification,
           cycle: patch.cycle,
+          // Only sent when it changed, so saving other fields never touches the category.
+          ...(patch.category !== (indicatorLines.find((l) => l.id === lineId)?.category ?? null) ? { category: patch.category } : {}),
           // Which document the edit comes from: a custom indicator shared with
           // another project is copied for this project instead of being refused.
           reportId: Number(selectedProdocId),
         }),
       });
-      if (!indicatorRes.ok) throw new Error("Failed to update indicator");
+      if (!indicatorRes.ok) {
+        const body = await indicatorRes.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error || "Failed to update indicator");
+      }
       const updated = await indicatorRes.json();
       // A project-specific copy was made: the line now points at the new id,
       // and the copy joins the library next to the original.
@@ -839,6 +844,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             indicator_description: updated.description,
             means_of_verification: updated.means_of_verification,
             cycle: updated.cycle,
+            category: updated.category ?? null,
           }
         : line));
       handleSaveStateChange("saved");

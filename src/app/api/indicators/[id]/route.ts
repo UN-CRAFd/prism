@@ -112,7 +112,7 @@ export async function PUT(
     }
 
     if (session.role !== "admin") {
-      const PARTNER_FIELDS = ["name", "description", "means_of_verification", "cycle"];
+      const PARTNER_FIELDS = ["name", "description", "means_of_verification", "category", "cycle"];
       const notAllowed = Object.keys(body).filter((k) => !PARTNER_FIELDS.includes(k));
       if (notAllowed.length) {
         return NextResponse.json({ error: `Not allowed to edit: ${notAllowed.join(", ")}` }, { status: 403 });

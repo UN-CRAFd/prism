@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bold, Italic, Underline, List, ListOrdered, Link2, Table as TableIcon, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Bold, Italic, Underline, List, ListOrdered, Link2, Table as TableIcon, Image as ImageIcon, Loader2, BetweenHorizontalEnd, BetweenVerticalEnd, Rows3, Columns3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReadOnly } from "@/components/ui/read-only-context";
-import { toDisplayHtml, toWikiDisplayHtml } from "@/lib/richtext";
+import { sanitizePastedHtml, toDisplayHtml, toWikiDisplayHtml } from "@/lib/richtext";
 import { wordCount } from "@/lib/word-count";
 import { WordCountDisplay } from "@/components/ui/word-counter";
 import { Hint } from "@/components/ui/hint";
@@ -45,6 +45,97 @@ function tableHtml(cols: number, rows: number): string {
   const head = `<thead><tr>${cells("th")}</tr></thead>`;
   const body = `<tbody>${Array.from({ length: rows }, () => `<tr>${cells("td")}</tr>`).join("")}</tbody>`;
   return `<table>${head}${body}</table><p><br></p>`;
+}
+
+// Table row / column operations on the cell the caret is in (plain DOM, no execCommand).
+type TableOp = "addRow" | "addCol" | "delRow" | "delCol";
+const TABLE_OPS: { op: TableOp; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
+  { op: "addRow", icon: BetweenHorizontalEnd, label: "Add row below" },
+  { op: "addCol", icon: BetweenVerticalEnd, label: "Add column right" },
+  { op: "delRow", icon: Rows3, label: "Delete row" },
+  { op: "delCol", icon: Columns3, label: "Delete column" },
+];
+
+// The table cell the caret is in, found robustly: in an empty cell the selection's anchor
+// is an element (the td / tr) plus an offset, not a text node, so the child at that
+// offset (and the one before) are checked too.
+function cellFromSelection(root: HTMLElement): HTMLTableCellElement | null {
+  const sel = window.getSelection();
+  const node = sel?.anchorNode;
+  if (!sel || !node || !root.contains(node)) return null;
+  const candidates: Node[] = [node];
+  if (node.nodeType === Node.ELEMENT_NODE) {
+    const kids = node.childNodes;
+    if (kids[sel.anchorOffset]) candidates.push(kids[sel.anchorOffset]);
+    if (kids[sel.anchorOffset - 1]) candidates.push(kids[sel.anchorOffset - 1]);
+  }
+  for (const c of candidates) {
+    const el = c instanceof Element ? c : c.parentElement;
+    const cell = el?.closest("td, th") as HTMLTableCellElement | null;
+    if (cell && root.contains(cell)) return cell;
+  }
+  return null;
+}
+
+function newCell(tag: string): HTMLElement {
+  const c = document.createElement(tag);
+  c.appendChild(document.createElement("br"));
+  return c;
+}
+
+// Returns the cell the caret should move to afterwards (null when there is none).
+// Works for tables with or without <thead>/<th> (e.g. pasted from Word): the header row
+// is simply the table's first row; its cells are <th>, every other row's cells are <td>.
+function applyTableOp(op: TableOp, cell: HTMLTableCellElement): HTMLTableCellElement | null {
+  const row = cell.parentElement as HTMLTableRowElement;
+  const table = cell.closest("table") as HTMLTableElement;
+  if (!row || !table) return null;
+  const rows = Array.from(table.rows);
+  const headerRow = rows[0];
+  const isHeader = row === headerRow;
+  const col = Array.from(row.cells).indexOf(cell);
+  if (op === "addRow") {
+    const next = document.createElement("tr");
+    Array.from(row.cells).forEach(() => next.appendChild(newCell("td")));
+    if (!isHeader) {
+      row.after(next);
+    } else if (table.tBodies[0] && table.tBodies[0] !== row.parentElement) {
+      table.tBodies[0].prepend(next);
+    } else if (row.parentElement?.nodeName === "THEAD") {
+      const body = document.createElement("tbody");
+      body.appendChild(next);
+      row.parentElement.after(body);
+    } else {
+      row.after(next);
+    }
+    return next.cells[0] ?? null;
+  } else if (op === "addCol") {
+    rows.forEach((r) => {
+      const c = newCell(r === headerRow ? "th" : "td");
+      const at = r.cells[col];
+      if (at) at.after(c);
+      else r.appendChild(c);
+    });
+    return row.cells[col + 1] ?? null;
+  } else if (op === "delRow") {
+    if (isHeader) {
+      // Only the header row left: remove the table (like the last column). Otherwise nothing.
+      if (rows.length > 1) return cell;
+      table.remove();
+      return null;
+    }
+    const at = rows.indexOf(row);
+    const neighbour = rows[at + 1] ?? rows[at - 1];
+    row.remove();
+    return neighbour?.cells[Math.min(col, neighbour.cells.length - 1)] ?? null;
+  } else {
+    if (row.cells.length <= 1) {
+      table.remove();
+      return null;
+    }
+    rows.forEach((r) => r.cells[col]?.remove());
+    return row.cells[Math.min(col, row.cells.length - 1)] ?? null;
+  }
 }
 
 export function RichTextEditor({
@@ -90,6 +181,31 @@ export function RichTextEditor({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const uploadOk = useUploadSuccess();
   const buttons = tools ? BUTTONS.filter((b) => tools.includes(b.command)) : BUTTONS;
+  // True while the caret sits in a table cell (shows the row / column buttons).
+  const [inTable, setInTable] = useState(false);
+  // The last table cell the caret was in. The row / column buttons act on this, not on
+  // the live selection, so they still work after the toolbar click moves the selection.
+  const cellRef = useRef<HTMLTableCellElement | null>(null);
+  const canEditTable = buttons.some((b) => b.command === "insertTable");
+
+  useEffect(() => {
+    if (!canEditTable || ro) { cellRef.current = null; setInTable(false); return; }
+    const onSelection = () => {
+      const node = window.getSelection()?.anchorNode;
+      const el = ref.current;
+      if (!el) return;
+      if (node && el.contains(node)) {
+        // Caret inside the editor: it is in a cell, or it is not.
+        cellRef.current = cellFromSelection(el);
+      } else if (cellRef.current && !(cellRef.current.isConnected && el.contains(cellRef.current))) {
+        // Selection is elsewhere (e.g. the toolbar): keep the last cell unless it is gone.
+        cellRef.current = null;
+      }
+      setInTable(cellRef.current !== null);
+    };
+    document.addEventListener("selectionchange", onSelection);
+    return () => document.removeEventListener("selectionchange", onSelection);
+  }, [canEditTable, ro]);
 
   useEffect(() => {
     if (autoFocus && !ro) ref.current?.focus();
@@ -150,6 +266,41 @@ export function RichTextEditor({
     emit();
   };
 
+  // Clicking (even an empty) cell always registers it as the current one.
+  const trackCell = (target: EventTarget) => {
+    if (!canEditTable || ro || !(target instanceof Element)) return;
+    const cell = target.closest("td, th") as HTMLTableCellElement | null;
+    if (!cell || !ref.current?.contains(cell)) return;
+    cellRef.current = cell;
+    setInTable(true);
+  };
+
+  const tableOp = (op: TableOp) => {
+    if (ro) return;
+    const cell = (ref.current && cellFromSelection(ref.current)) ?? cellRef.current;
+    if (!cell || !cell.isConnected || !ref.current?.contains(cell)) {
+      cellRef.current = null;
+      setInTable(false);
+      return;
+    }
+    const target = applyTableOp(op, cell);
+    // Put the caret somewhere sensible (also keeps the buttons showing).
+    ref.current.focus();
+    if (target && target.isConnected) {
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      cellRef.current = target;
+    } else {
+      cellRef.current = null;
+      setInTable(false);
+    }
+    emit();
+  };
+
   const uploadAndInsert = useCallback(async (file: File) => {
     if (!onUploadImage) return;
     setUploading(true);
@@ -191,6 +342,19 @@ export function RichTextEditor({
                 className="inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
               >
                 <b.icon className="size-4" />
+              </button>
+            </Hint>
+          ))}
+          {canEditTable && inTable && TABLE_OPS.map((t) => (
+            <Hint key={t.op} label={t.label}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => tableOp(t.op)}
+                aria-label={t.label}
+                className="inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+              >
+                <t.icon className="size-4" />
               </button>
             </Hint>
           ))}
@@ -245,18 +409,42 @@ export function RichTextEditor({
             document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
             return;
           }
-          if (!onUploadImage) return;
           const items = Array.from(e.clipboardData.items);
           const imageItem = items.find((item) => item.type.startsWith("image/"));
-          if (!imageItem) return;
-          const file = imageItem.getAsFile();
-          if (!file) return;
+          const file = imageItem?.getAsFile();
+          if (file && onUploadImage) {
+            e.preventDefault();
+            uploadAndInsert(file);
+            return;
+          }
+          // No image upload here: an image in the clipboard is skipped, the text (if any) still goes in.
+          // HTML is cleaned down to the editor's own formatting; plain text is left to the browser.
+          const html = e.clipboardData.getData("text/html");
+          if (!html && !file) return;
           e.preventDefault();
-          uploadAndInsert(file);
+          if (!html) {
+            const text = e.clipboardData.getData("text/plain");
+            if (text) document.execCommand("insertText", false, text);
+            return;
+          }
+          const clean = sanitizePastedHtml(html);
+          if (clean.replace(/<[^>]*>/g, "").trim() === "" && !/<br|<table/i.test(clean)) {
+            document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+          } else {
+            document.execCommand("insertHTML", false, clean);
+          }
+          emit();
         }}
-        onDragOver={(e) => { if (onUploadImage) e.preventDefault(); }}
+        onDragOver={(e) => {
+          if (onUploadImage) e.preventDefault();
+          else if (Array.from(e.dataTransfer.types).includes("Files")) e.dataTransfer.dropEffect = "none";
+        }}
         onDrop={(e) => {
-          if (!onUploadImage) return;
+          // Without image upload, dropped files are ignored (nothing is inserted).
+          if (!onUploadImage) {
+            if (e.dataTransfer.files.length > 0) e.preventDefault();
+            return;
+          }
           const imageFile = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
           if (!imageFile) return;
           e.preventDefault();
@@ -267,7 +455,9 @@ export function RichTextEditor({
           const a = e.target.closest("a[href]") as HTMLAnchorElement | null;
           if (a && !a.title) a.title = "Cmd/Ctrl+click to open";
         }}
+        onMouseDown={(e) => trackCell(e.target)}
         onClick={(e) => {
+          trackCell(e.target);
           if (!e.metaKey && !e.ctrlKey) return;
           const a = e.target instanceof Element
             ? e.target.closest("a[href]") as HTMLAnchorElement | null

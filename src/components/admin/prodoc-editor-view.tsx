@@ -1700,7 +1700,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                           <th className={cn("text-left px-4 py-3 w-96", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.risk}<RequiredMark /></th>
                           <th className={cn("text-left px-4 py-3 w-32", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.likelihood}<RequiredMark /></th>
                           <th className={cn("text-left px-4 py-3 w-32", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.impact}<RequiredMark /></th>
-                          <th className={cn("text-left px-4 py-3 w-28", stickyHead, HEAD_COLOR, HEAD_TEXT, "bg-[#3E3E3E] font-semibold text-white")} style={stickyHeadStyle}>{labels.risk.columns.riskLevel}</th>
+                          <th className={cn("text-left px-4 py-3 w-28", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.riskLevel}</th>
                           <th className={cn("text-left pl-4 pr-2 py-3", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.approvedMitigation}</th>
                           <th className={cn("text-left px-4 py-3 w-[1%] whitespace-nowrap", stickyHead, HEAD_COLOR, HEAD_TEXT)} style={stickyHeadStyle}>{labels.risk.columns.actions}</th>
                         </tr>
@@ -1727,7 +1727,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <td className="px-4 py-3 align-top">
                                     <ScaleSelect kind="impact" value={risk.impact} placeholder={labels.risk.selectImpact} onValueChange={(v) => updateRiskAssessment(risk.id, { impact: v })} />
                                   </td>
-                                  <td className="px-4 py-3 align-top bg-[#E7E7E7]">
+                                  <td className="px-4 py-3 align-top">
                                     <div className="flex h-8 items-center"><RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} /></div>
                                   </td>
                                   <td className="px-4 py-3 align-top">
@@ -1765,7 +1765,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <td className="px-4 py-3 align-top">
                                     <ScaleSelect kind="impact" value={risk.impact} placeholder={labels.risk.selectImpact} onValueChange={(v) => updateRiskAssessment(risk.id, { impact: v })} />
                                   </td>
-                                  <td className="px-4 py-3 align-top bg-[#E7E7E7]">
+                                  <td className="px-4 py-3 align-top">
                                     <div className="flex h-8 items-center"><RiskLevelBadge likelihood={risk.likelihood} impact={risk.impact} /></div>
                                   </td>
                                   <td className="pl-4 pr-2 py-3 align-top">
@@ -1796,8 +1796,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                     </div>
                                   )}
                                 </td>
-                                {/* Risk level column stays dark through the expanded row too. */}
-                                <td className="bg-[#E7E7E7]" />
+                                <td />
                                 <td colSpan={2} className="px-4 pb-4 pt-1">
                                   {risk.approved_mitigation && (
                                     <div>
@@ -1835,7 +1834,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <ScaleSelect kind="impact" value={newRiskImpact} placeholder={labels.risk.selectImpact} onValueChange={(v) => { setNewRiskImpact(v); if (newRiskErrors.impact) setNewRiskErrors((p) => ({ ...p, impact: false })); }} />
                                 </div>
                               </td>
-                              <td className={cn("px-4 py-3 align-top", stickyFoot, "bg-[#E7E7E7]")} style={stickyFootStyle}>
+                              <td className={cn("px-4 py-3 align-top", stickyFoot)} style={stickyFootStyle}>
                                 <div className="flex h-8 items-center"><RiskLevelBadge likelihood={newRiskLikelihood} impact={newRiskImpact} /></div>
                               </td>
                               {/* Mitigation and Actions merged for the draft row: the textarea at full

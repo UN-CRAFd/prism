@@ -247,12 +247,12 @@ export function RiskSection({
                 {/* Current-year group: Status + Likelihood + Impact + [Risk Level (admin)] + Mitigation */}
                 {isAdmin ? (
                   <>
-                    {/* Risk level is a dark header cell covering both header rows, so the year
+                    {/* Risk level is a header cell covering both header rows, so the year
                         group is split around it (Status / Likelihood / Impact, then Mitigation). */}
                     <th colSpan={3} className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)}>
                       {reportYear}
                     </th>
-                    <th rowSpan={2} className="px-2 py-1.5 text-left border-l border-b align-bottom bg-[#3E3E3E] text-white font-semibold" style={{ width: 100, minWidth: 100 }}>
+                    <th rowSpan={2} className={cn("px-2 py-1.5 text-left border-l border-b align-bottom", HEAD_COLOR, CURRENT_YEAR_HEAD)} style={{ width: 100, minWidth: 100 }}>
                       {labels.risk.columns.riskLevel}
                     </th>
                     <th className={cn("px-2 py-2 border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)} />
@@ -452,7 +452,7 @@ export function RiskSection({
 
                     {/* Risk level (admin only): new risks as before; carried-over only once both are set */}
                     {isAdmin && (
-                      <td className="px-3 py-3 border-t bg-[#E7E7E7]">
+                      <td className="px-3 py-3 border-t">
                         <div className="flex h-8 items-center">
                           {isNew
                             ? <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
@@ -523,7 +523,7 @@ export function RiskSection({
                   {/* One full-width form cell spanning every column after the row number
                       (risk + last report + status +
                       updated-assessment + actions), so it always reaches the right edge. */}
-                  {/* Admin report: the form stops before the Risk level column, which stays dark all the way down. */}
+                  {/* Admin report: the form stops before the Risk level column. */}
                   <td colSpan={isAdmin && !isFinal ? 6 : 1 + assessmentCols + (hasNewRisk ? 1 : 0)} className="px-3 py-3 border-t border-l">
                     {/* w-0 + min-w-full: fills the cell exactly but adds nothing to the
                         table's column sizing, so the form can never push past the table. */}
@@ -569,7 +569,7 @@ export function RiskSection({
                   </td>
                   {isAdmin && !isFinal && (
                     <>
-                      <td className="border-t bg-[#E7E7E7]" />
+                      <td className="border-t" />
                       <td colSpan={1 + (hasNewRisk ? 1 : 0)} className="border-t" />
                     </>
                   )}

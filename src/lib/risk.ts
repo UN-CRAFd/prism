@@ -69,12 +69,14 @@ type BadgeColors = RatingColors;
 // Likelihood / impact 1–5.
 export const SCALE_COLORS: Record<number, BadgeColors> = RATING_RAMP;
 
-// Four risk levels spread over the five ramp steps, keeping both ends.
+// Risk levels use light tints from the Work Plan status badges (WORKPLAN_STATUS_COLORS in
+// lib/workplan.ts): low / medium are yellow, high / very high are red.
+// Likelihood and impact keep the orange ramp above.
 export const RISK_LEVEL_COLORS: Record<RiskLevelKey, BadgeColors> = {
-  low:      RATING_RAMP[1],
-  medium:   RATING_RAMP[2],
-  high:     RATING_RAMP[4],
-  veryHigh: RATING_RAMP[5],
+  low:      { bg: "bg-crafd-yellow-100", text: "text-crafd-grey-800", border: "border-crafd-yellow-300" },
+  medium:   { bg: "bg-crafd-yellow-400", text: "text-crafd-grey-800", border: "border-crafd-yellow-500" },
+  high:     { bg: "bg-red-100", text: "text-red-900", border: "border-red-300" },
+  veryHigh: { bg: "bg-red-200", text: "text-red-900", border: "border-red-300" },
 };
 
 export const FALLBACK_COLORS: BadgeColors = { bg: "bg-muted", text: "text-muted-foreground", border: "border-border" };

@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Building2, ClipboardList, FilePen, FolderKanban, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/shared";
-import { OrgMultiFilter } from "@/components/admin/org-multi-filter";
+import { QueueFilterMenu } from "@/components/admin/queue-filter-menu";
 import { useAuth } from "@/lib/auth-context";
 import { editorTabFor } from "@/lib/report-sections";
 import { reportStatusLabel } from "@/lib/status-label";
@@ -475,7 +475,7 @@ export default function AdminHomePage() {
         onKeyDown={(e) => {
           if (e.key === "Enter") router.push(r.href);
         }}
-        className="flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-crafd-yellow-50"
+        className={cn("flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors", r.overdue ? "bg-red-50 hover:bg-red-100/60" : "hover:bg-crafd-yellow-50")}
       >
         <span className={`size-2 rounded-full shrink-0 ${r.dot}`} />
         <div className="flex-1 min-w-0">
@@ -552,18 +552,13 @@ export default function AdminHomePage() {
         <section>
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-xl font-semibold">Action queue</h2>
-            <div className="flex items-center gap-2">
-              <OrgMultiFilter options={orgs} value={orgSel} onChange={(org) => updateUrl({ org })} />
-              <select
-                aria-label="Sort"
-                value={sortDir}
-                onChange={(e) => updateUrl({ sort: e.target.value as "oldest" | "newest" })}
-                className="h-8 rounded-md border border-crafd-grey-400 bg-white px-2 text-sm text-black cursor-pointer"
-              >
-                <option value="oldest">Oldest submitted first</option>
-                <option value="newest">Newest submitted first</option>
-              </select>
-            </div>
+            <QueueFilterMenu
+              orgOptions={orgs}
+              orgs={orgSel}
+              sort={sortDir}
+              onOrgsChange={(org) => updateUrl({ org })}
+              onSortChange={(sort) => updateUrl({ sort })}
+            />
           </div>
 
           {/* Filter pills: counts of what needs attention; each links to its page or jumps to the queue. */}
@@ -571,7 +566,7 @@ export default function AdminHomePage() {
             {pills.map((t) => {
               const active = filter === t.filter;
               const cls = cn(
-                "inline-flex items-center gap-[10px] rounded-full border px-[18px] py-[10px] text-[15px] font-semibold text-black cursor-pointer transition-colors",
+                "inline-flex items-center gap-[10px] rounded-md border px-[18px] py-[10px] text-[15px] font-semibold text-black cursor-pointer transition-colors",
                 active
                   ? "border-crafd-yellow bg-crafd-yellow-400"
                   : "border-crafd-grey-200 bg-white hover:border-crafd-grey-400"

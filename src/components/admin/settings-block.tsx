@@ -1,13 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Search, RotateCcw, CheckCircle2, AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
+import { Loader2, Search, CheckCircle2, AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SettingsFilter } from "@/lib/settings-scope";
 
 // One block of the Settings page (Wording, Dropdowns, Word limits, Sections shown). A block has ONE
-// toolbar: search, "N modified", Reset all and a single Save & apply. The editors inside it (labels,
+// toolbar: search, "N modified" and a single Save & apply. The editors inside it (labels,
 // dropdown lists, ...) are headless panels that report their unsaved state and save through this block.
 
 /** Set while the page reloads on purpose after a save, so no "leave site?" warning appears. */
@@ -16,8 +16,6 @@ export const reloadingAfterSave = { current: false };
 export interface EditorApi {
   /** Writes this editor's unsaved changes. `reload`: the main set changed, so the page must reload to apply it. */
   save: () => Promise<{ error?: string; reload?: boolean }>;
-  /** Back to the defaults (an unsaved change; Save & apply writes it). */
-  reset?: () => void;
 }
 
 export interface BlockContext {
@@ -101,7 +99,7 @@ export function SettingsBlock({
   description?: React.ReactNode;
   /** Shows a search box (wording, dropdowns). */
   searchPlaceholder?: string;
-  /** Hide the "N modified" / Reset all controls (blocks without a defaults concept). */
+  /** Hide the "N modified" indicator (blocks without a defaults concept). */
   hideModified?: boolean;
   children: (ctx: BlockContext) => React.ReactNode;
 }) {
@@ -173,16 +171,7 @@ export function SettingsBlock({
           )}
           <span className="flex-1" />
           {!hideModified && (
-            <>
-              <span className="text-xs text-muted-foreground">{modified > 0 ? `${modified} modified` : "No changes"}</span>
-              <Button
-                variant="outline" size="sm"
-                onClick={() => { for (const api of apis.current.values()) api.reset?.(); setSuccess(null); }}
-                disabled={saving || modified === 0}
-              >
-                <RotateCcw className="size-4 mr-1.5" /> Reset all
-              </Button>
-            </>
+            <span className="text-xs text-muted-foreground">{modified > 0 ? `${modified} modified` : "No changes"}</span>
           )}
           {dirty > 0 && (
             <span className="text-xs font-medium text-crafd-yellow-900">

@@ -100,7 +100,6 @@ export function LabelsEditor({
 
   useEffect(() => {
     return register(editorId, {
-      reset: () => setValues(base),
       save: async () => {
         const changesByStore = new Map<StorageCopy, Record<string, unknown>>();
         for (const path of latest.current.unsavedPaths) {

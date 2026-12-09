@@ -279,7 +279,6 @@ export function OptionsEditor({
 
   useEffect(() => {
     return register(editorId, {
-      reset: () => setGroups(Object.fromEntries(GROUP_KEYS.map((k) => [k, baseRows(k)]))),
       save: async () => {
         // Only the dropdowns edited here are written (back to the default = override removed).
         const changed: Record<string, { items: unknown } | null> = {};

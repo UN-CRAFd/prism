@@ -102,9 +102,9 @@ export const HIDDEN_LABEL_GROUPS = ["app", "workplanUpdates"];
 const D2_LABEL_KEYS = ["generalInfo.detailsHeading", "generalInfo.budget", "prodocList.readyToSubmit"];
 const under = (path: string, keys: readonly string[]) => keys.some((k) => path === k || path.startsWith(k + "."));
 
-const GENERAL_OPTIONS = ["implementingOrganizations", "reportStatus", "reportType", "workplanUpdateType"];
+const GENERAL_OPTIONS = ["implementingOrganizations", "projectStatus", "reportStatus", "reportType", "workplanUpdateType"];
 const PRODOC_OPTIONS = [
-  "projectStatus", "allocationModality", "investmentType", "investmentTheme", "genderEqualityMarker",
+  "allocationModality", "investmentType", "investmentTheme", "genderEqualityMarker",
   "projectPartners", "geographicScope", "prodocStatus", "documentType", "sdgPriority", "indicatorCategory",
 ];
 /** Dropdowns with no reader anywhere in the code (checked). */

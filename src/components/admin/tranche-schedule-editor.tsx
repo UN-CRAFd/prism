@@ -266,7 +266,7 @@ export function TrancheScheduleEditor({
             <thead>
               <tr className={cn("border-b", HEAD_BG)}>
                 <th className={cn("text-left px-4 py-2 whitespace-nowrap w-44", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>
-                  Organisation
+                  Organization
                 </th>
                 <th className={cn("text-right px-4 py-2 whitespace-nowrap w-32", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>
                   Amount total

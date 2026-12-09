@@ -142,8 +142,8 @@ export async function POST(req: NextRequest) {
   if (!partnerId) return NextResponse.json({ error: "partner_id is required" }, { status: 400 });
   if (!name) return NextResponse.json({ error: "name is required" }, { status: 400 });
   if (!jobTitle) return NextResponse.json({ error: "Job title is required." }, { status: 400 });
-  if (!organization) return NextResponse.json({ error: "Organisation is required." }, { status: 400 });
-  if (organization.length > 200) return NextResponse.json({ error: "Organisation must be 200 characters or fewer." }, { status: 400 });
+  if (!organization) return NextResponse.json({ error: "Organization is required." }, { status: 400 });
+  if (organization.length > 200) return NextResponse.json({ error: "Organization must be 200 characters or fewer." }, { status: 400 });
   if (!email) return NextResponse.json({ error: "Email is required." }, { status: 400 });
 
   const session = await requireSession();
@@ -189,8 +189,8 @@ export async function PATCH(req: NextRequest) {
   if (!patchName) return NextResponse.json({ error: "Name is required." }, { status: 400 });
   if (!patchJobTitle) return NextResponse.json({ error: "Job title is required." }, { status: 400 });
   if (!patchEmail) return NextResponse.json({ error: "Email is required." }, { status: 400 });
-  if (!patchOrganization) return NextResponse.json({ error: "Organisation is required." }, { status: 400 });
-  if (patchOrganization.length > 200) return NextResponse.json({ error: "Organisation must be 200 characters or fewer." }, { status: 400 });
+  if (!patchOrganization) return NextResponse.json({ error: "Organization is required." }, { status: 400 });
+  if (patchOrganization.length > 200) return NextResponse.json({ error: "Organization must be 200 characters or fewer." }, { status: 400 });
 
   const session = await requireSession();
   if (session instanceof NextResponse) return session;

@@ -112,7 +112,7 @@ export default function PartnerFeedbackPage() {
 
   // Client-side CSV of the rows currently shown. UTF-8 BOM so Excel reads accents correctly.
   function downloadCsv() {
-    const header = ["Date", "Organisation", "Document", "Ease (1–5)", "Satisfaction (1–5)", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
+    const header = ["Date", "Organization", "Document", "Ease (1–5)", "Satisfaction (1–5)", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
     const lines = [
       header.map(csvField).join(","),
       ...shown.map((f) => [
@@ -212,11 +212,11 @@ export default function PartnerFeedbackPage() {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 {orgs.length > 1 && (
                   <FilterSelect
-                    label="Organisation"
+                    label="Organization"
                     value={org}
                     onChange={setOrg}
                     options={orgs.map((n) => ({ value: n, label: shortName(n) }))}
-                    allLabel="All organisations"
+                    allLabel="All organizations"
                     width={190}
                   />
                 )}

@@ -644,7 +644,7 @@ export default function ReportPrintPage() {
               {([
                 ["Fund", "MPTF_00249: Complex Risk Analytics Fund (CRAF'd)"],
                 ["MPTFO project number", mptfoNode],
-                ["Lead organisation", leadOrg],
+                ["Lead organization", leadOrg],
                 ["Requested funding amount (USD)", formatUsd(overview?.grant_size_usd ?? null)],
                 ["Geographic scope", overview?.geographic_scope || "—"],
                 ["Start date (DD/MM/YYYY)", fmtDate(overview?.project_start_date)],

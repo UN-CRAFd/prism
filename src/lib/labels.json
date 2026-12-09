@@ -201,7 +201,7 @@
     },
     "tranches": {
       "heading": "Tranche release schedule",
-      "description": "Set out how the requested funding will be released, with one row per organisation and one column per tranche.",
+      "description": "Set out how the requested funding will be released, with one row per organization and one column per tranche.",
       "add": "Add tranche",
       "empty": "No tranches yet. Add one to schedule the grant disbursement.",
       "columns": {
@@ -236,7 +236,7 @@
     "contactRoleHelp": {
       "Primary focal point": "The main day-to-day contact for the CRAF'd Secretariat on this project.",
       "Alternate focal point": "The back-up contact when the primary focal point is unavailable.",
-      "Signatory": "Signs the project document on behalf of your organisation."
+      "Signatory": "Signs the project document on behalf of your organization."
     },
     "contactsHelpFooter": "You can add or update contacts later from the Contacts page.",
     "columns": {
@@ -725,14 +725,14 @@
     }
   },
   "expenditure": {
-    "iscDescription": "Indirect support costs cover general organisational expenses that aren’t tied to a specific project, such as administrative staff salaries, office rent, utilities and other operating costs. They are fixed at 7% of total project costs.",
+    "iscDescription": "Indirect support costs cover general organizational expenses that aren’t tied to a specific project, such as administrative staff salaries, office rent, utilities and other operating costs. They are fixed at 7% of total project costs.",
     "categoryDescriptions": {
       "Staff and other personnel": "Salaries, benefits, and other personnel costs directly attributed to the project, including national and international staff.",
       "Supplies, commodities, materials": "Consumable goods required for project implementation, such as office supplies, training materials, and operational consumables.",
       "Equipment, vehicles, & furniture": "Non-consumable assets procured for the project, including hardware, vehicles, and furniture. Items above the capitalisation threshold should be inventoried.",
       "Contractual services": "Payments to external contractors, consultants, and service providers engaged to deliver specific project outputs or services.",
       "Travel": "Transportation, accommodation, and per diem costs for project-related travel by staff, consultants, and partners.",
-      "Transfers & grants to counterparts": "Funds transferred to implementing partners, sub-grantees, or counterpart organisations for activities carried out on behalf of the project.",
+      "Transfers & grants to counterparts": "Funds transferred to implementing partners, sub-grantees, or counterpart organizations for activities carried out on behalf of the project.",
       "General operating & other direct costs": "Office running costs, communications, utilities, and other direct project costs not captured under the categories above."
     }
   },

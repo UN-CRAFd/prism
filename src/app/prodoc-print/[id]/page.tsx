@@ -406,7 +406,7 @@ export default function ProdocPrintPage() {
               {([
                 ["Fund", "MPTF_00249: Complex Risk Analytics Fund (CRAF'd)"],
                 ["MPTFO project number", mptfoNode],
-                ["Lead organisation", leadOrg],
+                ["Lead organization", leadOrg],
                 ["Start date (DD/MM/YYYY)", fmtDate(m.project_start_date as string | null)],
                 ["End date (DD/MM/YYYY)", fmtDate(m.project_end_date as string | null)],
                 ["Requested funding amount (USD)", formatUsd(m.grant_size_usd != null ? num(m.grant_size_usd) : null)],
@@ -458,7 +458,7 @@ export default function ProdocPrintPage() {
               <div data-block style={{ marginTop: 18 }}>
                 <SubHeading>Contacts</SubHeading>
                 <Table
-                  head={["Name", "Organisation", "Job title", "Email", "Roles"]}
+                  head={["Name", "Organization", "Job title", "Email", "Roles"]}
                   widths={["20%", "20%", "18%", "24%", "18%"]}
                   rows={data.contacts.map((c) => [
                     c.name,
@@ -965,7 +965,7 @@ function SignatureBlock({ name, title, organisation }: { name: string | null; ti
       <div style={{ borderTop: `1px solid ${INK}`, paddingTop: 5 }}>
         <LabelLine label="Name" value={name} blank={BLANK} />
         <LabelLine label="Title" value={title} blank={BLANK} />
-        <LabelLine label="Organisation" value={organisation} blank={BLANK} />
+        <LabelLine label="Organization" value={organisation} blank={BLANK} />
         <LabelLine label="Date" value={null} blank={BLANK} />
       </div>
     </div>

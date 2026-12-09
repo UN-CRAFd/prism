@@ -12,7 +12,7 @@ import { cn, projectSlug } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { formatInstruction } from "@/lib/format-instruction";
 import { hasModule } from "@/lib/update-modules";
-import { WorkplanPartnerEditor } from "@/components/workplan-grid";
+import { WorkplanPartnerEditor, WorkplanInstruction } from "@/components/workplan-grid";
 import { useUndoHistory } from "@/components/report-editor/use-undo-history";
 import { SectionTableEditor, buildSectionSpecs } from "@/components/section-table-editor";
 import { ExpenditurePartnerEditor, fetchBudgetOverspent } from "@/components/expenditure-grid";
@@ -1041,7 +1041,9 @@ export function ReportEditor({
           const instructionKey = params.section === "risk" && instructionVariant === "final" ? "riskFinal" : params.section;
           const instruction = instructionText(instructionKey);
           return typeof instruction === "string" && instruction.trim() !== "" ? (
-            <Notice variant="info" className="mb-4">{formatInstruction(instruction)}</Notice>
+            <Notice variant="info" className="mb-4">
+              {params.section === "workplan" ? <WorkplanInstruction text={instruction} /> : formatInstruction(instruction)}
+            </Notice>
           ) : null;
         })()}
 

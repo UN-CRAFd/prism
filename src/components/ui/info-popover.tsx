@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 import { formatInstruction } from "@/lib/format-instruction";
@@ -11,12 +11,16 @@ export function InfoPopover({
   triggerTitle = "Indicator details",
   descriptionHeading = "What it measures",
   secondaryHeading = "How it's verified",
+  children,
 }: {
   description?: string | null;
   meansOfVerification?: string | null;
   triggerTitle?: string;
   descriptionHeading?: string;
   secondaryHeading?: string;
+  // Text trigger in place of the info icon, underlined (dotted) so it reads
+  // as "hover for more".
+  children?: ReactNode;
 }) {
   const hasContent = !!(description || meansOfVerification);
   // Opens on hover/focus (standard info-icon behaviour). A click pins it open
@@ -100,7 +104,7 @@ export function InfoPopover({
   if (!hasContent) return null;
 
   return (
-    <span className="relative inline-flex align-middle">
+    <span className={children ? "relative inline" : "relative inline-flex align-middle"}>
         <button
           ref={btnRef}
           type="button"
@@ -114,9 +118,11 @@ export function InfoPopover({
           onMouseLeave={hideHover}
           onFocus={showHover}
           onBlur={hideHover}
-          className="inline-flex items-center h-[1lh] text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+          className={children
+            ? "inline cursor-help underline decoration-dotted decoration-1 underline-offset-[3px] hover:decoration-solid"
+            : "inline-flex items-center h-[1lh] text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"}
         >
-          <Info className="size-4" />
+          {children ?? <Info className="size-4" />}
         </button>
 
       {open && typeof document !== "undefined" && createPortal(

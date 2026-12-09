@@ -612,7 +612,7 @@ export default function ReportPrintPage() {
             src="/images/crafd-symbol-black.svg"
             alt=""
             aria-hidden
-            style={{ position: "absolute", top: -16, right: -12, width: 150, height: "auto", opacity: 0.05, pointerEvents: "none" }}
+            style={{ position: "absolute", top: 8, right: 0, width: 150, height: "auto", opacity: 0.05, pointerEvents: "none" }}
           />
           <div style={{ position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 20 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.5, color: MUTED, fontWeight: 600, marginTop: 4 }}>

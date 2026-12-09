@@ -851,7 +851,7 @@ export function ExpenditurePartnerEditor({
               overspendLevel === "steering"
                 ? "Above 20%: the budget needs steering committee approval. CRAF'd will be in contact."
                 : overspendLevel === "crafd"
-                  ? "Above 10%: CRAFd will be in contact to review the budget."
+                  ? "Above 10%: CRAF'd will be in contact to review the budget."
                   : undefined
             }
           />
@@ -889,9 +889,9 @@ export function ExpenditurePartnerEditor({
                   <>
                     <th style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left border-r", base, HEAD_BG, fillHeight && "sticky")}>Budget categories</th>
                     {isUpdate && <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>Description<RequiredMark /></th>}
-                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, HEAD_BG)}>Approved budget</th>
-                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? "Expenditure (to date)" : "Expenditure"}<RequiredMark /></th>
-                    <th style={stick} className={cn("text-right border-l min-w-[120px]", base, HEAD_BG)}>Difference</th>
+                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, HEAD_BG)}>Approved budget (USD)</th>
+                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? "Expenditure (USD, to date)" : "Expenditure (USD)"}<RequiredMark /></th>
+                    <th style={stick} className={cn("text-right border-l min-w-[120px]", base, HEAD_BG)}>Difference (USD)</th>
                   </>
                 );
               })()}
@@ -900,7 +900,7 @@ export function ExpenditurePartnerEditor({
           <>
           <tr className="text-xs" ref={headRowRef}>
             <th rowSpan={2} style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left px-3 py-2 border-r border-b align-bottom", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "sticky")}>Budget categories</th>
-            <th colSpan={showProposed ? 4 : 3} style={fillHeight ? { position: "sticky", top: 0, zIndex: 30 } : undefined} className={cn("px-2 py-2 text-center border-r border-b", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "h-8")}>Total</th>
+            <th colSpan={showProposed ? 4 : 3} style={fillHeight ? { position: "sticky", top: 0, zIndex: 30 } : undefined} className={cn("px-2 py-2 text-center border-r border-b", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "h-8")}>Total (USD)</th>
             {isUpdate && (
             <th
               rowSpan={2}
@@ -920,7 +920,7 @@ export function ExpenditurePartnerEditor({
                 than the row below expects, and the two would overlap. */}
             {columnYears.map((y) => (
               <th key={y} colSpan={yearSpan(y)} className={cn("px-2 py-2 text-center border-l border-b whitespace-nowrap", HEAD_DIVIDER, YEAR_EDGE, HEAD_COLOR, HEAD_TEXT, y === currentYear ? CURRENT_YEAR_HEAD : extensionSet.has(y) ? EXTENSION_HEAD : HEAD_BG, fillHeight && "sticky top-0 z-30 h-8")}>
-                {y}
+                {y} (USD)
                 {/* The year being reported is only part of a year unless this
                     update is also the annual report. */}
                 {y === currentYear && toDate && !forecastYearSet.has(y) && <span className="ml-1 font-normal normal-case">· to date</span>}
@@ -1101,8 +1101,8 @@ export function ExpenditurePartnerEditor({
                 overspendLevel === "crafd" ? "warn" : undefined,
               hint:
                 overspendLevel === "steering"
-                  ? `Categories are overspent by ${formatAmount(overspendTotal)} — ${overspendShare.toFixed(1)}%, so the steering committee has to approve the budget.`
-                  : `Categories are overspent by ${formatAmount(overspendTotal)} — ${overspendShare.toFixed(1)}%, so CRAFd needs to check the budget.`,
+                  ? `Categories are overspent by $${formatAmount(overspendTotal)} — ${overspendShare.toFixed(1)}%, so the steering committee has to approve the budget.`
+                  : `Categories are overspent by $${formatAmount(overspendTotal)} — ${overspendShare.toFixed(1)}%, so CRAF'd needs to check the budget.`,
               approvedT: sumApprovedTotal,
               expT: sumExpTotal,
               proposedT: sumProposedTotal,
@@ -1154,13 +1154,13 @@ export function ExpenditurePartnerEditor({
           {overspendTotal > 0.005 && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
-              <span>Categories are overspent by {formatAmount(overspendTotal)} ({pct(overspendShare)}). CRAF'd will be in contact.</span>
+              <span>Categories are overspent by ${formatAmount(overspendTotal)} ({pct(overspendShare)}). CRAF'd will be in contact.</span>
             </p>
           )}
           {iscLeft < -0.005 && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
-              <span>Indirect support costs are overspent by {formatAmount(-iscLeft)}{iscCeiling > 0 && <> ({pct((-iscLeft / iscCeiling) * 100)})</>}. CRAF'd will be in contact.</span>
+              <span>Indirect support costs are overspent by ${formatAmount(-iscLeft)}{iscCeiling > 0 && <> ({pct((-iscLeft / iscCeiling) * 100)})</>}. CRAF'd will be in contact.</span>
             </p>
           )}
         </div>
@@ -1546,15 +1546,14 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
       ) : (
         <>
           <div className={cn("scroll-fade rounded-xl border", fillHeight ? "flex-1 min-h-0 overflow-auto" : "overflow-x-auto")}>
-            <p className="px-4 py-2 text-xs font-medium text-muted-foreground border-b bg-muted/30">Annual budget (USD) per category<RequiredMark /></p>
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className={cn("border-b", HEAD_BG)}>
                   <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 w-48 min-w-[180px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Budget categories</th>
-                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Total budgets</th>
+                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Total (USD)</th>
                   <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-left border-l min-w-[200px] w-72", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Description</th>
                   {years.map((y) => (
-                    <th key={y} style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>{y}</th>
+                    <th key={y} style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>{y}<RequiredMark /></th>
                   ))}
                 </tr>
               </thead>

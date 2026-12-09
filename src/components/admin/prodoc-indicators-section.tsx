@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -583,16 +583,23 @@ export function ProdocIndicatorsSection({
       ? `${shortName(uncovered[0])} has no indicator yet.`
       : `No indicator yet: ${uncovered.map(shortName).join(", ")}`;
 
+  // Shown at the top of the section, between the instruction box and the table.
+  const missingBox = missingHint && (
+    <div role="alert" className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+      <Hint label={uncovered.map((o) => o.label).join("\n")} multiline>
+        <p className="flex items-start gap-2">
+          <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
+          <span>{missingHint}</span>
+        </p>
+      </Hint>
+    </div>
+  );
+
   const addIndicatorFooter = (
     // The Add button is hidden while the draft row is open — one draft at a time, and
-    // the row has its own Save / Cancel. The missing-results hint stays visible.
-    (!creating || missingHint) && (
-      <div className="flex shrink-0 items-center justify-between gap-3">
-        {missingHint ? (
-          <Hint label={uncovered.map((o) => o.label).join("\n")} multiline>
-            <p className="min-w-0 text-xs text-crafd-yellow-900">{missingHint}</p>
-          </Hint>
-        ) : <span />}
+    // the row has its own Save / Cancel.
+    !creating && (
+      <div className="flex shrink-0 items-center justify-end gap-3">
         {!creating && (
           <div className="flex items-center gap-2 shrink-0">
             {/* Admin only: bring back a standard indicator that was removed from this project. */}
@@ -628,6 +635,7 @@ export function ProdocIndicatorsSection({
 
   return (
     <div className={"flex flex-col gap-4 " + (fillHeight ? "flex-1 min-h-0" : "")}>
+      {missingBox}
       {renderTable([...standardLines, ...customLines], addIndicatorFooter)}
     </div>
   );

@@ -42,12 +42,12 @@ export function FundingSummary({
   } else if (status === "over") {
     template = kindLabels.over;
     amount = formatUsd(Math.abs(diffCents!) / 100);
-    amountClass = "text-red-600";
+    amountClass = "text-red-900";
     statusVariant = "warn";
   } else {
     template = kindLabels.under;
     amount = formatUsd(diffCents! / 100);
-    amountClass = "text-green-700";
+    amountClass = "text-red-900";
     statusVariant = "warn";
   }
 
@@ -57,16 +57,17 @@ export function FundingSummary({
 
   return (
     <div
+      role={statusVariant === "warn" ? "alert" : undefined}
       className={cn(
-        "flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm font-medium",
+        "flex items-start gap-2 text-sm font-medium",
         statusVariant === "ok"
-          ? "border-green-200 bg-green-50 text-green-800"
+          ? "rounded-md border px-3 py-2.5 border-green-200 bg-green-50 text-green-800"
           : statusVariant === "warn"
-          ? "border-crafd-yellow-400 bg-crafd-yellow-100 text-crafd-grey-800"
-          : "border-border bg-muted/30 text-muted-foreground"
+          ? "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-900"
+          : "rounded-md border px-3 py-2.5 border-border bg-muted/30 text-muted-foreground"
       )}
     >
-      {statusVariant === "warn" && <AlertTriangle className="size-4 shrink-0 mt-0.5" />}
+      {statusVariant === "warn" && <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />}
       <span>
         {before}
         {amount != null && template.includes("{amount}") && (

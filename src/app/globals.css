@@ -455,6 +455,19 @@ body::-webkit-scrollbar {
   background: var(--muted, #f4f4f5);
   font-weight: 600;
 }
+/* Text starts at the same height in every cell of a row. */
+.rte-content th > :first-child,
+.rte-content td > :first-child,
+.rich-html th > :first-child,
+.rich-html td > :first-child {
+  margin-top: 0;
+}
+.rte-content th > :last-child,
+.rte-content td > :last-child,
+.rich-html th > :last-child,
+.rich-html td > :last-child {
+  margin-bottom: 0;
+}
 /* Rendered rich content in read views / print — same formatting, no height box. */
 .rich-html > :first-child {
   margin-top: 0;

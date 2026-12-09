@@ -38,6 +38,55 @@ function sanitizeDisplayHtml(html: string): string {
   return DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR });
 }
 
+// What survives a paste into the full editor: the editor's own formatting and nothing
+// else — no style / class / face / size / colour, no fonts, no spans.
+const PASTE_TAGS = ["p", "br", "b", "strong", "i", "em", "u", "ul", "ol", "li", "a", "table", "thead", "tbody", "tr", "th", "td"];
+const PASTE_ATTR = ["href", "target", "title", "colspan", "rowspan"];
+const BLOCK_SELECTOR = "p,div,ul,ol,table,h1,h2,h3,h4,h5,h6,blockquote,pre";
+
+/**
+ * Clean HTML pasted from Word, PowerPoint, Google Docs or a web page down to the
+ * editor's own formatting. Headings and other block wrappers become normal
+ * paragraphs (their text is kept); everything else unsupported is unwrapped, so
+ * text is never dropped. Browser-only (needs a DOM).
+ */
+export function sanitizePastedHtml(html: string): string {
+  if (typeof window === "undefined") return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const replaceTag = (el: Element, tag: string) => {
+    const next = doc.createElement(tag);
+    while (el.firstChild) next.appendChild(el.firstChild);
+    el.replaceWith(next);
+  };
+  // Google Docs wraps a whole paste in <b style="font-weight:normal">: that is not bold.
+  doc.body.querySelectorAll<HTMLElement>("b, strong").forEach((el) => {
+    if (/font-weight\s*:\s*(normal|400)/i.test(el.getAttribute("style") ?? "")) el.replaceWith(...Array.from(el.childNodes));
+  });
+  doc.body.querySelectorAll("h1,h2,h3,h4,h5,h6,blockquote,pre").forEach((el) => replaceTag(el, "p"));
+  // A <div> holding blocks is just a wrapper; one holding only text/inline content is a paragraph.
+  Array.from(doc.body.querySelectorAll("div")).reverse().forEach((el) => {
+    if (el.querySelector(BLOCK_SELECTOR)) el.replaceWith(...Array.from(el.childNodes));
+    else replaceTag(el, "p");
+  });
+  // Same shape as toolbar tables: the first row is the header (th), every other row's cells are td.
+  doc.body.querySelectorAll("table").forEach((table) => {
+    Array.from(table.rows).forEach((row, i) => {
+      const tag = i === 0 ? "th" : "td";
+      Array.from(row.cells).forEach((cell) => {
+        if (cell.nodeName.toLowerCase() === tag) return;
+        const next = doc.createElement(tag);
+        for (const a of ["colspan", "rowspan"]) {
+          const v = cell.getAttribute(a);
+          if (v) next.setAttribute(a, v);
+        }
+        while (cell.firstChild) next.appendChild(cell.firstChild);
+        cell.replaceWith(next);
+      });
+    });
+  });
+  return DOMPurify.sanitize(doc.body.innerHTML, { ALLOWED_TAGS: PASTE_TAGS, ALLOWED_ATTR: PASTE_ATTR });
+}
+
 /** True when a stored string is HTML produced by the editor (vs legacy plain text). */
 export function looksLikeHtml(value: string): boolean {
   return HTML_TAG.test(value);

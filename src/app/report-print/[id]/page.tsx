@@ -608,15 +608,17 @@ export default function ReportPrintPage() {
       >
         {/* ── Cover page ── (no footer on the first printed page; Overview starts on page 2) */}
         <div className="cover-page" style={{ position: "relative", borderTop: `6px solid ${BRAND}`, paddingTop: 22, marginBottom: 56, overflow: "hidden" }}>
-          <img
-            src="/images/crafd-symbol-black.svg"
-            alt=""
-            aria-hidden
-            style={{ position: "absolute", top: 8, right: 0, width: 150, height: "auto", opacity: 0.05, pointerEvents: "none" }}
-          />
           <div style={{ position: "relative", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 20 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.5, color: MUTED, fontWeight: 600, marginTop: 4 }}>
-              Complex Risk Analytics Fund (CRAF'd)
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <img
+                src="/images/crafd-symbol-black.svg"
+                alt=""
+                aria-hidden
+                style={{ height: 22, width: "auto", opacity: 0.45, flexShrink: 0 }}
+              />
+              <div style={{ fontSize: 11, letterSpacing: 1.5, color: MUTED, fontWeight: 600 }}>
+                Complex Risk Analytics Fund (CRAF'd)
+              </div>
             </div>
             {orgLogo && (
               <img

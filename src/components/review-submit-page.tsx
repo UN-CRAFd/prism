@@ -89,6 +89,10 @@ function Card({ icon: Icon, title, action, children, className }: {
   );
 }
 
+// "Action needed before submitting" buttons: light red, so what still blocks
+// submission stands out from the page's yellow brand accents.
+const ACTION_BUTTON = "h-7 px-2.5 text-xs border-red-300 bg-red-50 text-crafd-grey-900 hover:bg-red-100 hover:text-crafd-grey-900 hover:border-red-400";
+
 export function ReviewSubmitPage({
   documentKind = "prodoc", incomplete, overBudgetItem, issues = [], checking = false, onGoTo,
   agreed, onAgreedChange, agreementEditable,
@@ -117,7 +121,7 @@ export function ReviewSubmitPage({
       key={overBudgetItem.value}
       variant="outline"
       size="sm"
-      className="h-7 px-2.5 text-xs border-crafd-yellow-600 bg-crafd-yellow-300 hover:bg-crafd-yellow-400"
+      className={ACTION_BUTTON}
       onClick={() => onGoTo(overBudgetItem.value)}
       title={`${t.goTo}: ${overBudgetItem.label} (${t.overBudget})`}
     >
@@ -165,7 +169,7 @@ export function ReviewSubmitPage({
                         key={s.value}
                         variant="outline"
                         size="sm"
-                        className="h-7 px-2.5 text-xs border-crafd-yellow-600 bg-crafd-yellow-300 hover:bg-crafd-yellow-400"
+                        className={ACTION_BUTTON}
                         onClick={() => onGoTo(s.value)}
                         title={`${t.goTo}: ${s.label}${s.count || s.overspent
                           ? ` (${[s.count ? t.toComplete.replace("{count}", String(s.count)) : "", s.overspent ? t.overBudget : ""].filter(Boolean).join(", ")})`

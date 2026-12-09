@@ -108,7 +108,7 @@ function parseAmount(s: string): number | null {
 // few cells where "nothing" is meaningful (an extension year has no approved budget).
 function Num({ value, kind = "plain", blank }: { value: number | null; kind?: "plain" | "approved" | "diff" | "strong"; blank?: string }) {
   const cls =
-    kind === "approved" ? "text-muted-foreground" :
+    kind === "approved" ? "text-muted-foreground font-normal" :
     kind === "diff" ? (num(value) < 0 ? "text-red-600" : num(value) > 0 ? "text-green-700" : "text-muted-foreground") :
     kind === "strong" ? "font-semibold" : "";
   return <span className={cn("tabular-nums", cls)}>{value === null && blank !== undefined ? blank : formatAmount(num(value))}</span>;
@@ -1005,7 +1005,7 @@ export function ExpenditurePartnerEditor({
                         <WordCounter value={edits[c.id]?.comment} limitKey="expenditure_entries.comment" />
                       </td>
                     ) : null}
-                    <td className="px-2 py-2 text-right border-l border-t"><Num value={approvedT} kind="strong" /></td>
+                    <td className="px-2 py-2 text-right border-l border-t"><Num value={approvedT} kind="approved" /></td>
                     <td className="px-1 py-1 text-right border-t bg-crafd-yellow/10">
                       <AmountInput
                         value={edits[c.id]?.exp ?? ""}
@@ -1018,7 +1018,7 @@ export function ExpenditurePartnerEditor({
                 ) : (
                   <>
                 {/* Totals render bold in the default (black) text colour — review feedback. */}
-                <td style={L.fz("app")} className="px-2 py-2 text-right border-t bg-card"><Num value={approvedT} kind="strong" /></td>
+                <td style={L.fz("app")} className="px-2 py-2 text-right border-t bg-card"><Num value={approvedT} kind="approved" /></td>
                 <td style={L.fz("exp")} className="px-2 py-2 text-right border-t bg-card"><Num value={expT} kind="strong" /></td>
                 <td style={L.fz("diff")} className={cn("px-2 py-2 text-right border-t bg-card", !showProposed && "border-r")}><Num value={approvedT - expT} kind="diff" /></td>
                 {showProposed && (

@@ -49,7 +49,7 @@ function ifz(key: keyof typeof ICOL, z = 20): CSSProperties {
 // Baseline / target reference value (the year isn't shown at reporting stage).
 function RefValue({ value }: { value: string | null }) {
   if (!value) return <span className="text-muted-foreground/40">—</span>;
-  return <>{value}</>;
+  return <span className="text-muted-foreground">{value}</span>;
 }
 
 export interface IndicatorsSectionProps {

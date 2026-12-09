@@ -189,7 +189,7 @@ export default function PartnerContactsPage() {
               <Field label="Name" required>
                 <Input value={name} className={cn(showErrors && !name.trim() && ERR_INPUT)} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
               </Field>
-              <Field label="Organisation" required>
+              <Field label="Organization" required>
                 <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
               </Field>
               <Field label="Job title" required>

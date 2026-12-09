@@ -213,7 +213,7 @@
   },
   "transferPartnerType": {
     "label": "Transfer partner type",
-    "description": "Type of receiving organisation in the Transfers to Implementing Partners section.",
+    "description": "Type of receiving organization in the Transfers to Implementing Partners section.",
     "kind": "flat",
     "items": [
       { "value": "United Nations Entities", "label": "United Nations Entities" },

@@ -48,7 +48,7 @@ export function OrgMultiFilter({
         onClick={() => setOpen((v) => !v)}
         className="flex h-8 items-center gap-2 rounded-md border border-crafd-grey-400 bg-white px-2 text-sm text-black cursor-pointer"
       >
-        {value.length > 0 ? `Organisations (${value.length})` : "Organisations"}
+        {value.length > 0 ? `Organizations (${value.length})` : "Organizations"}
         <ChevronsUpDown className="size-4 text-crafd-grey-600" />
       </button>
       {open && (
@@ -58,7 +58,7 @@ export function OrgMultiFilter({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search organisations"
+              placeholder="Search organizations"
               className="h-8 w-full rounded border border-crafd-grey-200 px-2 text-sm outline-none focus:border-crafd-grey-400"
             />
             {value.length > 0 && (

@@ -238,7 +238,7 @@ export default function ContactsPage() {
       </PageHeader>
 
       <FilterBar>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search contacts by name, organisation, job title, email, or partner." />
+        <SearchInput value={search} onChange={setSearch} placeholder="Search contacts by name, organization, job title, email, or partner." />
       </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6">
@@ -270,7 +270,7 @@ export default function ContactsPage() {
               <Field label="Name" required>
                 <Input value={name} className={cn(showErrors && !name.trim() && ERR_INPUT)} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
               </Field>
-              <Field label="Organisation" required>
+              <Field label="Organization" required>
                 <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
               </Field>
               <Field label="Job title" required>
@@ -359,7 +359,7 @@ export default function ContactsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[16%]">Name</TableHead>
-                  <TableHead className="w-[18%]">Organisation</TableHead>
+                  <TableHead className="w-[18%]">Organization</TableHead>
                   <TableHead className="w-[16%]">Job title</TableHead>
                   <TableHead className="w-[18%]">Email</TableHead>
                   <TableHead className="w-[24%]">Projects</TableHead>

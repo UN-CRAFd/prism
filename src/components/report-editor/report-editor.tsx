@@ -217,6 +217,17 @@ export function ReportEditor({
   const showComplementary = dataType === "update"
     ? (activeUpdate?.unlocked_sections ?? []).includes("complementary")
     : !isSectionHidden(variant ?? "annual", "complementary");
+  // Tab instruction text. Until the report has loaded, it comes from the server-provided first
+  // paint (same string on server and client); afterwards from the live labels, switched to the variant.
+  const instructionText = (key: string): string | null | undefined =>
+    !selectedReport && firstPaint
+      ? firstPaint.tabInstructions[key]
+      : (labels.tabInstructions as Record<string, unknown>)[key] as string | undefined;
+  // One info Notice for a Funding & Expenditure part, from that part's own instruction.
+  const partInstruction = (key: string) => {
+    const t = instructionText(key);
+    return typeof t === "string" && t.trim() !== "" ? <Notice variant="info">{formatInstruction(t)}</Notice> : null;
+  };
   const showBudget = dataType !== "update" || (activeUpdate?.unlocked_sections ?? []).includes("expenditure");
 
   // Keep-alive: each section mounts once and is hidden via the `hidden` attribute
@@ -1014,27 +1025,8 @@ export function ReportEditor({
         )}
 
         {/* Tab instructions — always shown, below the view-only banner when there is one */}
-        {params.section !== "overview" && params.section !== "testimonials" && !notFound && (() => {
-          // Funding & Expenditure: one Notice with the Budget, Transfers and Complementary Funding
-          // texts as separate paragraphs (Transfers / Complementary only when shown).
-          // Until the report has loaded, the texts come from the server-provided first paint (same
-          // string on server and client); afterwards from the live labels, switched to the variant.
-          const instructionText = (key: string): string | null | undefined =>
-            !selectedReport && firstPaint
-              ? firstPaint.tabInstructions[key]
-              : (labels.tabInstructions as Record<string, unknown>)[key] as string | undefined;
-          if (params.section === "expenditure") {
-            const texts = [
-              instructionText("expenditure"),
-              showTransfers ? instructionText("transfers") : null,
-              showComplementary ? instructionText("complementary") : null,
-            ].filter((t): t is string => typeof t === "string" && t.trim() !== "");
-            return texts.length > 0 ? (
-              <Notice variant="info" className="mb-4">
-                {texts.map((t, i) => <p key={i} className={i > 0 ? "mt-3" : undefined}>{formatInstruction(t)}</p>)}
-              </Notice>
-            ) : null;
-          }
+        {/* Funding & Expenditure and Testimonials show each part's own instruction under its heading. */}
+        {params.section !== "overview" && params.section !== "testimonials" && params.section !== "expenditure" && !notFound && (() => {
           // A final report asks a different risk question (did it occur? what did you do?),
           // so it has its own instruction.
           const instructionVariant = selectedReport ? variant : (firstPaint?.variant ?? null);
@@ -1250,6 +1242,7 @@ export function ReportEditor({
                 {showBudget && (
                   <div className="space-y-4">
                     <h3 className="t-heading-editor">{labels.sections.expenditure}</h3>
+                    {partInstruction("expenditure")}
                     <ExpenditurePartnerEditor
                       reportId={reportId}
                       onSaveStateChange={handleChildSaveStateChange}
@@ -1263,6 +1256,7 @@ export function ReportEditor({
                 {showTransfers && (
                   <div className="mt-10 space-y-4">
                     <h3 className="t-heading-editor">{labels.sections.transfers}</h3>
+                    {partInstruction("transfers")}
                     <ContributorMatrix
                       reportId={reportId}
                       projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}
@@ -1278,6 +1272,7 @@ export function ReportEditor({
                 {showComplementary && (
                   <div className="mt-10 space-y-4">
                     <h3 className="t-heading-editor">{labels.sections.complementary}</h3>
+                    {partInstruction("complementary")}
                     <ContributorMatrix
                       reportId={reportId}
                       projectId={reports.find((r) => r.id === reportId)?.project_id ?? null}

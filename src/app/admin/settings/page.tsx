@@ -280,8 +280,7 @@ export default function AdminSettingsPage() {
                 <p>
                   Override the wording shown in the {filter === "general" ? "platform" : filterName.toLowerCase()} (field names,
                   headings, instructions, placeholders). Changes apply from the next page load. Leave a field untouched to
-                  keep the default. Use <span className="font-medium">Reset</span> to restore a single default or{" "}
-                  <span className="font-medium">Reset all</span> to restore every default listed here.
+                  keep the default. Use <span className="font-medium">Reset</span> to restore a single default.
                 </p>
               }
             >
@@ -300,8 +299,7 @@ export default function AdminSettingsPage() {
                 <p>
                   Add, edit, reorder, or remove the choices in the dropdowns. Fixed scales can only be renamed. Changes
                   apply from the next page load. Renaming an option does not change values already saved on existing
-                  records. Use <span className="font-medium">Reset to default</span> on a dropdown or{" "}
-                  <span className="font-medium">Reset all</span> to restore every default listed here.
+                  records. Use <span className="font-medium">Reset to default</span> on a dropdown to restore its defaults.
                 </p>
               }
             >

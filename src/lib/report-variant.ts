@@ -50,7 +50,7 @@ export function variantSettingKey(baseKey: string, variant: ReportVariant): stri
 /** Label keys used by only some report types. The labels editor hides them (list, search, group
  *  counts, "Also found in") when editing a type that is not listed. Keys not listed apply to all. */
 export const VARIANT_ONLY_LABEL_KEYS: Record<string, ReportVariant[]> = {
-  // Final reports only: "Did this risk occur?" instead of an updated assessment.
+  // Final reports only: "During the project, this risk… occurred / did not occur".
   "tabInstructions.riskFinal": ["final"],
   "workplanHelp.notCompletedPlaceholder": ["final"],   // only the final report's "Not completed" status
   "indicators.statuses.achieved": ["final"],            // final reports ask only: target achieved / not
@@ -67,7 +67,6 @@ export const VARIANT_ONLY_LABEL_KEYS: Record<string, ReportVariant[]> = {
   "indicators.statuses.on_track": ["annual", "update"],        // progress statuses (not offered in final reports)
   "indicators.statuses.off_track": ["annual", "update"],
   "indicators.statuses.ahead_of_schedule": ["annual", "update"],
-  "risk.lastReport": ["annual", "update"],
   "risk.newMitigationPlaceholder": ["annual", "update"],
   "risk.changedMitigationPlaceholder": ["annual", "update"],
   "risk.happenedMitigationPlaceholder": ["annual", "update"],

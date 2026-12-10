@@ -1174,6 +1174,7 @@
     "labelsSaveFailed": "Failed to save labels",
     "labelsReadFailed": "Could not read the stored labels; nothing was saved.",
     "alsoFoundIn": "Also found in:",
+    "alsoApplyTo": "Also apply to:",
     "noLabelsMatch": "No labels match “{search}”.",
     "listOnePerLine": "list (one per line)",
     "formattingHint": "Use **bold** and [link text](https://…) for formatting."

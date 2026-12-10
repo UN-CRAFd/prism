@@ -271,6 +271,16 @@ export function entriesFor(filter: SettingsFilter, pick?: { kind?: SettingKind; 
   );
 }
 
+/** The OTHER report copies (Annual / Final / Project update) that have their own entry for the same
+ *  label key: where "Also apply to" can copy an edit. Only for Wording-block labels; Project-document-only,
+ *  D2 and General keys have a single entry (none). VARIANT_ONLY_LABEL_KEYS is already reflected in the entries. */
+export function copyTargets(entry: SettingEntry): SettingEntry[] {
+  if (entry.kind !== "label" || entry.block !== "wording" || entry.hidden) return [];
+  return SETTING_ENTRIES.filter(
+    (e) => e.kind === "label" && e.block === "wording" && !e.hidden && e.key === entry.key && e.storage !== entry.storage
+  );
+}
+
 /** The other filters that show the very same stored value ("Also changes: …"). */
 export function alsoChanges(entry: SettingEntry, filter: SettingsFilter): SettingsFilter[] {
   return entry.filters.filter((f) => f !== filter);

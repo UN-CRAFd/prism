@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import labels, { baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, type LabelLeaf } from "@/lib/labels";
 import {
-  SETTINGS_FILTERS, alsoChanges, entriesFor, groupTitle,
+  SETTINGS_FILTERS, alsoChanges, copyTargets, entriesFor, filterLabel, groupTitle,
   type SettingEntry, type SettingsFilter, type StorageCopy,
 } from "@/lib/settings-scope";
 import { patchLeaves } from "@/components/admin/settings-scope";
@@ -94,8 +94,17 @@ export function LabelsEditor({
   const unsavedPaths = useMemo(() => leaves.filter((l) => values[l.path] !== savedValues[l.path]).map((l) => l.path), [leaves, values, savedValues]);
   const modifiedCount = useMemo(() => leaves.reduce((n, l) => (values[l.path] !== l.base ? n + 1 : n), 0), [leaves, values]);
 
-  const latest = useRef({ values, unsavedPaths });
-  latest.current = { values, unsavedPaths };
+  // "Also apply to": per edited label, the other report copies to copy the new text into on save.
+  const [applyTo, setApplyTo] = useState<Record<string, StorageCopy[]>>({});
+  const toggleApply = (path: string, copy: StorageCopy, on: boolean) =>
+    setApplyTo((prev) => {
+      const cur = prev[path] ?? [];
+      return { ...prev, [path]: on ? [...cur.filter((c) => c !== copy), copy] : cur.filter((c) => c !== copy) };
+    });
+  const unsavedSet = useMemo(() => new Set(unsavedPaths), [unsavedPaths]);
+
+  const latest = useRef({ values, unsavedPaths, applyTo });
+  latest.current = { values, unsavedPaths, applyTo };
   useEffect(() => { report(editorId, unsavedPaths.length, modifiedCount); }, [report, editorId, unsavedPaths.length, modifiedCount]);
 
   useEffect(() => {
@@ -111,6 +120,21 @@ export function LabelsEditor({
           changes[path] = val === leaf.base ? undefined : leaf.kind === "array" ? toArray(val) : val;
           changesByStore.set(entry.storage, changes);
         }
+        // Copy each edited text ONCE into the ticked report copies (this key only). A direct edit of the
+        // same key in that copy, made in this same save, wins over the copied value.
+        for (const path of latest.current.unsavedPaths) {
+          const leaf = LEAF_BY_PATH.get(path);
+          const entry = entryByPath.get(path);
+          if (!leaf || !entry) continue;
+          const val = latest.current.values[path];
+          for (const target of copyTargets(entry)) {
+            if (!(latest.current.applyTo[path] ?? []).includes(target.storage)) continue;
+            const changes = changesByStore.get(target.storage) ?? {};
+            if (path in changes) continue;
+            changes[path] = val === leaf.base ? undefined : leaf.kind === "array" ? toArray(val) : val;
+            changesByStore.set(target.storage, changes);
+          }
+        }
         if (changesByStore.size === 0) return {};
         try {
           // Read every store first, so a failed read saves nothing.
@@ -125,6 +149,7 @@ export function LabelsEditor({
             if (!res.ok) return { error: (data as { error?: string })?.error ?? labels.adminUiSettings.labelsSaveFailed };
           }
           setSavedValues(latest.current.values);
+          setApplyTo({});
           const reload = next.some(([store]) => store === "annual");
           // A report type's own copy only affects that report type's form: register it on the client.
           if (!reload) for (const [store, overrides] of next) registerLabelVariantOverrides(store, overrides);
@@ -289,6 +314,23 @@ export function LabelsEditor({
                             <Input value={val} onChange={(e) => setValue(leaf.path, e.target.value)} className="text-sm" />
                           )}
                           {!group.startsWith("scale.") && alsoChanges(leaf.entry, filter).length > 0 && <p className="mt-1">{badge(leaf.entry)}</p>}
+                          {!group.startsWith("scale.") && unsavedSet.has(leaf.path) && copyTargets(leaf.entry).length > 0 && (
+                            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                              <span className="text-muted-foreground">{labels.adminUiSettings.alsoApplyTo}</span>
+                              {copyTargets(leaf.entry).map((t) => (
+                                <label key={t.storage} className="inline-flex items-center gap-1.5">
+                                  <input
+                                    type="checkbox"
+                                    className="accent-crafd-yellow size-4"
+                                    checked={(applyTo[leaf.path] ?? []).includes(t.storage)}
+                                    onChange={(e) => toggleApply(leaf.path, t.storage, e.target.checked)}
+                                  />
+                                  {filterLabel(t.storage)}
+                                  <AlsoChanges filters={alsoChanges(t, t.filters[0])} />
+                                </label>
+                              ))}
+                            </div>
+                          )}
                           {leaf.path.startsWith("tabInstructions.") && (
                             <p className="mt-1 text-xs text-muted-foreground">{labels.adminUiSettings.formattingHint}</p>
                           )}

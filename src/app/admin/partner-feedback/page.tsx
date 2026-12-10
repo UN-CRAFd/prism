@@ -20,6 +20,7 @@ interface FeedbackEntry {
   seen_at: string | null;
   ease_rating: number | null;
   satisfaction_rating: number | null;
+  comparison_rating: number | null;
   what_was_easy: string | null;
   what_was_hard: string | null;
   suggestions: string | null;
@@ -108,16 +109,17 @@ export default function PartnerFeedbackPage() {
     return { n: v.length, mean: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, text: v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "–" };
   };
   const easeAvg = average((e) => e.ease_rating);
+  const comparisonAvg = average((e) => e.comparison_rating);
   const satAvg = average((e) => e.satisfaction_rating);
 
   // Client-side CSV of the rows currently shown. UTF-8 BOM so Excel reads accents correctly.
   function downloadCsv() {
-    const header = ["Date", "Organization", "Document", "Ease (1–5)", "Satisfaction (1–5)", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
+    const header = ["Date", "Organization", "Document", "Ease (1–5)", "Comparison (1–5)", "Satisfaction (1–5)", "What worked well?", "What was difficult or unclear?", "What would you improve?", "Reviewed"];
     const lines = [
       header.map(csvField).join(","),
       ...shown.map((f) => [
         formatDateTime(f.created_at), shortName(f.partner_short_name), documentLabel(f),
-        f.ease_rating?.toString(), f.satisfaction_rating?.toString(), f.what_was_easy, f.what_was_hard, f.suggestions,
+        f.ease_rating?.toString(), f.comparison_rating?.toString(), f.satisfaction_rating?.toString(), f.what_was_easy, f.what_was_hard, f.suggestions,
         f.seen_at ? formatDate(new Date(f.seen_at)) : "",
       ].map(csvField).join(",")),
     ];
@@ -234,7 +236,7 @@ export default function PartnerFeedbackPage() {
               </Button>
             </div>
             <div className="mb-4 flex gap-3">
-              {[{ label: "Average ease", avg: easeAvg }, { label: "Average satisfaction", avg: satAvg }].map(({ label, avg }) => {
+              {[{ label: "Average ease", avg: easeAvg }, { label: "Average comparison", avg: comparisonAvg }, { label: "Average satisfaction", avg: satAvg }].map(({ label, avg }) => {
                 const c = avg.mean !== null ? FEEDBACK_RATING_COLORS[Math.min(5, Math.max(1, Math.round(avg.mean)))] : null;
                 return (
                 <div key={label} className={cn("w-56 rounded-lg border px-4 py-3", c ? `border-l-4 ${c.bg} ${c.borderLeft}` : "bg-white")}>
@@ -314,7 +316,7 @@ export default function PartnerFeedbackPage() {
                 </div>
 
                 <div className="mt-3 space-y-3">
-                  {([["Ease:", f.ease_rating], ["Satisfaction:", f.satisfaction_rating]] as const)
+                  {([["Ease:", f.ease_rating], ["Comparison:", f.comparison_rating], ["Satisfaction:", f.satisfaction_rating]] as const)
                     .filter(([, n]) => n != null)
                     .map(([label, n]) => (
                       <div key={label} className="flex items-baseline gap-1.5">

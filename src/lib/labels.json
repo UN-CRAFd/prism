@@ -348,6 +348,8 @@
     "feedbackHeading": "Feedback",
     "feedbackText": "Tell us what worked and what could be easier. Your feedback goes to the CRAF'd team.",
     "feedbackButton": "Give feedback",
+    "feedbackComparisonQuestion": "Compared with how you reported to CRAF'd before, how was reporting in PRISM?",
+    "feedbackComparisonScale": ["Much harder", "Harder", "About the same", "Easier", "Much easier"],
     "toComplete": "{count} to complete",
     "overBudget": "Over budget"
   },

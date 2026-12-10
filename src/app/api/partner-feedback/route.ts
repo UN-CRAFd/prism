@@ -7,16 +7,17 @@ import { parseBody, invalidJson, badRequest, notFound, toIntId } from "@/lib/htt
 // Partner feedback about PRISM itself. Storage: db/add-partner-feedback.sql.
 //
 // A partner fills in a short form: a required 1–5 ease-of-use rating, an optional
-// 1–5 satisfaction rating and three optional text answers (what was easy, what was
+// 1–5 comparison rating (reporting in PRISM vs. before), an optional 1–5 satisfaction
+// rating and three optional text answers (what was easy, what was
 // hard, suggestions). No name is collected (submitter_name stays NULL). Storage of
-// the ratings: db/add-feedback-ratings.sql. The feedback belongs to the partner organisation of the session (never taken from the body) and may point
+// the ratings: db/add-feedback-ratings.sql and db/add-feedback-comparison.sql. The feedback belongs to the partner organisation of the session (never taken from the body) and may point
 // at the document the form was opened from; it is allowed on locked documents.
 //
 // CRAF'd reads it on the admin side. `seen_at` is NULL until an admin explicitly marks the
 // entry as reviewed (nothing sets it automatically) and drives the "New partner feedback"
 // count and queue rows on the admin Home.
 //
-// POST   { reportId?, easeRating, satisfactionRating?, whatWasEasy?, whatWasHard?, suggestions?, pagePath? }
+// POST   { reportId?, easeRating, comparisonRating?, satisfactionRating?, whatWasEasy?, whatWasHard?, suggestions?, pagePath? }
 //                                      → { id }                 (partners only)
 // GET                                  → every row, newest first  (admin)
 // GET    ?count=unseen                 → { unseen }               (admin; entries not yet reviewed)
@@ -49,6 +50,11 @@ export async function POST(req: NextRequest) {
 
   const easeRating = rating(body.easeRating);
   if (easeRating === null) return badRequest("Please answer how easy the platform was to use");
+  const hasComparison = body.comparisonRating !== undefined && body.comparisonRating !== null;
+  const comparisonRating = hasComparison ? rating(body.comparisonRating) : null;
+  if (hasComparison && comparisonRating === null) {
+    return badRequest("Comparison rating must be a whole number from 1 to 5");
+  }
   const hasSatisfaction = body.satisfactionRating !== undefined && body.satisfactionRating !== null;
   const satisfactionRating = hasSatisfaction ? rating(body.satisfactionRating) : null;
   if (hasSatisfaction && satisfactionRating === null) {
@@ -88,10 +94,10 @@ export async function POST(req: NextRequest) {
     const rows = await query<{ id: number }>(
       `INSERT INTO reporting_platform.partner_feedback
          (partner_id, report_id, submitter_name, what_was_easy, what_was_hard, suggestions, page_path,
-          ease_rating, satisfaction_rating)
-       VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8)
+          ease_rating, satisfaction_rating, comparison_rating)
+       VALUES ($1, $2, NULL, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id`,
-      [partnerId, reportId, whatWasEasy, whatWasHard, suggestions, pagePath, easeRating, satisfactionRating]
+      [partnerId, reportId, whatWasEasy, whatWasHard, suggestions, pagePath, easeRating, satisfactionRating, comparisonRating]
     );
     return NextResponse.json({ id: rows[0].id }, { status: 201 });
   } catch (err) {
@@ -118,7 +124,7 @@ export async function GET(req: NextRequest) {
     const rows = await query(
       `SELECT f.id, f.created_at, f.seen_at, f.submitter_name,
               f.what_was_easy, f.what_was_hard, f.suggestions,
-              f.ease_rating, f.satisfaction_rating,
+              f.ease_rating, f.satisfaction_rating, f.comparison_rating,
               f.page_path, f.report_id,
               p.short_name   AS partner_short_name,
               p.long_name    AS partner_long_name,

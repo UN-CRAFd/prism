@@ -32,7 +32,6 @@ import {
   ListChecks,
   ShieldCheck,
   ShieldAlert,
-  Lightbulb,
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -100,7 +99,7 @@ const adminNavGroups: { heading?: string; items: AdminNavItem[] }[] = [
       { href: "/admin/reports", label: "Project Reports", icon: ClipboardList, also: ["/admin/report-editor"] },
       { href: "/admin/project-updates", label: "Project Updates", icon: FilePen, also: ["/admin/project-update-editor"] },
       { href: "/admin/comments", label: "Comments", icon: MessageSquare },
-      { href: "/admin/partner-feedback", label: "Partner Feedback", icon: Lightbulb },
+      { href: "/admin/partner-feedback", label: "Partner Feedback", icon: Sparkles },
       { href: "/admin/hact-recommendations", label: "HACT Recommendations", icon: ShieldCheck },
     ],
   },

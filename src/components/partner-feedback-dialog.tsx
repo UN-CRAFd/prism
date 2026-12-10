@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { wordCount } from "@/lib/word-count";
 import { WordCountDisplay } from "@/components/ui/word-counter";
+import labels from "@/lib/labels";
 
 // 150 words per question. Uses WordCountDisplay (the shared look of WordCounter); WordCounter
 // itself reads its limit from the lib/limits.ts registry, which has no feedback key, so the
@@ -25,12 +26,14 @@ const BOX = "field-sizing-fixed h-14 max-h-none min-h-0 resize-none overflow-y-a
 
 // Five buttons 1–5 in a row with an end label under the first and last. Clicking the
 // selected button again clears it.
-function RatingControl({ value, onChange, lowLabel, highLabel, labelledBy }: {
+function RatingControl({ value, onChange, lowLabel, highLabel, labelledBy, buttonLabels }: {
   value: number | null;
   onChange: (v: number | null) => void;
   lowLabel: string;
   highLabel: string;
   labelledBy: string;
+  /** Optional name for each of the five buttons (screen readers / hover). */
+  buttonLabels?: readonly string[];
 }) {
   return (
     <div role="group" aria-labelledby={labelledBy}>
@@ -40,6 +43,8 @@ function RatingControl({ value, onChange, lowLabel, highLabel, labelledBy }: {
             key={n}
             type="button"
             aria-pressed={value === n}
+            aria-label={buttonLabels?.[n - 1] ? `${n} – ${buttonLabels[n - 1]}` : undefined}
+            title={buttonLabels?.[n - 1]}
             onClick={() => onChange(value === n ? null : n)}
             className={cn(
               "h-8 w-full rounded-md border text-sm font-medium text-black transition-colors cursor-pointer",
@@ -85,6 +90,7 @@ export function PartnerFeedbackForm({
   disabled?: boolean;
 }) {
   const [ease, setEase] = useState<number | null>(null);
+  const [comparison, setComparison] = useState<number | null>(null);
   const [satisfaction, setSatisfaction] = useState<number | null>(null);
   const [easy, setEasy] = useState("");
   const [hard, setHard] = useState("");
@@ -93,7 +99,7 @@ export function PartnerFeedbackForm({
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isEmpty = ease === null && satisfaction === null && !easy.trim() && !hard.trim() && !suggest.trim();
+  const isEmpty = ease === null && comparison === null && satisfaction === null && !easy.trim() && !hard.trim() && !suggest.trim();
   const anyOver = [easy, hard, suggest].some((v) => wordCount(v) > MAX_WORDS);
   const canSend = !disabled && !sending && !anyOver && ease !== null;
 
@@ -110,6 +116,7 @@ export function PartnerFeedbackForm({
         body: JSON.stringify({
           reportId,
           easeRating: ease,
+          comparisonRating: comparison,
           satisfactionRating: satisfaction,
           whatWasEasy: easy,
           whatWasHard: hard,
@@ -130,7 +137,7 @@ export function PartnerFeedbackForm({
   }
 
   function reset() {
-    setEase(null); setSatisfaction(null); setEasy(""); setHard(""); setSuggest(""); setSent(false); setError(null);
+    setEase(null); setComparison(null); setSatisfaction(null); setEasy(""); setHard(""); setSuggest(""); setSent(false); setError(null);
   }
 
   const rows = 2;
@@ -164,6 +171,17 @@ export function PartnerFeedbackForm({
       <div className="space-y-1">
         <p id={id("ease-label")} className="text-sm font-medium">How easy was the platform to use?<RequiredMark /></p>
         <RatingControl value={ease} onChange={setEase} lowLabel="Very difficult" highLabel="Very easy" labelledBy={id("ease-label")} />
+      </div>
+      <div className="space-y-1">
+        <p id={id("cmp-label")} className="text-sm font-medium">{labels.reviewPage.feedbackComparisonQuestion}</p>
+        <RatingControl
+          value={comparison}
+          onChange={setComparison}
+          lowLabel={labels.reviewPage.feedbackComparisonScale[0]}
+          highLabel={labels.reviewPage.feedbackComparisonScale[4]}
+          labelledBy={id("cmp-label")}
+          buttonLabels={labels.reviewPage.feedbackComparisonScale}
+        />
       </div>
       <div className="space-y-1">
         <Label htmlFor={id("easy")}>What worked well?</Label>

@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { cn, formatGreetingDate, shortName, LINK_CLASS } from "@/lib/utils";
 import labels from "@/lib/labels";
-import { ChevronDown, ChevronRight, Clock } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
 import { buildPartnerProjects } from "@/lib/partner-projects";
 import type { FeedbackComment, PartnerProject, UpdateDoc } from "@/lib/partner-projects";
@@ -273,16 +273,6 @@ function ProjectBox({
                 )}
                 {orderedActions.map((action) => (
                   <ActionRow key={action.href} action={action} />
-                ))}
-                {/* Documents with CRAF'd: muted rows after the action rows, no button. */}
-                {project.underReview.map((name) => (
-                  <div key={name} className="px-4 py-3">
-                    <p className="text-sm font-medium text-muted-foreground">{name}</p>
-                    <p className="flex items-center gap-1.5 text-xs mt-0.5 text-muted-foreground">
-                      <Clock className="size-3 shrink-0" />
-                      {h.withCrafdRow}
-                    </p>
-                  </div>
                 ))}
               </div>
             </div>

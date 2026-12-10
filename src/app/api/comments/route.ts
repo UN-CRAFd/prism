@@ -4,12 +4,29 @@ import { requireSession, requireAdmin, guardReport, guardRow, editorProjectIds }
 import { logger } from "@/lib/logger";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { looksLikeHtml } from "@/lib/richtext";
+import { isPartnerEditable } from "@/lib/report-status";
 
 // Bodies may carry the editor's rich text (bold / italic / underline / links), so
 // HTML is sanitised on the way in, exactly like narratives. Plain-text bodies —
 // which every renderer escapes itself — are stored untouched.
 function cleanBody(raw: string): string {
   return looksLikeHtml(raw) ? (sanitizeRichText(raw) ?? "").trim() : raw;
+}
+
+// Partners may reply, mark as addressed, or edit/delete their replies only while the document is
+// editable for them (the same isPartnerEditable check as the editors' view-only banner). While it is
+// with CRAF'd or finished they see no comments at all (GET returns nothing) and cannot act
+// (403). Returns a 403, or null to proceed.
+async function partnerLockedResponse(reportId: number | string): Promise<NextResponse | null> {
+  const rows = await query(
+    `SELECT status FROM reporting_platform.reports WHERE id = $1`,
+    [reportId]
+  ) as { status: string | null }[];
+  if (rows.length && isPartnerEditable(rows[0].status)) return null;
+  return NextResponse.json(
+    { error: "This document is with CRAF'd. You can reply once it's sent back to you." },
+    { status: 403 }
+  );
 }
 
 // Comments on report items (polymorphic — see migrations/032).
@@ -128,6 +145,11 @@ export async function GET(req: NextRequest) {
   if (reportId) {
     const gate = await guardReport(session, reportId);
     if (gate) return gate;
+    // Not editable for the partner: no comments.
+    if (session.role !== "admin") {
+      const st = await query(`SELECT status FROM reporting_platform.reports WHERE id = $1`, [reportId]) as { status: string | null }[];
+      if (!st.length || !isPartnerEditable(st[0].status)) return NextResponse.json([]);
+    }
   }
   if (partnerShortName && session.role !== "admin" &&
       session.org?.toLowerCase() !== partnerShortName.toLowerCase()) {
@@ -201,7 +223,7 @@ export async function GET(req: NextRequest) {
       const rows = await query(
         `SELECT c.id, c.report_id, c.section, c.item_id, c.body, c.resolved, c.partner_addressed, c.created_at,
                 c.parent_id, c.author, c.author_role,
-                r.year, r.report_type, r.data_type,
+                r.year, r.report_type, r.data_type, r.status AS doc_status,
                 p.id   AS project_id,
                 p.project_title,
                 p.short_name AS project_short_name
@@ -215,7 +237,12 @@ export async function GET(req: NextRequest) {
           ORDER BY c.partner_addressed ASC, c.created_at DESC`,
         queryValues
       );
-      return NextResponse.json(await withItemLabels(rows as CommentRow[]));
+      // A partner's feed (home tiles, to-do counts) leaves out documents that are not editable for
+      // them. An admin viewing a partner's feed is unchanged.
+      const visible = (rows as (CommentRow & { doc_status: string | null })[])
+        .filter((r) => session.role === "admin" || isPartnerEditable(r.doc_status))
+        .map(({ doc_status: _doc, ...rest }) => rest as CommentRow);
+      return NextResponse.json(await withItemLabels(visible));
     }
 
     return NextResponse.json({ error: "reportId or partnerShortName is required" }, { status: 400 });
@@ -245,6 +272,10 @@ export async function POST(req: NextRequest) {
 
   if (session.role !== "admin" && parentId == null) {
     return NextResponse.json({ error: "Partners may only reply to existing comments" }, { status: 403 });
+  }
+  if (session.role !== "admin") {
+    const locked = await partnerLockedResponse(reportId);
+    if (locked) return locked;
   }
 
   // Replies are capped at one level, and a reply must belong to the same report
@@ -308,6 +339,14 @@ export async function PATCH(req: NextRequest) {
   //   resolved          — admin-only archive flag; partners may not set it
   //   partner_addressed — partner-side acknowledgement tick; unrestricted
   if (session.role !== "admin") {
+    const owner = await query(
+      `SELECT report_id FROM reporting_platform.item_comments WHERE id = $1`,
+      [id]
+    ) as { report_id: number }[];
+    if (!owner.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const locked = await partnerLockedResponse(owner[0].report_id);
+    if (locked) return locked;
+
     if (typeof body.resolved === "boolean") {
       return NextResponse.json({ error: "Only admins can archive comments" }, { status: 403 });
     }
@@ -360,10 +399,12 @@ export async function DELETE(req: NextRequest) {
   // CRAF'd's. Deleting a top-level comment cascades to its replies (FK).
   if (session.role !== "admin") {
     const target = await query(
-      `SELECT author_role FROM reporting_platform.item_comments WHERE id = $1`,
+      `SELECT author_role, report_id FROM reporting_platform.item_comments WHERE id = $1`,
       [id]
-    ) as { author_role: string | null }[];
+    ) as { author_role: string | null; report_id: number }[];
     if (!target.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const locked = await partnerLockedResponse(target[0].report_id);
+    if (locked) return locked;
     if (target[0].author_role !== "partner") {
       return NextResponse.json({ error: "You can only delete your own comments" }, { status: 403 });
     }

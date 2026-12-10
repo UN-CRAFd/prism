@@ -15,7 +15,7 @@ import labels from "@/lib/labels";
 import { formatInstruction } from "@/lib/format-instruction";
 import { PRODOC_SECTIONS } from "@/lib/prodoc-sections";
 import { numericYear, isValidYear } from "@/lib/numeric-input";
-import { WorkplanAdminEditor } from "@/components/workplan-grid";
+import { WorkplanAdminEditor, WorkplanInstruction } from "@/components/workplan-grid";
 import { ExpenditureAdminEditor } from "@/components/expenditure-grid";
 import { NarrativesAdminEditor } from "@/components/admin/narratives-editor";
 import { GeneralInfoAdminEditor } from "@/components/admin/general-info-editor";
@@ -1623,11 +1623,12 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         {selectedProdocId &&
           ["indicators", "risk", "expenditure", "workplan"].includes(selectedSection) && (
           <Notice variant="info" className="mb-4">
-            {formatInstruction(
-              selectedSection === "indicators" ? labels.tabInstructions.prodocIndicators
-              : selectedSection === "risk" ? labels.tabInstructions.prodocRisk
-              : selectedSection === "expenditure" ? labels.tabInstructions.prodocBudgets
-              : labels.tabInstructions.prodocWorkplan)}
+            {selectedSection === "workplan"
+              ? <WorkplanInstruction text={labels.tabInstructions.prodocWorkplan} />
+              : formatInstruction(
+                  selectedSection === "indicators" ? labels.tabInstructions.prodocIndicators
+                  : selectedSection === "risk" ? labels.tabInstructions.prodocRisk
+                  : labels.tabInstructions.prodocBudgets)}
           </Notice>
         )}
 

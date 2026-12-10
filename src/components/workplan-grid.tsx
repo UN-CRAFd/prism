@@ -32,6 +32,7 @@ import { HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR, HEAD_TEXT, SUBHEAD_TEXT } from
 import { useReadOnly } from "@/components/ui/read-only-context";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { InfoPopover } from "@/components/ui/info-popover";
+import { formatInstruction } from "@/lib/format-instruction";
 import {
   workplanStatuses,
   workplanStatusColor,
@@ -163,80 +164,96 @@ function QuarterCell({
 const EXTENSION_HEAD = "bg-crafd-yellow-500 text-crafd-grey-800";
 const EXTENSION_CELL = "bg-crafd-yellow-200";
 
-// Hierarchy (outcome → output → activity), shared by both grids. Each level is
-// a colour band that starts further in, leaving white space on its left:
-//   Outcome  — yellow band from the left edge (OUTCOME_BG).
-//   Output   — lighter yellow band starting 2rem in (OUTPUT_FILL).
-//   Activity — warm off-white band starting 4rem in (ACTIVITY_FILL); the line
-//              between activities starts there too, so the indent stays white.
-// The fills are background layers offset from the left, so they cover the full
-// cell height — also on the activity cell, which spans several rows.
-// The outcome / output bands (and their text) fill only the leading column(s)
-// and stop where the quarter grid begins; the rest of the row is BandFill —
-// blank cells that keep the year separators and column rules running through,
-// with the row's delete button in the last (bin) column.
-const INDENT_OUTCOME = "pl-3";
-const INDENT_OUTPUT = "pl-[2.75rem]";   // fill at 2rem + 0.75rem inner padding
-const INDENT_ACTIVITY = "pl-[4.75rem]"; // fill at 4rem + 0.75rem inner padding
-// Where each band starts (its left edge): the add buttons line up with these.
-const BAND_EDGE_OUTCOME = "pl-0";
-const BAND_EDGE_OUTPUT = "pl-8";   // = OUTPUT_FILL offset (2rem)
-const BAND_EDGE_ACTIVITY = "pl-16"; // = ACTIVITY_FILL offset (4rem)
-function indentFill(color: string, x: string, topLine = false, bottomLine = false): CSSProperties {
-  const fill = `linear-gradient(${color}, ${color})`;
-  const line = "linear-gradient(var(--border), var(--border))";
-  const layers = [
-    ...(topLine ? [{ img: line, size: "100% 1px", pos: `${x} 0` }] : []),
-    ...(bottomLine ? [{ img: line, size: "100% 1px", pos: `${x} 100%` }] : []),
-    { img: fill, size: "100% 100%", pos: `${x} 0` },
-  ];
-  return {
-    backgroundImage: layers.map((l) => l.img).join(", "),
-    backgroundRepeat: "no-repeat",
-    backgroundSize: layers.map((l) => l.size).join(", "),
-    backgroundPosition: layers.map((l) => l.pos).join(", "),
+// Hierarchy (outcome → output → activity), shared by both grids. Every level's
+// row runs from the table's left edge to its right edge: outcome and output
+// rows are colour bands across the full row, activities are white. The levels
+// are told apart by colour and by their text stepping in by the same amount
+// (LEVEL_STEP) per level.
+// The rest of a band row is BandFill — blank cells that keep the year
+// separators and column rules running through, with the row's delete button in
+// the last (bin) column.
+interface Ramp { outcome: string; output: string; activity: string }
+// Project document: warm yellows.
+const RAMP_PRODOC: Ramp = { outcome: "#F9E1AD", output: "#FDF7EA", activity: "#FFFFFF" };
+// Reports and project updates: greys, so the light-orange "fill this in" cues
+// (ACTION_BG) stand out.
+const RAMP_REPORT: Ramp = { outcome: "#CFCFCF", output: "#E7E7E7", activity: "#FFFFFF" };
+const LEVEL_STEP = 1.25; // rem per level
+const LEVEL_PAD = 0.75;  // rem between the table edge and the outcome text
+type Depth = 0 | 1 | 2;
+const textPad = (d: Depth): CSSProperties => ({ paddingLeft: `${d * LEVEL_STEP + LEVEL_PAD}rem` });
+
+// The Work Plan tab's instruction text (Settings-editable), with the first
+// mention of each level — "outcome(s)", "output(s)", "activity/activities" —
+// underlined; hovering it shows that level's definition. Used in both editors.
+const LEVEL_TERM = /\b(outcomes?|outputs?|activit(?:y|ies))\b/gi;
+export function WorkplanInstruction({ text }: { text: string }) {
+  const h = labels.workplanHelp;
+  const definitionOf = (word: string): [string, string] => {
+    const w = word.toLowerCase();
+    return w.startsWith("outcome") ? ["Outcome", h.outcome] : w.startsWith("output") ? ["Output", h.output] : ["Activity", h.activity];
   };
+  const done = new Set<string>();
+  let key = 0;
+  const wrap = (s: string): ReactNode[] => {
+    const out: ReactNode[] = [];
+    let last = 0;
+    for (const m of s.matchAll(LEVEL_TERM)) {
+      const [term, description] = definitionOf(m[0]);
+      if (done.has(term) || !description?.trim()) continue;
+      done.add(term);
+      const start = m.index ?? 0;
+      if (start > last) out.push(s.slice(last, start));
+      out.push(
+        <InfoPopover key={`t${key++}`} description={description} triggerTitle={term} descriptionHeading={h.heading}>{m[0]}</InfoPopover>
+      );
+      last = start + m[0].length;
+    }
+    if (last < s.length) out.push(s.slice(last));
+    return out;
+  };
+  const nodes = formatInstruction(text);
+  return <>{(Array.isArray(nodes) ? nodes : [nodes]).flatMap((n) => (typeof n === "string" ? wrap(n) : [n]))}</>;
 }
-// Ramp: outcome yellow-400 → output yellow-200 → activity yellow-50 (warm
-// off-white). Soft on purpose: yellow-400 is the brightest band. Clear steps,
-// and the activity rows — where partners work — stay calm. Kept apart from the
-// "input" yellows (ticked quarters, extension tint).
-const OUTCOME_BG = "bg-crafd-yellow-400";
-const OUTPUT_FILL = indentFill("var(--color-crafd-yellow-200)", "2rem");
-const ACTIVITY_FILL = indentFill("var(--color-crafd-yellow-50)", "4rem", true);
-// The last activity of an output also closes off with a line below it, so the
-// quarter grid doesn't stay open before the next output / add button.
-const ACTIVITY_FILL_LAST = indentFill("var(--color-crafd-yellow-50)", "4rem", true, true);
-// Grey ramp for reports and project updates (the project document keeps the
-// yellow one above): outcome grey-200 → output grey-100 → activity near-white.
-// Keeps the hierarchy legible while the light-orange "fill this in" cues
-// (ACTION_BG) stand out against it.
-const OUTCOME_BG_GREY = "bg-crafd-grey-200";
-const OUTPUT_FILL_GREY = indentFill("var(--color-crafd-grey-100)", "2rem");
-const ACTIVITY_FILL_GREY = indentFill("var(--color-neutral-50, #fafafa)", "4rem", true);
-const ACTIVITY_FILL_GREY_LAST = indentFill("var(--color-neutral-50, #fafafa)", "4rem", true, true);
+// Collapse / expand arrow for outcome and output rows. A span with button
+// semantics rather than a <button>: the editors sit in a <fieldset disabled>
+// when view-only, which would disable a real button — and folding the table is
+// viewing, not editing.
+function CollapseToggle({ collapsed, onToggle, label, className }: { collapsed: boolean; onToggle: () => void; label: string; className?: string }) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      aria-expanded={!collapsed}
+      aria-label={`${collapsed ? "Expand" : "Collapse"} ${label}`}
+      onClick={onToggle}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
+      className={cn("shrink-0 cursor-pointer text-crafd-grey-700 hover:text-crafd-grey-900 transition-colors", className)}
+    >
+      {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+    </span>
+  );
+}
 // Light orange on a field that has just opened for input (a delay's updated
 // timeline and description): a call for action.
 const ACTION_BG = "bg-crafd-yellow-150";
-// Bottom rule on every cell of that last row except the activity cell (which
-// draws its own, starting at the activity indent).
-const ACTIVITY_ROW_BOTTOM = "[&>td]:border-b [&>td:first-child]:border-b-0";
+// Bottom rule under the last activity of an output.
+const ACTIVITY_ROW_BOTTOM = "[&>td]:border-b";
 // Unsaved activity: a brand-yellow bar on the row's left edge (on the activity
 // cell, which spans all of the activity's rows) rather than tinting the row, so
 // it never competes with the hierarchy colours.
 const UNSAVED_MARK = "shadow-[inset_3px_0_0_var(--color-crafd-yellow)]";
-// Row separator on every cell except the (first) activity cell, which draws
-// its own line starting at the activity indent.
-const ACTIVITY_ROW_TOP = "[&>td]:border-t [&>td:first-child]:border-t-0";
+// Row separator above every activity, across the full width.
+const ACTIVITY_ROW_TOP = "[&>td]:border-t";
+// Line above every outcome / output row, across the full width.
+const BAND_ROW_TOP = "[&>td]:border-t";
 // Quarter-grid column edges, down the body. The first quarter gets a full rule
 // (it is the edge between the text columns and the grid); every later year
-// start gets a short centred tick — a "|" that stops short of the horizontal
-// lines — so the grid reads year by year without boxing every cell in.
-const YEAR_TICK =
-  "bg-[linear-gradient(var(--color-crafd-grey-400),var(--color-crafd-grey-400))] bg-no-repeat bg-[length:1px_50%] bg-[position:0_50%]";
+// start gets a full-height rule through the activity rows, so the grid reads
+// year by year. The outcome / output bands (ticks=false) stay unbroken.
 function quarterEdge(q: string, quarters: string[], yearStart: Set<string>, ticks = true, firstRule = true) {
   if (q === quarters[0]) return firstRule ? "border-l" : undefined;
-  return ticks && yearStart.has(q) ? YEAR_TICK : undefined;
+  return ticks && yearStart.has(q) ? "border-l" : undefined;
 }
 function yearStartKeys(quarters: string[]): Set<string> {
   const out = new Set<string>();
@@ -250,17 +267,20 @@ function yearStartKeys(quarters: string[]): Set<string> {
 // between the band text and the grid (the project document's "Project partner").
 // `firstRule={false}` drops the rule before the first quarter (the partner grid,
 // where the "Update" label column runs straight into the quarters).
-function BandFill({ quarters, yearStart, extension, leading = [], trailing, action, firstRule = true }: { quarters: string[]; yearStart: Set<string>; extension?: Set<string>; leading?: boolean[]; trailing: boolean[]; action?: ReactNode; firstRule?: boolean }) {
+// `plain` drops the column rules (outcome / output rows and the add-button rows,
+// whose right-hand side is one blank, uncoloured strip) — except the rule beside
+// the row's delete button (`action`).
+function BandFill({ quarters, yearStart, extension, leading = [], trailing, action, firstRule = true, plain = false }: { quarters: string[]; yearStart: Set<string>; extension?: Set<string>; leading?: boolean[]; trailing: boolean[]; action?: ReactNode; firstRule?: boolean; plain?: boolean }) {
   return (
     <>
       {leading.map((border, i) => (
-        <td key={"l" + i} className={cn(border && "border-l")} />
+        <td key={"l" + i} className={cn(border && !plain && "border-l")} />
       ))}
       {quarters.map((q) => (
-        <td key={q} className={cn(quarterEdge(q, quarters, yearStart, false, firstRule), extension?.has(q) && EXTENSION_CELL)} />
+        <td key={q} className={cn(!plain && quarterEdge(q, quarters, yearStart, false, firstRule), extension?.has(q) && EXTENSION_CELL)} />
       ))}
       {trailing.map((border, i) => (
-        <td key={"t" + i} className={cn(border && "border-l", i === trailing.length - 1 && action && "px-2 py-2 align-middle text-center")}>
+        <td key={"t" + i} className={cn(border && (!plain || (action && i === trailing.length - 1)) && "border-l", i === trailing.length - 1 && action && "px-2 py-2 align-middle text-center")}>
           {i === trailing.length - 1 ? action : null}
         </td>
       ))}
@@ -329,7 +349,7 @@ function QuarterHeader({ quarters, leadCols, trailCols, extension, firstRule = t
                 SUBHEAD_TEXT
               )}
             >
-              {q.q}
+              Q{q.q}
             </th>
           ))
         )}
@@ -449,6 +469,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  // Folded outcomes, by number.
+  const [collapsedOutcomes, setCollapsedOutcomes] = useState<Record<string, boolean>>({});
 
   useEffect(() => { onSaveStateChange?.(saveState); }, [saveState, onSaveStateChange]);
 
@@ -677,7 +699,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
           <QuarterHeader
             quarters={quarters}
             extension={extensionKeys}
-            firstRule={false}
+            // The header keeps the divider before the first year (the body
+            // drops it, so "Timeline" runs straight into the quarters).
             // Column order: Activity | Progress update | Timeline | quarters |
             // Explanation. The Timeline label (Approved plan / Updated plan) sits
             // right beside the quarters it describes. Activity
@@ -724,10 +747,17 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               // Spanning cells close the output off themselves when split (the
               // second row only holds the label + quarters).
               const closeSpan = lastInOutput && split ? "border-b" : undefined;
+              // Folding: an outcome hides its outputs and activities (outputs
+              // don't fold on reports).
+              const outcomeKey = String(outcomeOrdinal);
+              const outcomeCollapsed = !!collapsedOutcomes[outcomeKey];
 
               const activityCell = (
-                <td rowSpan={rowSpan} className={cn("pr-3 py-2 align-top border-r bg-card", INDENT_ACTIVITY)} style={lastInOutput ? ACTIVITY_FILL_GREY_LAST : ACTIVITY_FILL_GREY}>
+                <td rowSpan={rowSpan} className={cn("pr-3 py-2 align-top border-r", closeSpan)} style={textPad(2)}>
                   <div className="flex items-start gap-2">
+                    {/* Blank slot the width of the outcome / output arrows, so
+                        every level's label steps in by the same amount. */}
+                    <span aria-hidden className="w-4 shrink-0" />
                     <p className="text-sm font-normal leading-snug flex-1">
                       {/* "1.1.1. ACTIVITY", styled like the project document's label. */}
                       <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums text-crafd-grey-900">
@@ -745,22 +775,36 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               return (
                 <Fragment key={a.id}>
                   {showOutcome && (
-                    <tr>
-                      <td className={cn(OUTCOME_BG_GREY, "pr-3 py-2 text-sm font-normal text-crafd-grey-900", INDENT_OUTCOME)}><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{outcomeOrdinal}. Outcome:</span>{a.outcome}</td>
-                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} />
-                    </tr>
-                  )}
-                  {showObjective && (
-                    <tr>
-                      <td className={cn("pr-3 py-1.5 text-sm font-normal text-crafd-grey-900", INDENT_OUTPUT)} style={OUTPUT_FILL_GREY}>
-                        {a.objective_num && (
-                          <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{a.objective_num}. Output:</span>
-                        )}
-                        {a.objective_text}
+                    <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_REPORT.outcome }}>
+                      <td className="pr-3 py-2 text-sm font-normal text-crafd-grey-900" style={textPad(0)}>
+                        <div className="flex items-start gap-2">
+                          <CollapseToggle collapsed={outcomeCollapsed} label="outcome" className="mt-0.5" onToggle={() => setCollapsedOutcomes((p) => ({ ...p, [outcomeKey]: !p[outcomeKey] }))} />
+                          <p className="flex-1 leading-snug"><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{outcomeOrdinal}. Outcome:</span>{a.outcome}</p>
+                        </div>
                       </td>
-                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} />
+                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} plain />
                     </tr>
                   )}
+                  {showObjective && !outcomeCollapsed && (
+                    <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_REPORT.output }}>
+                      <td className="pr-3 py-1.5 text-sm font-normal text-crafd-grey-900" style={textPad(1)}>
+                        <div className="flex items-start gap-2">
+                          {/* No folding on outputs here (only outcomes fold): a blank slot
+                              the arrow's width keeps the text in line with the other levels. */}
+                          <span aria-hidden className="w-4 shrink-0" />
+                          <p className="flex-1 leading-snug">
+                            {a.objective_num && (
+                              <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{a.objective_num}. Output:</span>
+                            )}
+                            {a.objective_text}
+                          </p>
+                        </div>
+                      </td>
+                      <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} plain />
+                    </tr>
+                  )}
+
+                  {!outcomeCollapsed && (<>
 
                   {/* Row 1: activity and progress (spanning) + the last submitted
                       timeline, greyed, then the explanation (spanning). */}
@@ -826,6 +870,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                       ))}
                     </tr>
                   )}
+                  </>)}
                 </Fragment>
               );
             })}
@@ -1467,25 +1512,20 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
     // Each add button wears the colour of the level it adds (matching its band),
     // a shade darker on hover.
     const tone = {
-      outcome: "border-crafd-yellow-600 bg-crafd-yellow-400 hover:border-crafd-yellow-700 hover:bg-crafd-yellow-500",
-      output: "border-crafd-yellow-400 bg-crafd-yellow-200 hover:border-crafd-yellow-500 hover:bg-crafd-yellow-300",
-      activity: "border-crafd-yellow-200 bg-crafd-yellow-50 hover:border-crafd-yellow-400 hover:bg-crafd-yellow-150",
+      outcome: "border-crafd-yellow-600 bg-[#F9E1AD] hover:border-crafd-yellow-700 hover:bg-crafd-yellow-400",
+      output: "border-crafd-yellow-400 bg-[#FDF7EA] hover:border-crafd-yellow-500 hover:bg-crafd-yellow-200",
+      activity: "border-crafd-grey-200 bg-white hover:border-crafd-yellow-400 hover:bg-crafd-yellow-50",
     }[level];
     const button = (
       <Button type="button" variant="add" size="sm" onClick={onAdd} disabled={readOnly} className={cn("gap-1", tone)}>
         <Plus className="size-4" />{label}
       </Button>
     );
-    // Each button's left edge lines up with where its level's colour band starts.
-    if (level === "outcome") return <div className={cn("pr-3 py-1.5", BAND_EDGE_OUTCOME)}>{button}</div>;
-    if (level === "output") {
-      return (
-        <div className={cn("pr-3 py-1.5", BAND_EDGE_OUTPUT)}>{button}</div>
-      );
-    }
-    // Activity: at the start of the activity band.
+    // The button sits inside its parent's box (keeping the parent rails on its
+    // left), lined up with the text of the level it adds.
+    const depth: Depth = level === "outcome" ? 0 : level === "output" ? 1 : 2;
     return (
-      <div className={cn("pr-3 py-1.5", BAND_EDGE_ACTIVITY)}>{button}</div>
+      <div className="pr-3 py-1.5" style={textPad(depth)}>{button}</div>
     );
   };
 
@@ -1541,19 +1581,11 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
               {clusters.map((cluster, ci) => (
                 <Fragment key={cluster.clusterId}>
                   {/* Outcome cluster header — top level of the hierarchy */}
-                  <tr>
-                    <td colSpan={leadCols} className={cn(OUTCOME_BG, "text-crafd-grey-900 pr-3 py-2.5", INDENT_OUTCOME)}>
+                  <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_PRODOC.outcome }}>
+                    <td colSpan={leadCols} className="text-crafd-grey-900 pr-3 py-2.5" style={textPad(0)}>
                       <div className="flex items-start gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setCollapsedClusters((p) => ({ ...p, [cluster.clusterId]: !p[cluster.clusterId] }))}
-                          className="shrink-0 pt-2 text-crafd-grey-800 hover:text-crafd-grey-900 transition-colors"
-                          aria-label={collapsedClusters[cluster.clusterId] ? "Expand outcome" : "Collapse outcome"}
-                        >
-                          {collapsedClusters[cluster.clusterId] ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
-                        </button>
-                        <span className="mt-1.5 rounded bg-white/70 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-crafd-grey-900 shrink-0">{ci + 1}. Outcome{!partnerMode && <RequiredMark />}</span>
-                        <span className="mt-2 shrink-0"><InfoPopover description={labels.workplanHelp.outcome} triggerTitle="Outcome" descriptionHeading={labels.workplanHelp.heading} /></span>
+                        <CollapseToggle collapsed={!!collapsedClusters[cluster.clusterId]} label="outcome" className="pt-2" onToggle={() => setCollapsedClusters((p) => ({ ...p, [cluster.clusterId]: !p[cluster.clusterId] }))} />
+                        <span className="pt-2.5 text-xs font-bold uppercase tracking-wide text-crafd-grey-900 shrink-0">{ci + 1}. Outcome{!partnerMode && <RequiredMark />}</span>
                         {/* Grows with the text, so long outcome statements stay readable. */}
                         <Textarea
                           rows={1}
@@ -1569,6 +1601,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                       yearStart={yearStart}
                       leading={leadBorders}
                       trailing={trailBorders}
+                      plain
                       action={
                         <button
                           onClick={() => deleteCluster(cluster.clusterId)}
@@ -1582,19 +1615,11 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                   </tr>
                   {!collapsedClusters[cluster.clusterId] && cluster.sections.map((sec) => (
                     <Fragment key={sec.sectionId}>
-                  <tr>
-                    <td colSpan={leadCols} className={cn("py-2 pr-3", INDENT_OUTPUT)} style={OUTPUT_FILL}>
+                  <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_PRODOC.output }}>
+                    <td colSpan={leadCols} className="py-2 pr-3" style={textPad(1)}>
                       <div className="flex items-start gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setCollapsedSections((p) => ({ ...p, [sec.sectionId]: !p[sec.sectionId] }))}
-                          className="shrink-0 pt-2 text-crafd-grey-600 hover:text-crafd-grey-900 transition-colors"
-                          aria-label={collapsedSections[sec.sectionId] ? "Expand output" : "Collapse output"}
-                        >
-                          {collapsedSections[sec.sectionId] ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-                        </button>
+                        <CollapseToggle collapsed={!!collapsedSections[sec.sectionId]} label="output" className="pt-2" onToggle={() => setCollapsedSections((p) => ({ ...p, [sec.sectionId]: !p[sec.sectionId] }))} />
                         <span className="pt-2.5 text-xs font-semibold uppercase tracking-wide text-crafd-grey-900 shrink-0">{sec.objective_num}. Output{!partnerMode && <RequiredMark className="text-crafd-yellow-900" />}</span>
-                        <span className="pt-2 shrink-0"><InfoPopover description={labels.workplanHelp.output} triggerTitle="Output" descriptionHeading={labels.workplanHelp.heading} /></span>
                         <Textarea
                           rows={1}
                           value={sec.objective_text}
@@ -1609,6 +1634,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                       yearStart={yearStart}
                       leading={leadBorders}
                       trailing={trailBorders}
+                      plain
                       action={
                         <button
                           onClick={() => deleteObjective(sec.sectionId)}
@@ -1625,13 +1651,15 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                     // Last activity of the output: closing line below it.
                     const lastInOutput = ri === sec.rows.length - 1;
                     const activityCell = (
-                      <td rowSpan={partnerMode ? 2 : 1} className={cn("pr-3 py-2 align-top border-r h-px bg-card", INDENT_ACTIVITY, row.dirty && UNSAVED_MARK)} style={lastInOutput ? ACTIVITY_FILL_LAST : ACTIVITY_FILL}>
+                      <td rowSpan={partnerMode ? 2 : 1} className={cn("pr-3 py-2 align-top border-r h-px", lastInOutput && "border-b", row.dirty && UNSAVED_MARK)} style={textPad(2)}>
                         <div className="flex gap-2 h-full">
+                          {/* Blank slot the width of the outcome / output chevrons,
+                              so every level's label steps in by the same amount. */}
+                          <span aria-hidden className="w-4 shrink-0" />
                           {/* "1.1.1. Activity", styled like the "1.1. Output" label above it. */}
                           <span className="pt-2.5 text-xs font-semibold uppercase tracking-wide tabular-nums text-crafd-grey-900 shrink-0">
                             {row.activity_num ? `${row.activity_num}. ` : ""}Activity
                           </span>
-                          <span className="pt-2 shrink-0"><InfoPopover description={labels.workplanHelp.activity} triggerTitle="Activity" descriptionHeading={labels.workplanHelp.heading} /></span>
                           <Textarea
                             value={row.activity_text}
                             onChange={(e) => updateRow(row.key, { activity_text: e.target.value })}
@@ -1812,20 +1840,20 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                   })}
                   {!collapsedSections[sec.sectionId] && (
                     <tr>
-                      <td colSpan={leadCols} className="p-0">{addTierBar("Add activity", () => addActivity(sec.sectionId), "activity")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} />
+                      <td colSpan={leadCols} className="p-0">{addTierBar("Add activity", () => addActivity(sec.sectionId), "activity")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
                     </tr>
                   )}
                 </Fragment>
                   ))}
                   {!collapsedClusters[cluster.clusterId] && (
                     <tr>
-                      <td colSpan={leadCols} className="p-0">{addTierBar("Add output", () => addObjective(cluster.clusterId), "output")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} />
+                      <td colSpan={leadCols} className="p-0">{addTierBar("Add output", () => addObjective(cluster.clusterId), "output")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
                     </tr>
                   )}
                 </Fragment>
               ))}
               <tr>
-                <td colSpan={leadCols} className="p-0">{addOutcomeBar}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} />
+                <td colSpan={leadCols} className="p-0">{addOutcomeBar}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
               </tr>
               {/* Filler: when the box is taller than the rows (fillHeight), the table
                   stretches to the box and this row takes the spare height, so the

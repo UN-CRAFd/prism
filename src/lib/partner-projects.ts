@@ -1,4 +1,5 @@
 import type { Report } from "@/lib/types";
+import { dueTone } from "@/lib/due-tone";
 import { projectSlug, formatDate } from "@/lib/utils";
 import { documentPath, documentTitle, firstUnlockedSection } from "@/lib/project-updates";
 import { isPartnerEditable } from "@/lib/report-status";
@@ -49,6 +50,7 @@ export interface TimelineEvent {
   detail: string;   // line under the label ("Approved 12/03/2026", "Due 30/06/2026", …)
   warn: boolean;    // detail in red: overdue only
   soon?: boolean;   // detail in dark yellow: due within 14 days (not overdue)
+  dueDate?: Date;   // set for a document still to be done: colours the dot and detail by dueTone()
   _dateObj: Date;   // sort key for the documents between Project Document and Project end
 }
 
@@ -165,7 +167,7 @@ export function buildPartnerProjects(
     for (const r of projectReports) {
       if (isPartnerEditable(r.status)) {
         const dueDate = r.report_submission_date ? new Date(r.report_submission_date) : null;
-        const overdue = dueDate != null && dueDate < today;
+        const overdue = r.report_submission_date != null && dueTone(r.report_submission_date, today) === "overdue";
         const dueSoon = dueDate != null && !overdue && dueDate <= soonLimit;
         actions.push({
           type: "report",
@@ -185,7 +187,7 @@ export function buildPartnerProjects(
     for (const u of projectUpdates) {
       if (!isPartnerEditable(u.status)) continue;
       const dueDate = u.report_submission_date ? new Date(u.report_submission_date) : null;
-      const overdue = dueDate != null && dueDate < today;
+      const overdue = u.report_submission_date != null && dueTone(u.report_submission_date, today) === "overdue";
       const dueSoon = dueDate != null && !overdue && dueDate <= soonLimit;
       actions.push({
         type: "update",
@@ -303,7 +305,7 @@ function buildProjectTimeline(prodoc: Report, reports: Report[], updates: Update
   const isApproved = (status: string) => status === "Approved" || status === "Closed";
 
   // State + detail line for one document.
-  function docState(d: Report, fallbackDue: Date | null): Pick<TimelineEvent, "state" | "detail" | "warn" | "soon"> {
+  function docState(d: Report, fallbackDue: Date | null): Pick<TimelineEvent, "state" | "detail" | "warn" | "soon" | "dueDate"> {
     if (isApproved(d.status)) {
       return {
         state: "approved",
@@ -315,15 +317,16 @@ function buildProjectTimeline(prodoc: Report, reports: Report[], updates: Update
     if (isPartnerEditable(d.status)) {
       if (d.report_submission_date) {
         const due = new Date(d.report_submission_date);
-        const overdue = due < today;
+        const overdue = dueTone(d.report_submission_date, today) === "overdue";
         return {
           state: "editing",
           detail: t.due.replace("{date}", formatDate(d.report_submission_date)),
           warn: overdue,
           soon: !overdue && due <= soon,
+          dueDate: due,
         };
       }
-      if (fallbackDue) return { state: "editing", detail: t.dueBy.replace("{date}", formatDate(fallbackDue)), warn: false };
+      if (fallbackDue) return { state: "editing", detail: t.dueBy.replace("{date}", formatDate(fallbackDue)), warn: false, dueDate: fallbackDue };
       return { state: "editing", detail: t.inProgress, warn: false };
     }
     return { state: "pending", detail: "", warn: false };
@@ -363,7 +366,7 @@ function buildProjectTimeline(prodoc: Report, reports: Report[], updates: Update
   if (finalReport) {
     middle.push({ label: t.finalReport, ...docState(finalReport, finalDueBy), _dateObj: finalDueBy ?? noDueSentinel });
   } else {
-    middle.push({ label: t.finalReport, state: "pending", detail: dueByText, warn: false, _dateObj: finalDueBy ?? noDueSentinel });
+    middle.push({ label: t.finalReport, state: "pending", detail: dueByText, warn: false, ...(finalDueBy ? { dueDate: finalDueBy } : {}), _dateObj: finalDueBy ?? noDueSentinel });
   }
   middle.sort((a, b) => a._dateObj.getTime() - b._dateObj.getTime());
 

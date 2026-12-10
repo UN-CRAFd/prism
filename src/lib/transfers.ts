@@ -1,5 +1,4 @@
 import { optionValues } from "@/lib/options";
-import { spaceThousands } from "@/lib/utils";
 
 // Transfers to implementing partners: the receiving organisation's "type" is a
 // free string chosen from an admin-editable list (Settings → Dropdown options),
@@ -22,11 +21,10 @@ export function activityLabel(a: ActivityRef | null | undefined): string {
   return a.activity_text ? `${num}: ${a.activity_text}` : num;
 }
 
-// Format a stored numeric amount for display: always 2 decimal places, thousands
-// separated by a space ("20 000.12").
+// Format a stored numeric amount for display: always 2 decimal places.
 export function formatAmount(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return "";
-  return spaceThousands(n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

@@ -97,7 +97,7 @@ interface ExpenditurePayload {
 }
 
 function parseAmount(s: string): number | null {
-  const cleaned = s.replace(/[,\s]/g, "").trim();
+  const cleaned = s.replace(/[, ]/g, "").trim();
   if (cleaned === "") return null;
   const n = Number(cleaned);
   return isNaN(n) ? null : n;

@@ -1,5 +1,3 @@
-import { spaceThousands } from "@/lib/utils";
-
 // Expenditure domain helpers: all totals/differences are computed from the two
 // stored inputs (approved annual budgets + actual annual expenditure).
 
@@ -52,14 +50,14 @@ export function grandTotal(subTotal: number, rate: number): number {
   return subTotal + indirect(subTotal, rate);
 }
 
-// USD formatting: thousands separated by a space ("20 000.12"), always 2 decimal places.
+// USD formatting: thousands separators, always 2 decimal places.
 // Blank for null so empty cells stay empty.
 const FMT = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatAmount(v: number | null | undefined, { blankZero = false } = {}): string {
   if (v === null || v === undefined) return "";
   if (blankZero && v === 0) return "";
-  return spaceThousands(FMT.format(v));
+  return FMT.format(v);
 }
 
 // Difference = actual − approved (negative = underspend, as in the sheet).

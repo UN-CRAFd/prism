@@ -537,6 +537,7 @@ export function LinkedActivityPicker({
 export function ContributorMatrix(props: ContributorMatrixProps) {
   const { config } = props;
   const { rows, years, currentYear, activities, states, loading, adding, deleting, freshId, onAdd, onDelete, updateMaster, updateCell } = useContributorMatrix(props);
+  const [focusedCellKey, setFocusedCellKey] = useState<string | null>(null);
   const { pastYears, shownYears, toggleYear, visibleYears } = usePastYears(years, currentYear, config.section);
   const readOnly = useReadOnly();
 
@@ -722,6 +723,8 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                     {visibleYears.map((year) => {
                       const current = year === currentYear;
                       if (current) {
+                        const cellKey = `${row.entityId}-${year}`;
+                        const focused = focusedCellKey === cellKey;
                         const parsed = parseFloat(state.amount);
                         return (
                           <Fragment key={year}>
@@ -729,10 +732,11 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                               <Input
                                 type="text"
                                 inputMode="decimal"
-                                // Shown exactly as typed: no thousands commas added on blur.
-                                value={state.amount}
+                                value={focused ? state.amount : (state.amount.trim() !== "" && !isNaN(parsed) ? formatAmount(parsed) : state.amount)}
                                 onChange={(e) => updateCell(row.entityId, { amount: numericAmount(e.target.value) })}
+                                onFocus={() => setFocusedCellKey(cellKey)}
                                 onBlur={() => {
+                                  setFocusedCellKey(null);
                                   if (state.amount.trim() !== "" && !isNaN(parsed)) {
                                     updateCell(row.entityId, { amount: String(parsed) });
                                   }

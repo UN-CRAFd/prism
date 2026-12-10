@@ -82,7 +82,7 @@ function AdminPasswordBlock() {
     <CollapsibleCard
       id="password"
       title="Change admin password"
-      icon={<KeyRound className="size-5 text-crafd-yellow-900 shrink-0" />}
+      icon={<KeyRound className="size-5 text-muted-foreground shrink-0" />}
       chip={currentPassword || newPassword || confirmPassword ? <UnsavedChip /> : null}
     >
     <form onSubmit={handleSubmit} className="mt-3">
@@ -274,7 +274,7 @@ export default function AdminSettingsPage() {
             <SettingsBlock
               id="wording"
               title="Wording"
-              icon={<Tag className="size-5 text-crafd-yellow-900 shrink-0" />}
+              icon={<Tag className="size-5 text-muted-foreground shrink-0" />}
               searchPlaceholder="Search labels by text or key."
               description={
                 <p>
@@ -293,7 +293,7 @@ export default function AdminSettingsPage() {
             <SettingsBlock
               id="dropdowns"
               title="Dropdowns"
-              icon={<List className="size-5 text-crafd-yellow-900 shrink-0" />}
+              icon={<List className="size-5 text-muted-foreground shrink-0" />}
               searchPlaceholder="Search dropdowns or option values."
               description={
                 <p>
@@ -317,7 +317,7 @@ export default function AdminSettingsPage() {
             <SettingsBlock
               id="wordLimits"
               title="Word limits"
-              icon={<Type className="size-5 text-crafd-yellow-900 shrink-0" />}
+              icon={<Type className="size-5 text-muted-foreground shrink-0" />}
               hideModified
               description={
                 <>
@@ -342,7 +342,7 @@ export default function AdminSettingsPage() {
             <SettingsBlock
               id="sections"
               title="Sections shown"
-              icon={<LayoutList className="size-5 text-crafd-yellow-900 shrink-0" />}
+              icon={<LayoutList className="size-5 text-muted-foreground shrink-0" />}
               hideModified
               description={
                 <>
@@ -360,7 +360,7 @@ export default function AdminSettingsPage() {
             </SettingsBlock>
           )}
           {filter === "update" && (
-            <CollapsibleCard id="sections" title="Sections shown" icon={<LayoutList className="size-5 text-crafd-yellow-900 shrink-0" />}>
+            <CollapsibleCard id="sections" title="Sections shown" icon={<LayoutList className="size-5 text-muted-foreground shrink-0" />}>
               <p className="text-sm text-muted-foreground">
                 Which pages a project update shows is set per update type on the{" "}
                 <Link href="/admin/project-updates" className="font-medium text-foreground underline underline-offset-2">

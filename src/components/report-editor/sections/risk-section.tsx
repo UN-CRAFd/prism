@@ -199,7 +199,7 @@ export function RiskSection({
   // assessment. 'changed' / 'happened' start from empty likelihood, impact and
   // mitigation ('happened' keeps likelihood null); on save 'unchanged' makes the server
   // copy the previous values into updated_* (its cells stay empty here).
-  function setRiskStatus(riskId: number, next: RiskStatus) {
+  function setRiskStatus(riskId: number, next: RiskStatus | null) {
     updateRisk(riskId, {
       risk_status: next,
       updated_likelihood: null,
@@ -425,8 +425,8 @@ export function RiskSection({
                           : <span className="text-muted-foreground text-sm">—</span>
                       ) : isFinal ? (
                         <Select
-                          value={state.risk_status === "happened" || state.risk_status === "unchanged" ? state.risk_status : ""}
-                          onValueChange={(v) => setRiskStatus(risk.id, v as RiskStatus)}
+                          value={state.risk_status === "happened" || state.risk_status === "unchanged" ? state.risk_status : "none"}
+                          onValueChange={(v) => setRiskStatus(risk.id, v === "none" ? null : v as RiskStatus)}
                         >
                           <SelectTrigger className="w-full h-8 px-2 gap-1.5">
                             {state.risk_status === "happened" || state.risk_status === "unchanged"
@@ -434,18 +434,20 @@ export function RiskSection({
                               : <span className="text-muted-foreground text-sm px-1">{labels.risk.occurredPlaceholder}</span>}
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
                             <SelectItem value="happened">{labels.risk.occurredYes}</SelectItem>
                             <SelectItem value="unchanged">{labels.risk.occurredNo}</SelectItem>
                           </SelectContent>
                         </Select>
                       ) : (
-                        <Select value={state.risk_status ?? ""} onValueChange={(v) => setRiskStatus(risk.id, v as RiskStatus)}>
+                        <Select value={state.risk_status ?? "none"} onValueChange={(v) => setRiskStatus(risk.id, v === "none" ? null : v as RiskStatus)}>
                           <SelectTrigger className="w-full h-8 px-2 gap-1.5">
                             {state.risk_status
                               ? <span className="text-sm truncate">{labels.risk.status[state.risk_status]}</span>
                               : <span className="text-muted-foreground text-sm px-1">{labels.risk.statusPlaceholder}</span>}
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
                             {(["unchanged", "changed", "happened"] as const).map((k) => (
                               <SelectItem key={k} value={k}>{labels.risk.status[k]}</SelectItem>
                             ))}

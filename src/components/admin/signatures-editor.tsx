@@ -76,12 +76,12 @@ export function SignaturesEditor({
           fetch(`/api/project-contacts?project_id=${projectId}`),
           fetch(`/api/prodoc-signatories?project_id=${projectId}`),
         ]);
-        if (!cRes.ok || !stRes.ok) throw new Error("Failed to load signatures");
+        if (!cRes.ok || !stRes.ok) throw new Error(s.loadFailed);
         if (cancelled) return;
         setContacts(await cRes.json());
         setStandalones(await stRes.json());
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -103,12 +103,12 @@ export function SignaturesEditor({
           email: form.email.trim() || null,
         }),
       });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to add"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || s.addFailed); }
       const created: StandaloneSignatory = await res.json();
       setStandalones((prev) => [...prev, created]);
       setShowForm(false);
       setForm(EMPTY_FORM);
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setAddBusy(false); }
   }
 
@@ -117,9 +117,9 @@ export function SignaturesEditor({
     setDeletingId(item.id);
     try {
       const res = await fetch(`/api/prodoc-signatories?id=${item.id}`, { method: "DELETE" });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to remove"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || s.removeFailed); }
       setStandalones((prev) => prev.filter((x) => x.id !== item.id));
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setDeletingId(null); }
   }
 
@@ -134,11 +134,11 @@ export function SignaturesEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: c.id, roles: newRoles.length > 0 ? newRoles.join("|") : null }),
       });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to remove"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || s.removeFailed); }
       setContacts((prev) => prev.map((x) =>
         x.id === c.id ? { ...x, roles: newRoles.length > 0 ? newRoles.join("|") : null } : x
       ));
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setDeletingContactId(null); }
   }
 
@@ -259,7 +259,7 @@ export function SignaturesEditor({
                   <Input
                     value={form.title}
                     onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                    placeholder="e.g. Dr., OIC"
+                    placeholder={s.titlePlaceholder}
                     className="h-8 text-sm"
                   />
                 </div>
@@ -268,7 +268,7 @@ export function SignaturesEditor({
                   <Input
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Full name"
+                    placeholder={labels.common.placeholders.fullName}
                     className="h-8 text-sm"
                   />
                 </div>
@@ -277,7 +277,7 @@ export function SignaturesEditor({
                   <Input
                     value={form.org}
                     onChange={(e) => setForm((f) => ({ ...f, org: e.target.value }))}
-                    placeholder="Organization"
+                    placeholder={labels.generalInfo.placeholders.organization}
                     className="h-8 text-sm"
                   />
                 </div>
@@ -286,7 +286,7 @@ export function SignaturesEditor({
                   <Input
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                    placeholder="email@example.com"
+                    placeholder={s.emailPlaceholder}
                     type="email"
                     className="h-8 text-sm"
                   />

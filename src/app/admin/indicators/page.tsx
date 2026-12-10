@@ -45,12 +45,13 @@ interface Indicator {
 }
 
 function UsageBadges({ usage }: { usage: IndicatorUsage[] }) {
+  const t = labels.adminPagesIndicators;
   if (usage.length === 0) {
-    return <span className="text-xs italic text-muted-foreground">No longer used in any report</span>;
+    return <span className="text-xs italic text-muted-foreground">{t.noLongerUsed}</span>;
   }
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <span className="text-xs text-muted-foreground">Still used in:</span>
+      <span className="text-xs text-muted-foreground">{t.stillUsedIn}</span>
       {usage.map((u, i) => (
         <Badge key={`${u.report_id ?? i}-${u.project_short_name ?? u.project_title}`} variant="outline" className="text-xs font-normal">
           {(u.project_short_name || u.project_title)} · {u.year}
@@ -63,6 +64,7 @@ function UsageBadges({ usage }: { usage: IndicatorUsage[] }) {
 const NONE = "none";
 
 export default function IndicatorsPage() {
+  const t = labels.adminPagesIndicators;
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,14 +92,14 @@ export default function IndicatorsPage() {
       if (kindFilter !== "all") params.set("kind", kindFilter);
       if (showArchived) params.set("include_archived", "1");
       const res = await fetch(`/api/indicators?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to fetch indicators");
+      if (!res.ok) throw new Error(t.fetchFailed);
       setIndicators(await res.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t.unknownError);
     } finally {
       setLoading(false);
     }
-  }, [showArchived, kindFilter]);
+  }, [showArchived, kindFilter, t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -105,12 +107,12 @@ export default function IndicatorsPage() {
   const grouped = useMemo(() => {
     const map = new Map<string, Indicator[]>();
     for (const ind of indicators) {
-      const cat = ind.category || "(No category)";
+      const cat = ind.category || t.noCategory;
       if (!map.has(cat)) map.set(cat, []);
       map.get(cat)!.push(ind);
     }
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [indicators]);
+  }, [indicators, t]);
 
   function resetForm() {
     setName(""); setCategory(""); setCycle(DEFAULT_CYCLE); setDescription(""); setMov("");
@@ -129,7 +131,7 @@ export default function IndicatorsPage() {
   }
 
   async function handleSubmit() {
-    if (!name.trim()) { setFormError("Name is required"); return; }
+    if (!name.trim()) { setFormError(t.nameRequired); return; }
     setSaving(true); setFormError(null);
     try {
       const body = {
@@ -146,9 +148,9 @@ export default function IndicatorsPage() {
         editId ? `/api/indicators/${editId}` : "/api/indicators",
         { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       );
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to save"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || t.saveFailed); }
       resetForm(); load();
-    } catch (e) { setFormError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : t.unknownError); }
     finally { setSaving(false); }
   }
 
@@ -157,26 +159,26 @@ export default function IndicatorsPage() {
   async function handleArchive(ind: Indicator) {
     const used = ind.usage.length > 0;
     const message = used
-      ? "Archive this indicator? It will be hidden from the library and the report-editor typeahead, but the report data still using it is kept."
-      : "This indicator isn't used in any report. Delete it permanently?";
+      ? t.archiveConfirm
+      : t.deleteConfirm;
     if (!await confirm({ message })) return;
     const res = await fetch(`/api/indicators/${ind.id}`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to remove indicator"); return; }
+    if (!res.ok) { const err = await res.json(); alert(err.error || t.removeFailed); return; }
     load();
   }
 
   async function handleRestore(id: number) {
     const res = await fetch(`/api/indicators/${id}?restore=1`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to restore"); return; }
+    if (!res.ok) { const err = await res.json(); alert(err.error || t.restoreFailed); return; }
     load();
   }
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Indicators" description="Manage the CRAF'd standard indicator library and custom indicators">
+      <PageHeader title={t.title} description={t.description}>
         <label className="flex items-center gap-2 text-xs text-muted-foreground mr-2 cursor-pointer">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="size-3.5 rounded" />
-          Show archived
+          {t.showArchived}
         </label>
         <div className="inline-flex rounded-md border text-xs divide-x overflow-hidden mr-1">
           {(["standard", "custom", "all"] as const).map((k) => (
@@ -185,7 +187,7 @@ export default function IndicatorsPage() {
               onClick={() => setKindFilter(k)}
               className={`px-2.5 py-1 transition-colors ${kindFilter === k ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/50"}`}
             >
-              {k === "standard" ? "Standard" : k === "custom" ? "Custom" : "All"}
+              {k === "standard" ? t.kindStandard : k === "custom" ? t.kindCustom : t.kindAll}
             </button>
           ))}
         </div>
@@ -202,7 +204,7 @@ export default function IndicatorsPage() {
 
         {showForm && (
           <FormShell
-            title={editId ? "Edit indicator" : "New indicator"}
+            title={editId ? t.editTitle : t.newTitle}
             onClose={resetForm}
             error={formError}
             saving={saving}
@@ -217,7 +219,7 @@ export default function IndicatorsPage() {
               <Field label={labels.indicators.columns.category}>
                 <Select value={category} onValueChange={setCategory}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select a category." />
+                    <SelectValue placeholder={t.selectCategory} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NONE}><span className="text-muted-foreground">—</span></SelectItem>
@@ -243,7 +245,7 @@ export default function IndicatorsPage() {
                 <Input value={mov} onChange={(e) => setMov(e.target.value)} placeholder={labels.placeholders.meansOfVerification} />
               </Field>
               <div className="md:col-span-2">
-                <Field label="Description">
+                <Field label={t.fieldDescription}>
                   <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={labels.placeholders.indicatorDescription} className="min-h-[80px] resize-y" />
                 </Field>
               </div>
@@ -251,7 +253,7 @@ export default function IndicatorsPage() {
                 <div className="md:col-span-2">
                   <label className="flex items-center gap-2 text-sm cursor-pointer">
                     <input type="checkbox" checked={isStandard} onChange={(e) => setIsStandard(e.target.checked)} className="size-3.5 rounded" />
-                    CRAF&apos;d standard
+                    {t.crafdStandard}
                   </label>
                 </div>
               )}
@@ -264,14 +266,14 @@ export default function IndicatorsPage() {
         ) : indicators.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Target className="size-8 opacity-30" />
-            <p className="text-sm">No indicators yet.</p>
+            <p className="text-sm">{t.empty}</p>
           </div>
         ) : view === "list" ? (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>
-                  {kindFilter === "standard" ? labels.indicators.columns.indicator : kindFilter === "custom" ? "Custom Indicators" : "Indicators"}
+                  {kindFilter === "standard" ? labels.indicators.columns.indicator : kindFilter === "custom" ? t.colCustomIndicators : t.colIndicators}
                 </TableHead>
                 <TableHead className="w-28">{labels.indicators.columns.cycle}</TableHead>
                 {/* Wide enough for the means of verification to wrap into a
@@ -296,13 +298,13 @@ export default function IndicatorsPage() {
                     <TableCell className="font-medium align-top">
                       {ind.name}
                       {kindFilter === "all" && (
-                        <Tag className="ml-2">{ind.is_standard ? "Standard" : "Custom"}</Tag>
+                        <Tag className="ml-2">{ind.is_standard ? t.kindStandard : t.kindCustom}</Tag>
                       )}
                       {!ind.is_standard && (ind.usage_project_count ?? 0) > 0 && (() => {
                         const n = ind.usage_project_count ?? 0;
-                        return <span className="ml-1 text-xs text-muted-foreground">· {n} project{n === 1 ? "" : "s"}</span>;
+                        return <span className="ml-1 text-xs text-muted-foreground">· {(n === 1 ? t.projectCountOne : t.projectCountOther).replace("{n}", String(n))}</span>;
                       })()}
-                      {ind.archived_at && <Badge variant="outline" className="ml-2 text-xs">Archived</Badge>}
+                      {ind.archived_at && <Badge variant="outline" className="ml-2 text-xs">{t.archivedBadge}</Badge>}
                       {/* TableCell defaults to whitespace-nowrap, so the description
                           needs whitespace-normal to wrap onto further lines at all. */}
                       {ind.description && <p className="text-xs text-muted-foreground font-normal mt-0.5 whitespace-normal [overflow-wrap:anywhere]">{ind.description}</p>}
@@ -312,7 +314,7 @@ export default function IndicatorsPage() {
                     <TableCell className="text-xs text-muted-foreground whitespace-normal [overflow-wrap:anywhere] align-top">{ind.means_of_verification || <Dash />}</TableCell>
                     <TableCell className="align-top">
                       {ind.archived_at ? (
-                        <Hint label="Restore">
+                        <Hint label={t.restore}>
                           <Button aria-label="Restore" variant="ghost" size="icon" className="size-7" onClick={() => handleRestore(ind.id)}>
                             <ArchiveRestore className="size-3.5" />
                           </Button>
@@ -321,7 +323,7 @@ export default function IndicatorsPage() {
                         <RowActions
                           onEdit={() => startEdit(ind)}
                           onDelete={() => handleArchive(ind)}
-                          deleteTitle={ind.usage.length > 0 ? `Archive (used in ${ind.usage.length} report${ind.usage.length === 1 ? "" : "s"})` : "Delete permanently (not used in any report)"}
+                          deleteTitle={ind.usage.length > 0 ? (ind.usage.length === 1 ? t.archiveUsedOne : t.archiveUsedOther).replace("{n}", String(ind.usage.length)) : t.deletePermanently}
                         />
                       )}
                     </TableCell>
@@ -337,7 +339,7 @@ export default function IndicatorsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-semibold leading-snug flex-1">{ind.name}</p>
                   {ind.archived_at ? (
-                    <Hint label="Restore">
+                    <Hint label={t.restore}>
                       <Button aria-label="Restore" variant="ghost" size="icon" className="size-7" onClick={() => handleRestore(ind.id)}>
                         <ArchiveRestore className="size-3.5" />
                       </Button>
@@ -346,7 +348,7 @@ export default function IndicatorsPage() {
                     <HoverActions
                       onEdit={() => startEdit(ind)}
                       onDelete={() => handleArchive(ind)}
-                      deleteTitle={ind.usage.length > 0 ? `Archive (used in ${ind.usage.length} report${ind.usage.length === 1 ? "" : "s"})` : "Delete permanently (not used in any report)"}
+                      deleteTitle={ind.usage.length > 0 ? (ind.usage.length === 1 ? t.archiveUsedOne : t.archiveUsedOther).replace("{n}", String(ind.usage.length)) : t.deletePermanently}
                     />
                   )}
                 </div>
@@ -358,11 +360,11 @@ export default function IndicatorsPage() {
                   {ind.category && <Tag>{ind.category}</Tag>}
                   {ind.cycle && <Tag>{cycleLabel(ind.cycle)}</Tag>}
                   {kindFilter === "all" && (
-                    <Tag>{ind.is_standard ? "Standard" : "Custom"}</Tag>
+                    <Tag>{ind.is_standard ? t.kindStandard : t.kindCustom}</Tag>
                   )}
                   {!ind.is_standard && (ind.usage_project_count ?? 0) > 0 && (() => {
                     const n = ind.usage_project_count ?? 0;
-                    return <Tag>{n} project{n === 1 ? "" : "s"}</Tag>;
+                    return <Tag>{(n === 1 ? t.projectCountOne : t.projectCountOther).replace("{n}", String(n))}</Tag>;
                   })()}
                 </div>
               </div>

@@ -18,40 +18,48 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
-const UPLOAD_SECTIONS = [
-  { value: "surveys", label: "Survey" },
-  { value: "risk",    label: "Risk Management" },
+// Functions (not constants) so the labels are read at render time.
+const uploadSections = () => [
+  { value: "surveys", label: labels.adminPagesUpload.sections.surveys },
+  { value: "risk",    label: labels.adminPagesUpload.sections.risk },
 ];
 
 // Report-scoped sections (annual/final report data). Only meaningful when the
 // export includes reports.
-const REPORT_DOWNLOAD_SECTIONS = [
-  { value: "overview",          label: "Overview" },
-  { value: "surveys",           label: "Survey" },
-  { value: "achievements",      label: "Key Achievements" },
-  { value: "partnerships",      label: "Partnerships" },
-  { value: "results",           label: "Results" },
-  { value: "lessons",           label: "Lessons Learned" },
-  { value: "external_coverage", label: "External Coverage" },
-  { value: "testimonials",      label: "Testimonials" },
-  { value: "risk",              label: "Risk Management" },
-  { value: "indicators",        label: "Indicators" },
-  { value: "workplan",          label: "Work Plan" },
-  { value: "expenditure",       label: "Budget" },
-  { value: "transfers",         label: "Transfers" },
-  { value: "complementary",     label: "Complementary Funding" },
-];
+const reportDownloadSections = () => {
+  const S = labels.adminPagesUpload.sections;
+  return [
+    { value: "overview",          label: S.overview },
+    { value: "surveys",           label: S.surveys },
+    { value: "achievements",      label: S.achievements },
+    { value: "partnerships",      label: S.partnerships },
+    { value: "results",           label: S.results },
+    { value: "lessons",           label: S.lessons },
+    { value: "external_coverage", label: S.external_coverage },
+    { value: "testimonials",      label: S.testimonials },
+    { value: "risk",              label: S.risk },
+    { value: "indicators",        label: S.indicators },
+    { value: "workplan",          label: S.workplan },
+    { value: "expenditure",       label: S.expenditure },
+    { value: "transfers",         label: S.transfers },
+    { value: "complementary",     label: S.complementary },
+  ];
+};
 
 // Prodoc (project-document) sections — project-scoped, no report year. Only
 // meaningful when the export includes prodocs.
-const PRODOC_DOWNLOAD_SECTIONS = [
-  { value: "prodoc_narratives",  label: "Narratives" },
-  { value: "prodoc_workplan",    label: "Baseline Work Plan" },
-  { value: "prodoc_budgets",     label: "Baseline Budget" },
-];
+const prodocDownloadSections = () => {
+  const S = labels.adminPagesUpload.sections;
+  return [
+    { value: "prodoc_narratives",  label: S.prodoc_narratives },
+    { value: "prodoc_workplan",    label: S.prodoc_workplan },
+    { value: "prodoc_budgets",     label: S.prodoc_budgets },
+  ];
+};
 
 type ExportType = "report" | "prodoc" | "both";
 
@@ -144,8 +152,8 @@ function FileDropzone({
             <UploadCloud className="size-5 text-muted-foreground" />
           </div>
           <div>
-            <p className="text-sm font-medium">Drop your file here</p>
-            <p className="text-xs text-muted-foreground mt-0.5">CSV or XLSX · click to browse</p>
+            <p className="text-sm font-medium">{labels.adminPagesUpload.dropFile}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{labels.adminPagesUpload.dropFileHint}</p>
           </div>
         </>
       )}
@@ -175,13 +183,13 @@ function ImportPanel() {
       form.append("section", section);
       const res = await fetch("/api/upload/file", { method: "POST", body: form });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || "Upload failed");
+      if (!res.ok) throw new Error(d.error || labels.adminPagesUpload.uploadFailed);
       setState("success");
       setResult(d);
-      setMessage(`${d.inserted} inserted · ${d.skipped} skipped`);
+      setMessage(labels.adminPagesUpload.uploadResult.replace("{inserted}", String(d.inserted)).replace("{skipped}", String(d.skipped)));
     } catch (e) {
       setState("error");
-      setMessage(e instanceof Error ? e.message : "Upload failed");
+      setMessage(e instanceof Error ? e.message : labels.adminPagesUpload.uploadFailed);
     }
   }
 
@@ -195,17 +203,17 @@ function ImportPanel() {
           <ArrowUpFromLine className="size-4 text-muted-foreground" />
         </div>
         <div>
-          <p className="text-sm font-semibold">Import data</p>
-          <p className="text-xs text-muted-foreground">CSV or XLSX, one section at a time</p>
+          <p className="text-sm font-semibold">{labels.adminPagesUpload.importTitle}</p>
+          <p className="text-xs text-muted-foreground">{labels.adminPagesUpload.importDescription}</p>
         </div>
       </div>
 
       <div className="flex flex-col gap-5 pt-5 flex-1">
         {/* Section tabs */}
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-2">Section</p>
+          <p className="text-xs font-medium text-muted-foreground mb-2">{labels.adminPagesUpload.sectionLabel}</p>
           <div className="flex gap-1 p-1 rounded-lg bg-muted">
-            {UPLOAD_SECTIONS.map((s) => (
+            {uploadSections().map((s) => (
               <button
                 key={s.value}
                 onClick={() => { setSection(s.value); clear(); }}
@@ -226,12 +234,12 @@ function ImportPanel() {
         {schema && (
           <div className="rounded-lg bg-muted/40 border px-3.5 py-3 space-y-1">
             <div className="flex gap-1.5 text-xs">
-              <span className="font-medium text-foreground shrink-0">Required:</span>
+              <span className="font-medium text-foreground shrink-0">{labels.adminPagesUpload.required}</span>
               <span className="font-mono text-muted-foreground">{schema.required}</span>
             </div>
             {schema.optional && (
               <div className="flex gap-1.5 text-xs">
-                <span className="font-medium text-foreground shrink-0">Optional:</span>
+                <span className="font-medium text-foreground shrink-0">{labels.adminPagesUpload.optional}</span>
                 <span className="font-mono text-muted-foreground">{schema.optional}</span>
               </div>
             )}
@@ -267,7 +275,7 @@ function ImportPanel() {
             className="w-full"
             size="sm"
           >
-            {state === "uploading" ? "Uploading…" : state === "success" ? "Uploaded" : "Upload"}
+            {state === "uploading" ? labels.adminPagesUpload.uploading : state === "success" ? labels.adminPagesUpload.uploaded : labels.adminPagesUpload.upload}
           </Button>
         </div>
       </div>
@@ -297,9 +305,9 @@ function SectionMultiSelect({
   const count = values.filter((v) => selected.includes(v)).length;
   const allSelected = count === values.length;
   const triggerLabel =
-    count === 0 ? `No ${label.toLowerCase()}`
-    : allSelected ? `All ${label.toLowerCase()}`
-    : `${count} of ${values.length} selected`;
+    count === 0 ? labels.adminPagesUpload.multiSelectNone.replace("{label}", label.toLowerCase())
+    : allSelected ? labels.adminPagesUpload.multiSelectAll.replace("{label}", label.toLowerCase())
+    : labels.adminPagesUpload.multiSelectCount.replace("{count}", String(count)).replace("{total}", String(values.length));
 
   return (
     <div>
@@ -317,7 +325,7 @@ function SectionMultiSelect({
             onCheckedChange={() => onSetAll(values, !allSelected)}
             onSelect={(e) => e.preventDefault()}
           >
-            {allSelected ? "Clear all" : "Select all"}
+            {allSelected ? labels.adminPagesUpload.clearAll : labels.adminPagesUpload.selectAll}
           </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           {items.map((i) => (
@@ -345,9 +353,9 @@ function ExportPanel() {
   // Reports and project documents are independent toggles; either or both.
   const [wantReport, setWantReport] = useState(true);
   const [wantProdoc, setWantProdoc] = useState(true);
-  const [sections, setSections] = useState<string[]>([
-    ...REPORT_DOWNLOAD_SECTIONS.map((s) => s.value),
-    ...PRODOC_DOWNLOAD_SECTIONS.map((s) => s.value),
+  const [sections, setSections] = useState<string[]>(() => [
+    ...reportDownloadSections().map((s) => s.value),
+    ...prodocDownloadSections().map((s) => s.value),
   ]);
   const [includeDocuments, setIncludeDocuments] = useState(true);
   const [includePhotos, setIncludePhotos] = useState(true);
@@ -370,8 +378,8 @@ function ExportPanel() {
   // export.
   const visibleValues = useMemo(() => {
     const set = new Set<string>();
-    if (wantReport) REPORT_DOWNLOAD_SECTIONS.forEach((s) => set.add(s.value));
-    if (wantProdoc) PRODOC_DOWNLOAD_SECTIONS.forEach((s) => set.add(s.value));
+    if (wantReport) reportDownloadSections().forEach((s) => set.add(s.value));
+    if (wantProdoc) prodocDownloadSections().forEach((s) => set.add(s.value));
     return set;
   }, [wantReport, wantProdoc]);
 
@@ -411,12 +419,12 @@ function ExportPanel() {
   }, [projects]);
 
   const projectFilterLabel = (() => {
-    if (selectedProjectIds.length === 0) return "All projects";
+    if (selectedProjectIds.length === 0) return labels.adminPagesUpload.allProjects;
     if (selectedProjectIds.length === 1) {
       const p = projects.find((x) => x.id === selectedProjectIds[0]);
-      return p ? p.short_name || p.project_title : "1 project";
+      return p ? p.short_name || p.project_title : labels.adminPagesUpload.oneProject;
     }
-    return `${selectedProjectIds.length} projects selected`;
+    return labels.adminPagesUpload.projectsSelected.replace("{count}", String(selectedProjectIds.length));
   })();
 
   async function handleDownload() {
@@ -434,7 +442,7 @@ function ExportPanel() {
       const res = await fetch(`/api/download/zip?${params.toString()}`);
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || "Download failed");
+        throw new Error(d.error || labels.adminPagesUpload.downloadFailed);
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -444,7 +452,7 @@ function ExportPanel() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Download failed");
+      setError(e instanceof Error ? e.message : labels.adminPagesUpload.downloadFailed);
     } finally {
       setDownloading(false);
     }
@@ -463,8 +471,8 @@ function ExportPanel() {
           <ArrowDownToLine className="size-4 text-muted-foreground" />
         </div>
         <div>
-          <p className="text-sm font-semibold">Export data</p>
-          <p className="text-xs text-muted-foreground">Bundle CSVs and uploaded files into a ZIP</p>
+          <p className="text-sm font-semibold">{labels.adminPagesUpload.exportTitle}</p>
+          <p className="text-xs text-muted-foreground">{labels.adminPagesUpload.exportDescription}</p>
         </div>
       </div>
 
@@ -472,7 +480,7 @@ function ExportPanel() {
         {/* Scope: projects + type */}
         <div className="flex flex-col gap-3">
           <div>
-            <p className="text-xs font-medium text-muted-foreground mb-2">Projects</p>
+            <p className="text-xs font-medium text-muted-foreground mb-2">{labels.adminPagesUpload.projectsLabel}</p>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="w-full h-9 justify-between font-normal">
@@ -488,7 +496,7 @@ function ExportPanel() {
                   onCheckedChange={() => setSelectedProjectIds([])}
                   onSelect={(e) => e.preventDefault()}
                 >
-                  All projects
+                  {labels.adminPagesUpload.allProjects}
                 </DropdownMenuCheckboxItem>
                 {groupedProjects.map((g) => (
                   <DropdownMenuGroup key={g.partner}>
@@ -511,15 +519,15 @@ function ExportPanel() {
           </div>
 
           <div>
-            <p className="text-xs font-medium text-muted-foreground mb-2">Include</p>
+            <p className="text-xs font-medium text-muted-foreground mb-2">{labels.adminPagesUpload.includeLabel}</p>
             <div className="grid grid-cols-2 gap-2">
               <label className="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm">
                 <input type="checkbox" checked={wantReport} onChange={(e) => setWantReport(e.target.checked)} className="size-4" />
-                <span className="font-medium">Reports</span>
+                <span className="font-medium">{labels.adminPagesUpload.includeReports}</span>
               </label>
               <label className="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm">
                 <input type="checkbox" checked={wantProdoc} onChange={(e) => setWantProdoc(e.target.checked)} className="size-4" />
-                <span className="font-medium">Project Docs</span>
+                <span className="font-medium">{labels.adminPagesUpload.includeProjectDocs}</span>
               </label>
             </div>
           </div>
@@ -530,8 +538,8 @@ function ExportPanel() {
           <div className="flex flex-col gap-3">
             {wantReport && (
               <SectionMultiSelect
-                label="Report sections"
-                items={REPORT_DOWNLOAD_SECTIONS}
+                label={labels.adminPagesUpload.reportSections}
+                items={reportDownloadSections()}
                 selected={sections}
                 onToggle={toggleSection}
                 onSetAll={setAllSections}
@@ -539,8 +547,8 @@ function ExportPanel() {
             )}
             {wantProdoc && (
               <SectionMultiSelect
-                label="Project-document sections"
-                items={PRODOC_DOWNLOAD_SECTIONS}
+                label={labels.adminPagesUpload.prodocSections}
+                items={prodocDownloadSections()}
                 selected={sections}
                 onToggle={toggleSection}
                 onSetAll={setAllSections}
@@ -551,15 +559,15 @@ function ExportPanel() {
 
         {/* Uploaded files */}
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-2">Uploaded files</p>
+          <p className="text-xs font-medium text-muted-foreground mb-2">{labels.adminPagesUpload.uploadedFiles}</p>
           <div className="grid grid-cols-2 gap-2">
             <label className="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm">
               <input type="checkbox" checked={includeDocuments} onChange={(e) => setIncludeDocuments(e.target.checked)} className="size-4" />
-              <span className="font-medium">Documents</span>
+              <span className="font-medium">{labels.adminPagesUpload.documents}</span>
             </label>
             <label className="flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm">
               <input type="checkbox" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} className="size-4" />
-              <span className="font-medium">Photos</span>
+              <span className="font-medium">{labels.adminPagesUpload.photos}</span>
             </label>
           </div>
         </div>
@@ -567,17 +575,17 @@ function ExportPanel() {
         {/* Summary */}
         <div className="rounded-lg bg-muted/40 border px-3.5 py-3">
           {nothingToExport ? (
-            <p className="text-xs text-muted-foreground">Nothing selected — pick at least one section or file type.</p>
+            <p className="text-xs text-muted-foreground">{labels.adminPagesUpload.nothingSelected}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Exporting{" "}
+              {labels.adminPagesUpload.exporting}{" "}
               <span className="font-medium text-foreground">{projectFilterLabel.toLowerCase()}</span>
               {" · "}
-              <span className="font-medium text-foreground">{effectiveSections.length} section{effectiveSections.length !== 1 ? "s" : ""}</span>
+              <span className="font-medium text-foreground">{(effectiveSections.length !== 1 ? labels.adminPagesUpload.sectionCountOther : labels.adminPagesUpload.sectionCountOne).replace("{count}", String(effectiveSections.length))}</span>
               {(includeDocuments || includePhotos) && (
                 <>
                   {" · "}
-                  {[includeDocuments && "documents", includePhotos && "photos"].filter(Boolean).join(" + ")}
+                  {[includeDocuments && labels.adminPagesUpload.summaryDocuments, includePhotos && labels.adminPagesUpload.summaryPhotos].filter(Boolean).join(" + ")}
                 </>
               )}
               .
@@ -595,7 +603,7 @@ function ExportPanel() {
             size="sm"
           >
             <Download className="size-3.5" />
-            {downloading ? "Preparing…" : "Download ZIP"}
+            {downloading ? labels.adminPagesUpload.preparing : labels.adminPagesUpload.downloadZip}
           </Button>
         </div>
       </div>
@@ -609,9 +617,9 @@ export default function UploadDownloadPage() {
   return (
     <div className="flex flex-col h-full">
       <div className="on-dark bg-neutral-950 text-white px-8 h-32 flex flex-col justify-center shrink-0">
-        <h1 className="t-title-banner">Import / Export</h1>
+        <h1 className="t-title-banner">{labels.adminPagesUpload.title}</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Bulk import section data or export all reports as CSV files
+          {labels.adminPagesUpload.description}
         </p>
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import labels from "@/lib/labels";
 
 // Top-level error boundary. This catches render/runtime errors thrown in the
 // root layout itself (where `error.tsx` cannot reach) and replaces the whole
@@ -29,9 +30,9 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body style={{ fontFamily: "system-ui, sans-serif", padding: "3rem", textAlign: "center" }}>
-        <h1 style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>Something went wrong</h1>
+        <h1 style={{ fontSize: "1.5rem", marginBottom: "0.5rem" }}>{labels.systemErrors.title}</h1>
         <p style={{ color: "#555", marginBottom: "1.5rem" }}>
-          An unexpected error occurred. Please try again.
+          {labels.systemErrors.globalMessage}
         </p>
         <button
           onClick={() => reset()}
@@ -44,7 +45,7 @@ export default function GlobalError({
             cursor: "pointer",
           }}
         >
-          Try again
+          {labels.systemErrors.tryAgain}
         </button>
       </body>
     </html>

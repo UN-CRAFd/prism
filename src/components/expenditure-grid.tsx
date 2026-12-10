@@ -337,7 +337,7 @@ export function ExpenditurePartnerEditor({
     setError(null);
     try {
       const res = await fetch(`/api/expenditure?reportId=${reportId}`);
-      if (!res.ok) throw new Error("Failed to load expenditure");
+      if (!res.ok) throw new Error(labels.expenditure.loadFailed);
       const d: ExpenditurePayload = await res.json();
       setData(d);
       const init: Record<number, EditState> = {};
@@ -362,7 +362,7 @@ export function ExpenditurePartnerEditor({
       plannedRef.current = plan;
       plannedDirtyRef.current = new Set();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.expenditure.unknownError);
     } finally {
       setLoading(false);
     }
@@ -412,7 +412,7 @@ export function ExpenditurePartnerEditor({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reportId, categoryId: catId, year, planned_amount: parseAmount(snap) }),
         });
-        if (!r.ok) throw new Error("Failed to save estimated expenditure");
+        if (!r.ok) throw new Error(labels.expenditure.saveEstimatedFailed);
         // Typed again while saving → stays dirty for the next round.
         if ((plannedRef.current[key] ?? "") === snap) plannedDirtyRef.current.delete(key);
       }));
@@ -448,7 +448,7 @@ export function ExpenditurePartnerEditor({
           ...(d.proposedBudget ? { proposed_amount: requestedOf(c.id) } : {}),
           comment: e.comment || null,
         }),
-      }).then((r) => { if (!r.ok) throw new Error(`Failed to save ${c.name}`); });
+      }).then((r) => { if (!r.ok) throw new Error(labels.expenditure.saveCategoryFailed.replace("{name}", c.name)); });
     }));
     // Indirect support costs: one figure on the document, saved on its own.
     let iscFailed = false;
@@ -477,9 +477,9 @@ export function ExpenditurePartnerEditor({
       }
       return n;
     });
-    if (plannedFailed) throw new Error("Failed to save estimated expenditure");
-    if (catResults.some((r) => r.status === "rejected")) throw new Error("Failed to save expenditure");
-    if (iscFailed) throw new Error("Failed to save indirect support costs");
+    if (plannedFailed) throw new Error(labels.expenditure.saveEstimatedFailed);
+    if (catResults.some((r) => r.status === "rejected")) throw new Error(labels.expenditure.saveFailed);
+    if (iscFailed) throw new Error(labels.expenditure.saveIscFailed);
   }, [reportId]);
 
   const { schedule, flushNow } = useAutosave(flush, { onStateChange: onSaveStateChange });
@@ -743,7 +743,7 @@ export function ExpenditurePartnerEditor({
                 />
               )}
               {label}
-              {info && <InfoPopover description={info} triggerTitle="About this row" descriptionHeading={label} />}
+              {info && <InfoPopover description={info} triggerTitle={labels.expenditure.aboutRow} descriptionHeading={label} />}
             </span>
           </Hint>
         </td>
@@ -841,35 +841,35 @@ export function ExpenditurePartnerEditor({
           {/* Just the figures. A sentence appears only when categories or the
               indirect support costs are overspent. */}
           <SummaryBox
-            label="Non-ISC Budget (Remaining)"
+            label={labels.expenditure.summary.budgetRemaining}
             value={formatAmount(budgetLeft) || "0"}
             tone={budgetLeft < -0.005 ? "bad" : "good"}
           />
           <SummaryBox
-            label="ISC Budget (Remaining)"
+            label={labels.expenditure.summary.iscRemaining}
             value={formatAmount(iscLeft) || "0"}
             tone={iscLeft < -0.005 ? "bad" : "good"}
-            note={iscLeft < -0.005 ? "Indirect support costs are above the approved amount. CRAF'd will be in contact." : undefined}
+            note={iscLeft < -0.005 ? labels.expenditure.summary.iscOver : undefined}
           />
           <SummaryBox
-            label="Categories Overspent"
+            label={labels.expenditure.summary.categoriesOverspent}
             value={pct(overspendShare)}
             tone={overspendTotal <= 0.005 ? "good" : overspendLevel === "none" ? "warn" : "bad"}
             note={
               overspendLevel === "steering"
-                ? "Above 20%: the budget needs steering committee approval. CRAF'd will be in contact."
+                ? labels.expenditure.summary.overSteering
                 : overspendLevel === "crafd"
-                  ? "Above 10%: CRAF'd will be in contact to review the budget."
+                  ? labels.expenditure.summary.overCrafd
                   : undefined
             }
           />
           <SummaryBox
-            label="ISC of Total Spent"
+            label={labels.expenditure.summary.iscShare}
             value={iscShare === null ? "—" : pct(iscShare)}
             tone={iscShare === null ? "neutral" : iscShare - iscShareAllowed > 0.05 ? "bad" : "good"}
             note={
               iscShare !== null && iscShare - iscShareAllowed > 0.05
-                ? `Above the allowed ${pct(iscShareAllowed)}. CRAF'd will be in contact.`
+                ? labels.expenditure.summary.iscShareOver.replace("{pct}", pct(iscShareAllowed))
                 : undefined
             }
           />
@@ -877,7 +877,7 @@ export function ExpenditurePartnerEditor({
       )}
       {showProposed && data.forecastsAvailable !== true && (
         <div className="shrink-0 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-xs text-red-900">
-          Estimated expenditure cannot be saved on this database yet — the administrator needs to run{" "}
+          {labels.expenditure.forecastsUnavailable}{" "}
           <code>db/add-expenditure-forecasts.sql</code>.
         </div>
       )}
@@ -895,11 +895,11 @@ export function ExpenditurePartnerEditor({
                 const base = cn("px-3 py-2 border-b align-bottom", HEAD_DIVIDER, HEAD_COLOR, HEAD_TEXT, fillHeight && "sticky top-0 z-30");
                 return (
                   <>
-                    <th style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left border-r", base, HEAD_BG, fillHeight && "sticky")}>Budget categories</th>
-                    {isUpdate && <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>Description<RequiredMark /></th>}
-                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, HEAD_BG)}>Approved budget (USD)</th>
-                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? "Expenditure (USD, to date)" : "Expenditure (USD)"}<RequiredMark /></th>
-                    <th style={stick} className={cn("text-right border-l min-w-[120px]", base, HEAD_BG)}>Difference (USD)</th>
+                    <th style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left border-r", base, HEAD_BG, fillHeight && "sticky")}>{labels.expenditure.budgetCategories}</th>
+                    {isUpdate && <th style={stick} className={cn("text-left border-l w-[280px] min-w-[280px] max-w-[280px]", base, HEAD_BG)}>{labels.expenditure.description}<RequiredMark /></th>}
+                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, HEAD_BG)}>{labels.expenditure.columns.approvedBudgetUsd}</th>
+                    <th style={stick} className={cn("text-right border-l min-w-[130px]", base, CURRENT_YEAR_HEAD)}>{toDate ? labels.expenditure.columns.expenditureUsdToDate : labels.expenditure.columns.expenditureUsd}<RequiredMark /></th>
+                    <th style={stick} className={cn("text-right border-l min-w-[120px]", base, HEAD_BG)}>{labels.expenditure.columns.differenceUsd}</th>
                   </>
                 );
               })()}
@@ -907,8 +907,8 @@ export function ExpenditurePartnerEditor({
           ) : (
           <>
           <tr className="text-xs" ref={headRowRef}>
-            <th rowSpan={2} style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left px-3 py-2 border-r border-b align-bottom", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "sticky")}>Budget categories</th>
-            <th colSpan={showProposed ? 4 : 3} style={fillHeight ? { position: "sticky", top: 0, zIndex: 30 } : undefined} className={cn("px-2 py-2 text-center border-r border-b", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "h-8")}>Total (USD)</th>
+            <th rowSpan={2} style={fillHeight ? { ...L.fz("cat", 40), top: 0 } : L.fz("cat", 30)} className={cn("text-left px-3 py-2 border-r border-b align-bottom", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "sticky")}>{labels.expenditure.budgetCategories}</th>
+            <th colSpan={showProposed ? 4 : 3} style={fillHeight ? { position: "sticky", top: 0, zIndex: 30 } : undefined} className={cn("px-2 py-2 text-center border-r border-b", HEAD_DIVIDER, HEAD_COLOR, HEAD_BG, HEAD_TEXT, fillHeight && "h-8")}>{labels.expenditure.totalUsd}</th>
             {isUpdate && (
             <th
               rowSpan={2}
@@ -921,37 +921,37 @@ export function ExpenditurePartnerEditor({
                 fillHeight && "sticky top-0 z-30"
               )}
             >
-              Description<RequiredMark />
+              {labels.expenditure.description}<RequiredMark />
             </th>
             )}
             {/* nowrap: a year label that wrapped would make this row taller
                 than the row below expects, and the two would overlap. */}
             {columnYears.map((y) => (
               <th key={y} colSpan={yearSpan(y)} className={cn("px-2 py-2 text-center border-l border-b whitespace-nowrap", HEAD_DIVIDER, YEAR_EDGE, HEAD_COLOR, HEAD_TEXT, y === currentYear ? CURRENT_YEAR_HEAD : extensionSet.has(y) ? EXTENSION_HEAD : HEAD_BG, fillHeight && "sticky top-0 z-30 h-8")}>
-                {y} (USD)
+                {labels.expenditure.columns.yearUsd.replace("{year}", String(y))}
                 {/* The year being reported is only part of a year unless this
                     update is also the annual report. */}
-                {y === currentYear && toDate && !forecastYearSet.has(y) && <span className="ml-1 font-normal normal-case">· to date</span>}
-                {extensionSet.has(y) && <span className="ml-1 font-normal normal-case">· extension</span>}
+                {y === currentYear && toDate && !forecastYearSet.has(y) && <span className="ml-1 font-normal normal-case">{labels.expenditure.columns.toDateSuffix}</span>}
+                {extensionSet.has(y) && <span className="ml-1 font-normal normal-case">{labels.expenditure.columns.extensionSuffix}</span>}
               </th>
             ))}
           </tr>
           <tr className="text-muted-foreground">
-            <th style={fillHeight ? { ...L.fz("app", 40), top: headRowHeight } : L.fz("app", 30)} className={cn("px-2 py-1.5 text-right border-b", HEAD_DIVIDER, SUBHEAD_BG, SUBHEAD_TEXT, HEAD_COLOR, fillHeight && "sticky")}>Approved total budget</th>
-            <th style={fillHeight ? { ...L.fz("exp", 40), top: headRowHeight } : L.fz("exp", 30)} className={cn("px-2 py-1.5 text-right border-b", HEAD_DIVIDER, SUBHEAD_BG, SUBHEAD_TEXT, HEAD_COLOR, fillHeight && "sticky")}>Total expenditure</th>
+            <th style={fillHeight ? { ...L.fz("app", 40), top: headRowHeight } : L.fz("app", 30)} className={cn("px-2 py-1.5 text-right border-b", HEAD_DIVIDER, SUBHEAD_BG, SUBHEAD_TEXT, HEAD_COLOR, fillHeight && "sticky")}>{labels.expenditure.columns.approvedTotalBudget}</th>
+            <th style={fillHeight ? { ...L.fz("exp", 40), top: headRowHeight } : L.fz("exp", 30)} className={cn("px-2 py-1.5 text-right border-b", HEAD_DIVIDER, SUBHEAD_BG, SUBHEAD_TEXT, HEAD_COLOR, fillHeight && "sticky")}>{labels.expenditure.columns.totalExpenditure}</th>
             {/* "Difference" only needs qualifying once there is a second one to
                 tell it apart from — the plain page keeps the shorter header. */}
             <th style={fillHeight ? { ...L.fz("diff", 40), top: headRowHeight } : L.fz("diff", 30)} className={cn("px-2 py-1.5 text-right border-b", HEAD_DIVIDER, SUBHEAD_BG, !showProposed && "border-r", SUBHEAD_TEXT, HEAD_COLOR, fillHeight && "sticky")}>
-              {showProposed ? "Difference to total approved budget" : "Difference"}
+              {showProposed ? labels.expenditure.columns.differenceToApproved : labels.expenditure.columns.difference}
             </th>
             {showProposed && (
               <>
-                <Hint label={autoRequested ? "Calculated: total expenditure so far + the estimated annual expenditure for the remaining years." : undefined}>
+                <Hint label={autoRequested ? labels.expenditure.columns.newRequestedTotalHint : undefined}>
                   <th
                     style={fillHeight ? { ...L.fz("prop", 40), top: headRowHeight } : L.fz("prop", 30)}
                     className={cn("px-2 py-1.5 text-right border-l border-r border-b", HEAD_DIVIDER, CURRENT_YEAR_HEAD, SUBHEAD_TEXT, HEAD_COLOR, fillHeight && "sticky")}
                   >
-                    New requested total budget
+                    {labels.expenditure.columns.newRequestedTotal}
                   </th>
                 </Hint>
               </>
@@ -983,12 +983,11 @@ export function ExpenditurePartnerEditor({
                   <Hint label={
                       overspent
                         ? autoRequested
-                          ? `The new requested total is ${formatAmount(over)} above the approved total budget.`
-                          : `Overspent by ${formatAmount(over)} against the ${
-                              showProposed && parseAmount(edits[c.id]?.prop ?? "") !== null
-                                ? "new requested total budget"
-                                : "approved total budget"
-                            }.`
+                          ? labels.expenditure.hints.requestedAboveApproved.replace("{amount}", formatAmount(over))
+                          : (showProposed && parseAmount(edits[c.id]?.prop ?? "") !== null
+                              ? labels.expenditure.hints.overspentAgainstRequested
+                              : labels.expenditure.hints.overspentAgainstApproved
+                            ).replace("{amount}", formatAmount(over))
                         : undefined
                     }>
                     <span
@@ -996,7 +995,7 @@ export function ExpenditurePartnerEditor({
                     >
                       {overspent && <AlertTriangle className="size-3.5 shrink-0 text-crafd-yellow-900" aria-hidden />}
                       {c.name}
-                      <InfoPopover description={(labels.expenditure.categoryDescriptions as Record<string, string | undefined>)[c.name]} triggerTitle="Category description" descriptionHeading="About this category" />
+                      <InfoPopover description={(labels.expenditure.categoryDescriptions as Record<string, string | undefined>)[c.name]} triggerTitle={labels.expenditure.categoryDescriptionTitle} descriptionHeading={labels.expenditure.aboutCategory} />
                     </span>
                   </Hint>
                 </td>
@@ -1007,7 +1006,7 @@ export function ExpenditurePartnerEditor({
                         <CollapsedTextarea
                           value={edits[c.id]?.comment ?? ""}
                           onChange={(e) => update(c.id, { comment: e.target.value })}
-                          placeholder="Include all the key outputs yearwise."
+                          placeholder={labels.expenditure.descriptionPlaceholder}
                           className="text-xs"
                         />
                         <WordCounter value={edits[c.id]?.comment} limitKey="expenditure_entries.comment" />
@@ -1033,7 +1032,7 @@ export function ExpenditurePartnerEditor({
                   <>
                     {/* Calculated, never typed: spent so far + planned for the
                         remaining years of the project cycle. */}
-                    <Hint label={`Spent ${formatAmount(expT) || "0"} + estimated ${formatAmount(plannedTotal(c.id)) || "0"}`}>
+                    <Hint label={labels.expenditure.hints.spentPlusEstimated.replace("{spent}", formatAmount(expT) || "0").replace("{estimated}", formatAmount(plannedTotal(c.id)) || "0")}>
                       <td
                         style={L.fz("prop")}
                         className="px-2 py-2 text-right border-l border-r border-t bg-card"
@@ -1048,7 +1047,7 @@ export function ExpenditurePartnerEditor({
                     <CollapsedTextarea
                       value={edits[c.id]?.comment ?? ""}
                       onChange={(e) => update(c.id, { comment: e.target.value })}
-                      placeholder="Include all the key outputs yearwise."
+                      placeholder={labels.expenditure.descriptionPlaceholder}
                       className="text-xs"
                     />
                     <WordCounter value={edits[c.id]?.comment} limitKey="expenditure_entries.comment" />
@@ -1103,14 +1102,14 @@ export function ExpenditurePartnerEditor({
             {/* The sub total carries the overspend verdict and nothing else:
                 orange past 10%, red past 20% (the boxes above say the rest). */}
             {computedRow({
-              label: "Project costs sub total",
+              label: labels.expenditure.rows.subTotal,
               flag:
                 overspendLevel === "steering" ? "error" :
                 overspendLevel === "crafd" ? "warn" : undefined,
               hint:
                 overspendLevel === "steering"
-                  ? `Categories are overspent by $${formatAmount(overspendTotal)} — ${overspendShare.toFixed(1)}%, so the steering committee has to approve the budget.`
-                  : `Categories are overspent by $${formatAmount(overspendTotal)} — ${overspendShare.toFixed(1)}%, so CRAF'd needs to check the budget.`,
+                  ? labels.expenditure.hints.subTotalSteering.replace("{amount}", formatAmount(overspendTotal)).replace("{share}", overspendShare.toFixed(1))
+                  : labels.expenditure.hints.subTotalCrafd.replace("{amount}", formatAmount(overspendTotal)).replace("{share}", overspendShare.toFixed(1)),
               approvedT: sumApprovedTotal,
               expT: sumExpTotal,
               proposedT: sumProposedTotal,
@@ -1124,14 +1123,14 @@ export function ExpenditurePartnerEditor({
                 REQUESTED figure works like a category's: spent so far + the
                 estimated indirect support costs for the remaining years. */}
             {computedRow({
-              label: `Indirect support costs (${Math.round(indirectRate * 100)}%)`,
+              label: labels.expenditure.rows.indirect.replace("{rate}", String(Math.round(indirectRate * 100))),
               flag: isUpdate && iscLeft < -0.005 ? "error" : undefined,
-              hint: "More has been reported than the approved indirect support costs.",
+              hint: labels.expenditure.hints.iscOver,
               info: labels.expenditure.iscDescription,
               approvedT: withIndirect(sumApprovedTotal, indirectRate),
               expT: iscTotal,
               proposedT: iscRequested,
-              proposedTitle: `Spent ${formatAmount(iscTotal) || "0"} + estimated ${formatAmount(iscPlannedTotal) || "0"}`,
+              proposedTitle: labels.expenditure.hints.spentPlusEstimated.replace("{spent}", formatAmount(iscTotal) || "0").replace("{estimated}", formatAmount(iscPlannedTotal) || "0"),
               approvedYear: (y) => withIndirect(sumApproved(y), indirectRate),
               expYear: (y) => iscFor(y),
               expInput: { value: iscExp, onChange: setIsc },
@@ -1140,7 +1139,7 @@ export function ExpenditurePartnerEditor({
               planInput: (y) => ({ value: planned[planKey("isc", y)] ?? "", onChange: (v) => setPlannedIsc(y, v) }),
             })}
             {computedRow({
-              label: "Total",
+              label: labels.expenditure.rows.total,
               strong: true,
               approvedT: withIndirect(sumApprovedTotal, 1 + indirectRate),
               expT: sumExpTotal + iscTotal,
@@ -1163,7 +1162,7 @@ export function ExpenditurePartnerEditor({
           {categoriesWarn && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
-              <span>Categories are overspent by ${formatAmount(overspendTotal)} ({pct(overspendShare)}). CRAF'd will be in contact.</span>
+              <span>{labels.expenditure.warnings.categoriesOverspent.replace("{amount}", formatAmount(overspendTotal)).replace("{share}", pct(overspendShare))}</span>
             </p>
           )}
           {iscLeft < -0.005 && (
@@ -1171,9 +1170,9 @@ export function ExpenditurePartnerEditor({
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
               {/* The ISC as a share of the approved budget (same basis as iscLeft), against the rate allowed. */}
               <span>
-                Indirect support costs are overspent by ${formatAmount(-iscLeft)}
-                {iscShare !== null && <>: they are {pct(iscShare)} of the approved budget, above the {ratePct(indirectRate * 100)} allowed</>}
-                . CRAF'd will be in contact.
+                {labels.expenditure.warnings.iscOverspent.replace("{amount}", formatAmount(-iscLeft))}
+                {iscShare !== null && labels.expenditure.warnings.iscOverspentShare.replace("{share}", pct(iscShare)).replace("{rate}", ratePct(indirectRate * 100))}
+                {labels.expenditure.warnings.iscOverspentEnd}
               </span>
             </p>
           )}
@@ -1219,9 +1218,9 @@ function PlannedYearHead({ current = false, extension = false, fillHeight = fals
   const bg = current ? CURRENT_YEAR_HEAD : extension ? EXTENSION_HEAD : SUBHEAD_BG;
   return (
     <>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[110px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Estimated annual expenditure</th>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Difference</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{labels.expenditure.columns.approvedAnnualBudget}</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[110px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{labels.expenditure.columns.estimatedAnnualExpenditure}</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{labels.expenditure.columns.difference}</th>
     </>
   );
 }
@@ -1238,9 +1237,9 @@ function FragmentYearHead({ current, toDate = false, showDiff = true, fillHeight
   const bg = current ? CURRENT_YEAR_HEAD : SUBHEAD_BG;
   return (
     <>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Approved annual budget</th>
-      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{toDate ? "Annual expenditure (to date)" : "Annual expenditure"}{current && <RequiredMark />}</th>
-      {showDiff && <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>Difference</th>}
+      <th style={style} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{labels.expenditure.columns.approvedAnnualBudget}</th>
+      <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[100px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{toDate ? labels.expenditure.columns.annualExpenditureToDate : labels.expenditure.columns.annualExpenditure}{current && <RequiredMark />}</th>
+      {showDiff && <th style={style} className={cn("px-2 py-1.5 text-right border-b min-w-[90px]", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, bg, sticky)}>{labels.expenditure.columns.difference}</th>}
     </>
   );
 }
@@ -1252,7 +1251,7 @@ function FragmentYearHead({ current, toDate = false, showDiff = true, fillHeight
 function ApprovedOnlyHead({ fillHeight = false, extension = false, top }: { fillHeight?: boolean; extension?: boolean; top: number }) {
   const sticky = fillHeight && "sticky z-30";
   return (
-    <th style={fillHeight ? { position: "sticky", top } : undefined} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, extension ? EXTENSION_HEAD : SUBHEAD_BG, sticky)}>Approved annual budget</th>
+    <th style={fillHeight ? { position: "sticky", top } : undefined} className={cn("px-2 py-1.5 text-right border-l border-b min-w-[100px]", HEAD_DIVIDER, YEAR_EDGE, SUBHEAD_TEXT, extension ? EXTENSION_HEAD : SUBHEAD_BG, sticky)}>{labels.expenditure.columns.approvedAnnualBudget}</th>
   );
 }
 
@@ -1376,7 +1375,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
         fetch(`/api/expenditure-budgets?projectId=${projectId}`),
         fetch(`/api/projects/${projectId}`),
       ]);
-      if (!catRes.ok || !budRes.ok || !projRes.ok) throw new Error("Failed to load expenditure setup");
+      if (!catRes.ok || !budRes.ok || !projRes.ok) throw new Error(labels.expenditureGrid.loadFailed);
       const cats: ExpenditureCategory[] = await catRes.json();
       const bud: { indirectRate: number; years: number[]; budgets: BudgetRow[]; categoryNotes: { category_id: number; description: string | null }[] } = await budRes.json();
       const proj: { grant_size_usd: number | null } = await projRes.json();
@@ -1397,7 +1396,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
       }
       setCategoryNotes(notes);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.expenditure.unknownError);
     } finally {
       setLoading(false);
     }
@@ -1462,7 +1461,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
             approved_amount: parseAmount(amountsRef.current[key] ?? ""),
           }),
         });
-        if (!res.ok) throw new Error("Failed to save budget");
+        if (!res.ok) throw new Error(labels.expenditureGrid.saveBudgetFailed);
       }
       for (const catId of noteCatIds) {
         const note = (categoryNotesRef.current[catId] ?? "").trim();
@@ -1475,7 +1474,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
             description: note === "" ? null : note,
           }),
         });
-        if (!res.ok) throw new Error("Failed to save description");
+        if (!res.ok) throw new Error(labels.expenditureGrid.saveDescriptionFailed);
       }
       setSaveState("saved");
     } catch (e) {
@@ -1528,7 +1527,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId, indirect_cost_rate: fraction }),
       });
-      if (!res.ok) throw new Error("Failed to save rate");
+      if (!res.ok) throw new Error(labels.expenditureGrid.saveRateFailed);
       setSaveState("saved");
     } catch (e) {
       setError(e instanceof Error ? e.message : labels.common.saveFailed);
@@ -1555,7 +1554,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
 
       {years.length === 0 ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-          No report years exist for this project yet. Approved annual budgets are entered per reporting year.
+          {labels.expenditureGrid.noYears}
         </div>
       ) : (
         <>
@@ -1563,9 +1562,9 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className={cn("border-b", HEAD_BG)}>
-                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 w-48 min-w-[180px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Budget categories</th>
-                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Total (USD)</th>
-                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-left border-l min-w-[200px] w-72", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>Description</th>
+                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW } : undefined} className={cn("text-left px-3 py-2 w-48 min-w-[180px]", HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>{labels.expenditure.budgetCategories}</th>
+                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>{labels.expenditure.totalUsd}</th>
+                  <th style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-left border-l min-w-[200px] w-72", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>{labels.expenditure.description}</th>
                   {years.map((y) => (
                     <th key={y} style={fillHeight ? { boxShadow: HEAD_SHADOW_L } : undefined} className={cn("px-2 py-2 text-right border-l min-w-[110px]", HEAD_DIVIDER, HEAD_TEXT, HEAD_BG, HEAD_COLOR, fillHeight && "sticky top-0 z-10")}>{y}<RequiredMark /></th>
                   ))}
@@ -1577,7 +1576,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
                     <td className={cn("px-3 py-2 border-r w-48 align-top font-semibold text-crafd-grey-800", CATEGORY_BG)}>
                       <span className="inline-flex items-start gap-1">
                         {c.name}
-                        <InfoPopover description={(labels.expenditure.categoryDescriptions as Record<string, string | undefined>)[c.name]} triggerTitle="Category description" descriptionHeading="About this category" />
+                        <InfoPopover description={(labels.expenditure.categoryDescriptions as Record<string, string | undefined>)[c.name]} triggerTitle={labels.expenditure.categoryDescriptionTitle} descriptionHeading={labels.expenditure.aboutCategory} />
                       </span>
                     </td>
                     {/* Per-category total renders bold in the default (black) colour — review feedback. */}
@@ -1586,7 +1585,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
                       <Textarea
                         value={categoryNotes[c.id] ?? ""}
                         onChange={(e) => setCategoryNote(c.id, e.target.value)}
-                        placeholder="Include all the key outputs yearwise."
+                        placeholder={labels.expenditure.descriptionPlaceholder}
                         className="text-xs min-h-[60px] resize-y w-full"
                       />
                       <WordCounter value={categoryNotes[c.id]} limitKey="expenditure_budget_category_notes.description" />
@@ -1603,7 +1602,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
                   </tr>
                 ))}
                 <tr className="border-t bg-neutral-100 font-semibold">
-                  <td className="px-3 py-2 border-r">Project costs sub total</td>
+                  <td className="px-3 py-2 border-r">{labels.expenditure.rows.subTotal}</td>
                   <td className="px-2 py-2 text-right border-l"><Num value={totalSub} /></td>
                   <td className="border-l" />
                   {years.map((y) => (<td key={y} className="px-2 py-2 text-right border-l"><Num value={yearSub(y)} /></td>))}
@@ -1611,8 +1610,8 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
                 <tr className="border-t bg-muted/30">
                   <td className="px-3 py-2 border-r">
                     <span className="inline-flex items-center gap-1">
-                      Indirect support costs ({Math.round(rate * 100)}%)
-                      <InfoPopover description={labels.expenditure.iscDescription} triggerTitle="About this row" descriptionHeading="Indirect support costs" />
+                      {labels.expenditure.rows.indirect.replace("{rate}", String(Math.round(rate * 100)))}
+                      <InfoPopover description={labels.expenditure.iscDescription} triggerTitle={labels.expenditure.aboutRow} descriptionHeading={labels.expenditureGrid.iscHeading} />
                     </span>
                   </td>
                   <td className="px-2 py-2 text-right border-l"><Num value={totalSub * rate} /></td>
@@ -1620,7 +1619,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
                   {years.map((y) => (<td key={y} className="px-2 py-2 text-right border-l"><Num value={yearSub(y) * rate} /></td>))}
                 </tr>
                 <tr className="border-t bg-neutral-100 font-semibold">
-                  <td className="px-3 py-2 border-r">Total</td>
+                  <td className="px-3 py-2 border-r">{labels.expenditure.rows.total}</td>
                   <td className="px-2 py-2 text-right border-l"><Num value={totalBudget} kind="strong" /></td>
                   <td className="border-l" />
                   {years.map((y) => (<td key={y} className="px-2 py-2 text-right border-l"><Num value={yearSub(y) * (1 + rate)} kind="strong" /></td>))}
@@ -1632,7 +1631,7 @@ export function ExpenditureAdminEditor({ projectId, isAdmin = true, fillHeight =
           {/* Below table: compact rate editor (admin-only) + funding summary */}
           {isAdmin && (
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-sm text-muted-foreground shrink-0">Indirect support cost rate</span>
+              <span className="text-sm text-muted-foreground shrink-0">{labels.expenditureGrid.rateLabel}</span>
               <Input
                 inputMode="decimal"
                 value={rateInput}

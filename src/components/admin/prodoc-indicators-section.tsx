@@ -82,7 +82,7 @@ function LinkedResultsPicker({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 w-[380px] overflow-auto">
         {options.length === 0 && (
-          <div className="px-2 py-1.5 text-xs text-muted-foreground">No work plan results yet.</div>
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">{labels.indicators.prodocTable.noResults}</div>
         )}
         {options.map((opt) => {
           const checked = selected.includes(opt.key);
@@ -350,19 +350,19 @@ export function ProdocIndicatorsSection({
         <table className="w-full text-sm min-w-[1100px]">
           <thead>
             <tr>
-              <th className={headCell + " w-8 text-right pr-3"} style={headShadow}>#</th>
-              <th className={headCell + " w-full"} style={headShadow}>Indicator</th>
+              <th className={headCell + " w-8 text-right pr-3"} style={headShadow}>{labels.indicators.columns.number}</th>
+              <th className={headCell + " w-full"} style={headShadow}>{labels.indicators.columns.indicatorName}</th>
               <th className={headCell.replace(" text-left ", " text-right ") + " w-32"} style={headShadow}>{labels.indicators.columns.baselineValue}<RequiredMark /></th>
               <th className={headCell + " w-24"} style={headShadow}>{labels.indicators.columns.baselineYear}</th>
               <th className={headCell.replace(" text-left ", " text-right ") + " w-32"} style={headShadow}>{labels.indicators.columns.targetValue}<RequiredMark /></th>
               <th className={headCell + " w-24"} style={headShadow}>{labels.indicators.columns.targetYear}</th>
-              <th className={headCell + " w-48"} style={headShadow}>Linked outcome / output<RequiredMark /></th>
+              <th className={headCell + " w-48"} style={headShadow}>{labels.indicators.columns.linkedResults}<RequiredMark /></th>
               <th className={headCellTight + " w-16 text-right"} style={headShadow} />
             </tr>
           </thead>
           <tbody className="divide-y">
             {tableLines.length === 0 && !creating ? (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No indicators added yet.</td></tr>
+              <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">{labels.indicators.prodocTable.empty}</td></tr>
             ) : tableLines.map((line, idx) => {
               const isEditing = editingId === line.id && draft;
               const values = valuesFor(line);
@@ -385,7 +385,7 @@ export function ProdocIndicatorsSection({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value={CATEGORY_NONE} className="text-muted-foreground">No category</SelectItem>
+                              <SelectItem value={CATEGORY_NONE} className="text-muted-foreground">{labels.indicators.prodocTable.noCategory}</SelectItem>
                               {optionValues("indicatorCategory").map((c) => (
                                 <SelectItem key={c} value={c}>{c}</SelectItem>
                               ))}
@@ -417,8 +417,8 @@ export function ProdocIndicatorsSection({
                             {line.cycle && <Hint label={(labels.indicators.tagHelp.cycles as Record<string, string | undefined>)[line.cycle]}><Tag>{cycleLabel(line.cycle)}</Tag></Hint>}
                             <Hint label={line.is_standard ? labels.indicators.tagHelp.standard : labels.indicators.tagHelp.custom}>
                               {line.is_standard
-                                ? <Tag>Standard</Tag>
-                                : <Tag variant="highlight">Custom</Tag>}
+                                ? <Tag>{labels.indicators.prodocTable.standardTag}</Tag>
+                                : <Tag variant="highlight">{labels.indicators.prodocTable.customTag}</Tag>}
                             </Hint>
                           </div>
                         </div>
@@ -440,7 +440,7 @@ export function ProdocIndicatorsSection({
                         aria-invalid={yearErrors[line.id]?.baseline || undefined}
                       />
                       {yearErrors[line.id]?.baseline && (
-                        <p className="mt-0.5 text-xs text-destructive">Enter a year between 2000 and 2050</p>
+                        <p className="mt-0.5 text-xs text-destructive">{labels.indicators.prodocTable.yearError}</p>
                       )}
                     </div>
                   </td>
@@ -459,7 +459,7 @@ export function ProdocIndicatorsSection({
                         aria-invalid={yearErrors[line.id]?.target || undefined}
                       />
                       {yearErrors[line.id]?.target && (
-                        <p className="mt-0.5 text-xs text-destructive">Enter a year between 2000 and 2050</p>
+                        <p className="mt-0.5 text-xs text-destructive">{labels.indicators.prodocTable.yearError}</p>
                       )}
                     </div>
                   </td>
@@ -484,13 +484,13 @@ export function ProdocIndicatorsSection({
                         // Greyed out while the indicator has data here or in any other document of the project.
                         const v = valuesFor(line);
                         const blockers = [
-                          ...(indicatorLineHasData("prodoc", { baseline_value: v.baseline_value, target_value: v.target_value, linked_results: v.linked_results }) ? ["Project Document"] : []),
+                          ...(indicatorLineHasData("prodoc", { baseline_value: v.baseline_value, target_value: v.target_value, linked_results: v.linked_results }) ? [labels.indicators.prodocTable.blockerProjectDocument] : []),
                           ...(otherDocsWithData[line.indicator_id] ?? []),
                         ];
                         const blocked = blockers.length > 0;
                         return (
                         <div className="flex items-center justify-end">
-                          <Hint label={blocked ? `Has data in ${blockers.join(", ")} — clear it first to remove.` : "Remove indicator"} disabled hideWhenReadOnly>
+                          <Hint label={blocked ? labels.indicators.prodocTable.removeBlocked.replace("{documents}", blockers.join(", ")) : labels.indicators.prodocTable.removeHint} disabled hideWhenReadOnly>
                             <button disabled={readOnly || blocked || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className={"text-muted-foreground enabled:hover:text-destructive disabled:opacity-40 " + (blocked ? "disabled:cursor-not-allowed enabled:hover:text-muted-foreground" : "disabled:cursor-default")} aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
                           </Hint>
                         </div>
@@ -506,10 +506,10 @@ export function ProdocIndicatorsSection({
                         </div>
                       ) : (
                         <div className="flex items-center justify-end gap-2">
-                          <Hint label="Edit indicator" disabled hideWhenReadOnly>
+                          <Hint label={labels.indicators.prodocTable.editHint} disabled hideWhenReadOnly>
                             <button disabled={readOnly} onClick={() => startEdit(line)} className="text-muted-foreground enabled:hover:text-foreground disabled:opacity-40 disabled:cursor-default" aria-label={`Edit indicator ${line.indicator_name}`}><Pencil className="size-3.5" /></button>
                           </Hint>
-                          <Hint label="Remove indicator" disabled hideWhenReadOnly>
+                          <Hint label={labels.indicators.prodocTable.removeHint} disabled hideWhenReadOnly>
                             <button disabled={readOnly || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className="text-muted-foreground enabled:hover:text-destructive disabled:opacity-40 disabled:cursor-default" aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
                           </Hint>
                         </div>
@@ -538,7 +538,7 @@ export function ProdocIndicatorsSection({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value={CATEGORY_NONE} className="text-muted-foreground">No category</SelectItem>
+                            <SelectItem value={CATEGORY_NONE} className="text-muted-foreground">{labels.indicators.prodocTable.noCategory}</SelectItem>
                             {optionValues("indicatorCategory").map((c) => (
                               <SelectItem key={c} value={c}>{c}</SelectItem>
                             ))}
@@ -594,12 +594,12 @@ export function ProdocIndicatorsSection({
     ? []
     : uncoveredResults(activities, lines.map((l) => ({ linked_results: valuesFor(l).linked_results })));
   // Short names ("1. Outcome", "1.3. Output") for the inline hint; full labels in its tooltip.
-  const shortName = (o: ResultOption) => `${o.key.slice(o.key.indexOf(":") + 1)}. ${o.kind === "outcome" ? "Outcome" : "Output"}`;
+  const shortName = (o: ResultOption) => `${o.key.slice(o.key.indexOf(":") + 1)}. ${o.kind === "outcome" ? labels.indicators.prodocTable.outcome : labels.indicators.prodocTable.output}`;
   const missingHint = uncovered.length === 0
     ? null
     : uncovered.length === 1
-      ? `${shortName(uncovered[0])} has no indicator yet.`
-      : `No indicator yet: ${uncovered.map(shortName).join(", ")}`;
+      ? labels.indicators.prodocTable.missingOne.replace("{result}", shortName(uncovered[0]))
+      : labels.indicators.prodocTable.missingMany.replace("{results}", uncovered.map(shortName).join(", "));
 
   // Shown at the top of the section, between the instruction box and the table.
   const missingBox = missingHint && (
@@ -627,7 +627,7 @@ export function ProdocIndicatorsSection({
                   <div className="w-72">
                     <Combobox
                       items={standardToAdd}
-                      placeholder="Search standard indicators."
+                      placeholder={labels.indicators.prodocTable.standardSearchPlaceholder}
                       disabled={readOnly}
                       onSelect={(item) => { setPickingStandard(false); void onAdd(item); }}
                     />
@@ -637,13 +637,13 @@ export function ProdocIndicatorsSection({
               ) : (
                 <Button type="button" variant="add" size="sm" onClick={() => setPickingStandard(true)} disabled={readOnly} className="gap-1 disabled:cursor-default disabled:opacity-40">
                   <Plus className="size-4" />
-                  Add standard indicator
+                  {labels.indicators.prodocTable.addStandard}
                 </Button>
               )
             )}
             <Button type="button" variant="add" size="sm" onClick={() => openCreate("")} className="gap-1 shrink-0 disabled:cursor-default disabled:opacity-40">
               <Plus className="size-4" />
-              Add indicator
+              {labels.adminEditor.addIndicator}
             </Button>
           </div>
         )}

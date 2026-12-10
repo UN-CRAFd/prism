@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import labels from "@/lib/labels";
 
 // Route-level error boundary for everything under the root layout. Unlike
 // `global-error.tsx` this renders inside the existing layout (nav, fonts, etc.),
@@ -26,16 +27,15 @@ export default function Error({
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
-      <h1 className="text-xl font-semibold">Something went wrong</h1>
+      <h1 className="text-xl font-semibold">{labels.systemErrors.title}</h1>
       <p className="max-w-md text-sm text-muted-foreground">
-        This page hit an unexpected error. You can try again, and if it keeps
-        happening please contact the CRAF&apos;d team.
+        {labels.systemErrors.pageMessage}
       </p>
       <button
         onClick={() => reset()}
         className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
       >
-        Try again
+        {labels.systemErrors.tryAgain}
       </button>
     </div>
   );

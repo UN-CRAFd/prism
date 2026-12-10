@@ -32,11 +32,12 @@ interface PartnerContact {
   projects?: { project_id: number; project_title: string; project_short_name: string | null; roles: string | null }[];
 }
 
-const CONTACT_ERROR_MSG = "Fill in all fields to save this contact.";
 const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
 
 export default function PartnerContactsPage() {
   const { user } = useAuth();
+  const C = labels.partnerUiContacts;
+  const g = labels.generalInfo;
 
   const [partnerId, setPartnerId] = useState<number | null>(null);
   const [contacts, setContacts] = useState<PartnerContact[]>([]);
@@ -61,7 +62,7 @@ export default function PartnerContactsPage() {
     setError(null);
     try {
       const pRes = await fetch("/api/partners");
-      if (!pRes.ok) throw new Error("Failed to load organization");
+      if (!pRes.ok) throw new Error(labels.partnerUiContacts.loadOrgFailed);
       const partners: Partner[] = await pRes.json();
       const mine = partners.find(
         (p) =>
@@ -71,15 +72,15 @@ export default function PartnerContactsPage() {
       if (!mine) {
         setPartnerId(null);
         setContacts([]);
-        setError("We couldn't find your organization.");
+        setError(labels.partnerUiContacts.orgNotFound);
         return;
       }
       setPartnerId(mine.id);
       const cRes = await fetch(`/api/partner-contacts?partner_id=${mine.id}`);
-      if (!cRes.ok) throw new Error("Failed to load contacts");
+      if (!cRes.ok) throw new Error(labels.partnerUiContacts.loadFailed);
       setContacts(await cRes.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.partnerUiContacts.unknownError);
     } finally {
       setLoading(false);
     }
@@ -102,9 +103,9 @@ export default function PartnerContactsPage() {
 
   async function handleSubmit() {
     if (!name.trim() || !organization.trim() || !jobTitle.trim() || !email.trim()) {
-      setShowErrors(true); setFormError(CONTACT_ERROR_MSG); return;
+      setShowErrors(true); setFormError(C.fillAllFields); return;
     }
-    if (!editId && partnerId == null) { setFormError("Organization not loaded yet"); return; }
+    if (!editId && partnerId == null) { setFormError(C.orgNotLoaded); return; }
     setSaving(true); setFormError(null);
     try {
       const body = editId
@@ -115,24 +116,24 @@ export default function PartnerContactsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to save"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || C.saveFailed); }
       resetForm(); load();
-    } catch (e) { setFormError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : C.unknownError); }
     finally { setSaving(false); }
   }
 
   const confirm = useConfirm();
 
   async function handleDelete(id: number) {
-    if (!await confirm({ message: "Delete this contact?" })) return;
+    if (!await confirm({ message: C.deleteConfirm })) return;
     const res = await fetch(`/api/partner-contacts?id=${id}`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to delete"); return; }
+    if (!res.ok) { const err = await res.json(); alert(err.error || C.deleteFailed); return; }
     load();
   }
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Project Contacts" description="Update your project contacts in this section. If a focal point or project lead has changed, edit the existing contact’s information rather than adding a new contact." />
+      <PageHeader title={C.title} description={C.description} />
 
       <div className="flex-1 overflow-auto px-8 py-6">
         {error && <ErrorBanner message={error} />}
@@ -142,7 +143,7 @@ export default function PartnerContactsPage() {
         ) : partnerId == null ? null : contacts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Contact className="size-8 opacity-30" />
-            <p className="text-sm">No contacts added yet. Click below to add your first.</p>
+            <p className="text-sm">{C.empty}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -177,7 +178,7 @@ export default function PartnerContactsPage() {
         {showForm && (
           <div className="mt-4">
           <FormShell
-            title={editId ? "Edit contact" : "New contact"}
+            title={editId ? C.editTitle : C.newTitle}
             onClose={resetForm}
             error={formError}
             saving={saving}
@@ -186,17 +187,17 @@ export default function PartnerContactsPage() {
             onSubmit={handleSubmit}
           >
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Field label="Name" required>
+              <Field label={g.contactName} required>
                 <Input value={name} className={cn(showErrors && !name.trim() && ERR_INPUT)} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
               </Field>
-              <Field label="Organization" required>
-                <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
+              <Field label={g.columns.organisation} required>
+                <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder={C.organizationPlaceholder} />
               </Field>
-              <Field label="Job title" required>
-                <Input value={jobTitle} className={cn(showErrors && !jobTitle.trim() && ERR_INPUT)} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Project Lead" />
+              <Field label={g.contactRole} required>
+                <Input value={jobTitle} className={cn(showErrors && !jobTitle.trim() && ERR_INPUT)} onChange={(e) => setJobTitle(e.target.value)} placeholder={C.jobTitlePlaceholder} />
               </Field>
-              <Field label="Email" required>
-                <Input value={email} className={cn(showErrors && !email.trim() && ERR_INPUT)} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.org" type="email" />
+              <Field label={g.contactEmail} required>
+                <Input value={email} className={cn(showErrors && !email.trim() && ERR_INPUT)} onChange={(e) => setEmail(e.target.value)} placeholder={C.emailPlaceholder} type="email" />
               </Field>
             </div>
           </FormShell>
@@ -207,7 +208,7 @@ export default function PartnerContactsPage() {
         {!showForm && partnerId != null && (
           <div className="mt-4 flex justify-end">
             <Button type="button" variant="add" size="sm" onClick={() => { resetForm(); setShowForm(true); }} className="gap-1">
-              <Plus className="size-4" />Add contact
+              <Plus className="size-4" />{g.createContact}
             </Button>
           </div>
         )}

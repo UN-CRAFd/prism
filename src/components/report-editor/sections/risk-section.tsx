@@ -91,7 +91,7 @@ function HistImpact({ v }: { v: number | null | undefined }) {
 function AddedBadge({ year }: { year: number }) {
   return (
     <Tag variant="highlight" className="mt-1.5">
-      Added in {year}
+      {labels.risk.addedIn.replace("{year}", String(year))}
     </Tag>
   );
 }
@@ -293,18 +293,18 @@ export function RiskSection({
               <tr>
                 {shownPast.map((y) => (
                   <Fragment key={y}>
-                    <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>Likelihood</th>
-                    <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>Impact</th>
+                    <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportLikelihood}</th>
+                    <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportImpact}</th>
                   </Fragment>
                 ))}
                 {!isFinal && (<>
-                <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>Likelihood</th>
-                <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>Impact</th>
+                <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportLikelihood}</th>
+                <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportImpact}</th>
                 </>)}
                 <th className={cn(curSubHead, "border-l")} style={{ width: 170, minWidth: 170 }}>{isFinal ? labels.risk.occurred : labels.risk.columns.status}<RequiredMark className="text-crafd-yellow-900" /></th>
-                {showLikelihood && <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Likelihood<RequiredMark className="text-crafd-yellow-900" /></th>}
-                <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Impact<RequiredMark className="text-crafd-yellow-900" /></th>
-                <th className={curSubHead} style={isFinal ? { minWidth: 230 } : { width: 230, minWidth: 230 }}>Mitigation<RequiredMark className="text-crafd-yellow-900" /></th>
+                {showLikelihood && <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>{labels.risk.columns.reportLikelihood}<RequiredMark className="text-crafd-yellow-900" /></th>}
+                <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>{labels.risk.columns.reportImpact}<RequiredMark className="text-crafd-yellow-900" /></th>
+                <th className={curSubHead} style={isFinal ? { minWidth: 230 } : { width: 230, minWidth: 230 }}>{labels.risk.columns.mitigation}<RequiredMark className="text-crafd-yellow-900" /></th>
               </tr>
             </thead>
 
@@ -361,8 +361,8 @@ export function RiskSection({
                           />
                           <div className="flex items-center gap-1.5 pt-0.5">
                             <AddedBadge year={reportYear} />
-                            <Button size="sm" className="h-6 px-2 text-xs" onClick={() => handleSaveEdit(risk.id)} disabled={!draftName.trim()}>Save</Button>
-                            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditingRiskId(null)}>Cancel</Button>
+                            <Button size="sm" className="h-6 px-2 text-xs" onClick={() => handleSaveEdit(risk.id)} disabled={!draftName.trim()}>{labels.adminEditor.save}</Button>
+                            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditingRiskId(null)}>{labels.common.cancel}</Button>
                           </div>
                         </div>
                       ) : (
@@ -616,7 +616,7 @@ export function RiskSection({
       {!showAddRow && (
         <div className="flex justify-end">
           <Button type="button" variant="add" size="sm" onClick={() => setShowAddRow(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
-            <Plus className="size-4" />Add risk
+            <Plus className="size-4" />{labels.risk.addRisk}
           </Button>
         </div>
       )}

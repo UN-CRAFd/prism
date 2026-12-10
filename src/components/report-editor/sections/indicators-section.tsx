@@ -143,7 +143,7 @@ export function IndicatorsSection({
         minWidth={IND_FROZEN_WIDTH}
         leadingCols={[
           {
-            label: "Indicator",
+            label: labels.indicators.columns.indicatorName,
             style: ifz("ind", 30),
           },
           { label: labels.indicators.columns.baseline, style: ifz("baseline", 30), align: "right" },
@@ -163,7 +163,7 @@ export function IndicatorsSection({
           {rows.length === 0 && (
             <tr>
               <td colSpan={emptyColSpan} className="border-t px-4 py-8 text-center text-sm text-muted-foreground">
-                No indicators added yet.
+                {labels.indicators.emptyTable}
               </td>
             </tr>
           )}
@@ -193,12 +193,12 @@ export function IndicatorsSection({
                           {isAdmin && row.is_standard && onRemoveStandard && (() => {
                             // Greyed out while the indicator has data here or in any other document of the project.
                             const blockers = [
-                              ...(indicatorLineHasData(isUpdate ? "update" : "report", state) ? [currentDocLabel ?? "this document"] : []),
+                              ...(indicatorLineHasData(isUpdate ? "update" : "report", state) ? [currentDocLabel ?? labels.indicators.thisDocument] : []),
                               ...(otherDocsWithData[row.indicator_id] ?? []),
                             ];
                             const blocked = blockers.length > 0;
                             return (
-                              <Hint label={blocked ? `Has data in ${blockers.join(", ")} — clear it first to remove.` : "Remove indicator"} disabled>
+                              <Hint label={blocked ? labels.indicators.removeBlocked.replace("{documents}", blockers.join(", ")) : labels.indicators.removeIndicator} disabled>
                                 <button
                                   type="button"
                                   disabled={blocked}
@@ -267,7 +267,7 @@ export function IndicatorsSection({
                           <Textarea
                             value={state.comment}
                             onChange={(e) => updateIndicator(row.currentLineId, { comment: e.target.value })}
-                            placeholder={state.status === "achieved" ? `(Optional) ${labels.placeholders.indicatorComment}` : labels.placeholders.indicatorComment}
+                            placeholder={state.status === "achieved" ? labels.indicators.optionalCommentPlaceholder.replace("{placeholder}", labels.placeholders.indicatorComment) : labels.placeholders.indicatorComment}
                             className="text-sm min-h-[36px] resize-y"
                           />
                           <WordCounter value={state.comment} limitKey="indicator_data.comment" />

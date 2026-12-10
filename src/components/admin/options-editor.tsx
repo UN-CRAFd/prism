@@ -17,6 +17,7 @@ import type { BlockContext } from "@/components/admin/settings-block";
 import type { OrgSuggestion } from "@/lib/org-suggestions";
 import { findLikelyMatch, insertAlphabetical } from "@/lib/org-names";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import labels from "@/lib/labels";
 
 // The dropdown that gets the "new suggestions" review box (see lib/org-suggestions.ts).
 const ORG_KEY = "implementingOrganizations";
@@ -78,7 +79,7 @@ const API = "/api/admin/settings/options";
 
 async function fetchStore(store: StorageCopy): Promise<Record<string, { items?: unknown }>> {
   const res = await fetch(`${API}?variant=${store}`);
-  if (!res.ok) throw new Error("Failed to load options");
+  if (!res.ok) throw new Error(labels.adminUiDropdowns.loadFailed);
   return ((await res.json()).overrides ?? {}) as Record<string, { items?: unknown }>;
 }
 
@@ -130,7 +131,7 @@ export function OptionsEditor({
         setGroups(next);
         setSavedGroups(next);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load options");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.adminUiDropdowns.loadFailed);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -195,7 +196,7 @@ export function OptionsEditor({
 
   async function reviewSuggestion(s: OrgSuggestion, action: "add" | "dismiss" | "match", target?: string) {
     const name = (suggestionEdits[s.key] ?? s.name).trim();
-    if (action === "add" && !name) { setSuggestionError("Please enter a name."); return; }
+    if (action === "add" && !name) { setSuggestionError(labels.adminUiDropdowns.enterName); return; }
     setSuggestionBusy(s.key); setSuggestionError(null);
     try {
       const res = await fetch("/api/admin/org-suggestions", {
@@ -204,7 +205,7 @@ export function OptionsEditor({
         body: JSON.stringify({ action, original: s.name, name: action === "match" ? target : name }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setSuggestionError(data?.error ?? "Request failed"); return; }
+      if (!res.ok) { setSuggestionError(data?.error ?? labels.adminUiDropdowns.requestFailed); return; }
       setSuggestions((prev) => prev.filter((x) => x.key !== s.key));
       if (action === "add") {
         // The server already saved the name in the list; mirror it here so a later
@@ -225,7 +226,7 @@ export function OptionsEditor({
         });
       }
     } catch {
-      setSuggestionError("Network error. Please try again.");
+      setSuggestionError(labels.adminUiSettings.networkError);
     } finally {
       setSuggestionBusy(null);
     }
@@ -287,9 +288,9 @@ export function OptionsEditor({
           if (groupSig(key, rows) === groupSig(key, latest.current.savedGroups[key])) continue;
           if (!isModified(key, rows)) { changed[key] = null; continue; }
           const items = cleanItems(baseOptions[key], rows);
-          if (items.length === 0) return { error: `"${baseOptions[key].label}" must have at least one option.` };
+          if (items.length === 0) return { error: labels.adminUiDropdowns.needsOneOption.replace("{name}", baseOptions[key].label) };
           const values = items.map((i) => i.value);
-          if (new Set(values).size !== values.length) return { error: `"${baseOptions[key].label}" has duplicate values.` };
+          if (new Set(values).size !== values.length) return { error: labels.adminUiDropdowns.duplicateValues.replace("{name}", baseOptions[key].label) };
           changed[key] = { items };
         }
         const keys = Object.keys(changed);
@@ -312,7 +313,7 @@ export function OptionsEditor({
               body: JSON.stringify({ overrides, variant: store }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) return { error: (data as { error?: string })?.error ?? "Failed to save options" };
+            if (!res.ok) return { error: (data as { error?: string })?.error ?? labels.adminUiDropdowns.saveFailed };
           }
           setSavedGroups(latest.current.groups);
           const reload = next.some(([store]) => store === "annual");
@@ -320,7 +321,7 @@ export function OptionsEditor({
           if (!reload) for (const [store, overrides] of next) registerOptionVariantOverrides(store, overrides);
           return { reload };
         } catch {
-          return { error: "Could not read the stored options; nothing was saved." };
+          return { error: labels.adminUiDropdowns.readFailed };
         }
       },
     });
@@ -330,7 +331,7 @@ export function OptionsEditor({
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-8 justify-center text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading options…
+        <Loader2 className="size-4 animate-spin" /> {labels.adminUiDropdowns.loading}
       </div>
     );
   }
@@ -341,7 +342,7 @@ export function OptionsEditor({
 
       {visibleGroups.length === 0 ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-          No dropdowns match “{search}”.
+          {labels.adminUiDropdowns.noMatch.replace("{search}", search)}
         </div>
       ) : (
         <div className="space-y-2">
@@ -367,12 +368,12 @@ export function OptionsEditor({
                     <span className="ml-auto flex items-center gap-2">
                       {suggestionCount > 0 && (
                         <span className="text-xs rounded-full bg-crafd-yellow-400 text-black font-medium px-2 py-0.5">
-                          {suggestionCount} new {suggestionCount === 1 ? "suggestion" : "suggestions"}
+                          {(suggestionCount === 1 ? labels.adminUiDropdowns.newSuggestionOne : labels.adminUiDropdowns.newSuggestionsMany).replace("{count}", String(suggestionCount))}
                         </span>
                       )}
                       {modified && (
                         <span className="text-xs rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">
-                          modified
+                          {labels.adminUiDropdowns.modified}
                         </span>
                       )}
                     </span>
@@ -384,10 +385,9 @@ export function OptionsEditor({
                     <p className="text-xs text-muted-foreground">{group.description}</p>
                     {suggestionCount > 0 && (
                       <div className="rounded-lg border border-crafd-yellow-200 bg-crafd-yellow-100 p-3 space-y-2">
-                        <p className="text-sm font-medium">New suggestions</p>
+                        <p className="text-sm font-medium">{labels.adminUiDropdowns.newSuggestionsTitle}</p>
                         <p className="text-xs text-muted-foreground">
-                          Names typed into reports that are not in this list. Fix any typo, then add the name to the
-                          list (✓) or dismiss it (✗). Dismissing leaves the report data unchanged.
+                          {labels.adminUiDropdowns.newSuggestionsHelp}
                         </p>
                         {suggestionError && <p className="text-xs text-destructive">{suggestionError}</p>}
                         {suggestions.map((s) => (
@@ -409,10 +409,10 @@ export function OptionsEditor({
                                   <div className="flex flex-wrap items-center gap-2 pt-1">
                                     {likely && (
                                       <span className="flex items-center gap-1.5 text-xs">
-                                        Did you mean: <span className="font-medium">{likely}</span>?
+                                        {labels.adminUiDropdowns.didYouMeanBefore}{" "}<span className="font-medium">{likely}</span>{labels.adminUiDropdowns.didYouMeanAfter}
                                         <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-xs"
                                           disabled={suggestionBusy === s.key} onClick={() => reviewSuggestion(s, "match", likely)}>
-                                          Yes
+                                          {labels.adminUiDropdowns.yes}
                                         </Button>
                                       </span>
                                     )}
@@ -422,7 +422,7 @@ export function OptionsEditor({
                                         items={entries.map((v) => ({ value: v, label: v }))}
                                         value=""
                                         onChange={(v) => reviewSuggestion(s, "match", v)}
-                                        placeholder="Same as…"
+                                        placeholder={labels.adminUiDropdowns.sameAs}
                                         disabled={suggestionBusy === s.key}
                                         className="h-8"
                                       />
@@ -432,13 +432,13 @@ export function OptionsEditor({
                               })()}
                             </div>
                             <Button
-                              type="button" size="sm" variant="outline" aria-label="Add to list" title="Add to list"
+                              type="button" size="sm" variant="outline" aria-label="Add to list" title={labels.adminUiDropdowns.addToList}
                               disabled={suggestionBusy === s.key} onClick={() => reviewSuggestion(s, "add")}
                             >
                               {suggestionBusy === s.key ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4 text-green-700" />}
                             </Button>
                             <Button
-                              type="button" size="sm" variant="outline" aria-label="Dismiss" title="Dismiss"
+                              type="button" size="sm" variant="outline" aria-label="Dismiss" title={labels.adminUiDropdowns.dismiss}
                               disabled={suggestionBusy === s.key} onClick={() => reviewSuggestion(s, "dismiss")}
                             >
                               <X className="size-4 text-red-700" />
@@ -449,7 +449,7 @@ export function OptionsEditor({
                     )}
                     {locked && (
                       <p className="text-xs text-muted-foreground">
-                        These statuses control who can edit. You can rename them, but not add or remove them.
+                        {labels.adminUiDropdowns.lockedStatusesHint}
                       </p>
                     )}
 
@@ -489,7 +489,7 @@ export function OptionsEditor({
                               <Input
                                 value={row.value}
                                 onChange={(e) => updateRow(key, row.uid, { value: e.target.value })}
-                                placeholder="value / code"
+                                placeholder={labels.adminUiDropdowns.valuePlaceholder}
                                 readOnly={locked}
                                 className={cn("text-sm font-mono", locked && "bg-muted/40 text-muted-foreground cursor-default")}
                               />
@@ -502,7 +502,7 @@ export function OptionsEditor({
                                     ? { label: e.target.value, value: e.target.value }
                                     : { label: e.target.value })
                               }
-                              placeholder="label"
+                              placeholder={labels.adminUiDropdowns.labelPlaceholder}
                               className="text-sm"
                             />
                             {group.hasDescription && (
@@ -510,7 +510,7 @@ export function OptionsEditor({
                                 rows={1}
                                 value={row.description}
                                 onChange={(e) => updateRow(key, row.uid, { description: e.target.value })}
-                                placeholder="description (optional)"
+                                placeholder={labels.adminUiDropdowns.descriptionPlaceholder}
                                 className="text-sm min-h-9"
                               />
                             )}
@@ -533,12 +533,12 @@ export function OptionsEditor({
                     <div className="flex items-center gap-2">
                       {!locked && (
                         <Button variant="add" size="sm" onClick={() => addRow(key)}>
-                          <Plus className="size-4 mr-1.5" /> Add option
+                          <Plus className="size-4 mr-1.5" /> {labels.adminUiDropdowns.addOption}
                         </Button>
                       )}
                       {modified && (
                         <Button variant="ghost" size="sm" onClick={() => resetGroup(key)}>
-                          <RotateCcw className="size-4 mr-1.5" /> Reset to default
+                          <RotateCcw className="size-4 mr-1.5" /> {labels.adminUiDropdowns.resetToDefault}
                         </Button>
                       )}
                     </div>

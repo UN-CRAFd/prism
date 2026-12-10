@@ -20,6 +20,7 @@ import {
   type UpdateRequirements,
 } from "@/lib/update-modules";
 import { Hint } from "@/components/ui/hint";
+import labels from "@/lib/labels";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The project-update module matrix.
@@ -88,11 +89,11 @@ export function UpdateModuleMatrix({
     (async () => {
       try {
         const res = await fetch("/api/admin/settings/update-requirements");
-        if (!res.ok) throw new Error("Failed to load update category requirements");
+        if (!res.ok) throw new Error(labels.adminUiUpdateMatrix.loadFailed);
         const data = await res.json();
         if (!cancelled) setRequirements(data.requirements ?? {});
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.adminUiUpdateMatrix.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -177,12 +178,12 @@ export function UpdateModuleMatrix({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to save update category requirements");
+        throw new Error(data.error || labels.adminUiUpdateMatrix.saveFailed);
       }
       setRequirements(draft);
       setDraft(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminUiUpdateMatrix.unknownError);
     } finally {
       setSaving(false);
     }
@@ -191,7 +192,7 @@ export function UpdateModuleMatrix({
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading modules…
+        <Loader2 className="size-4 animate-spin" /> {labels.adminUiUpdateMatrix.loading}
       </div>
     );
   }
@@ -210,7 +211,7 @@ export function UpdateModuleMatrix({
           <thead>
             <tr className={cn("border-b", HEAD_BG)}>
               <th className={cn("px-3 py-2 text-left align-bottom min-w-[280px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>
-                Module
+                {labels.adminUiUpdateMatrix.moduleColumn}
               </th>
               {UPDATE_TYPES.map((type) => (
                 <th
@@ -284,7 +285,7 @@ export function UpdateModuleMatrix({
                                 max={MAX_EXTENSION_MONTHS}
                                 step={1}
                                 value={months ?? ""}
-                                placeholder="XX"
+                                placeholder={labels.adminUiUpdateMatrix.monthsPlaceholder}
                                 disabled={editing || !selected}
                                 onChange={(e) =>
                                   onMonthsChange(e.target.value === "" ? null : Number(e.target.value))
@@ -350,11 +351,11 @@ export function UpdateModuleMatrix({
       <div className="flex items-center gap-2">
         <p className="text-xs text-muted-foreground">
           {editing
-            ? "Click a cell to set whether that update type requires the module."
-            : "Tick the update types this document covers; the modules follow from them. Sub-categories add up — combining columns brings in each add-on, alongside the general row."}
+            ? labels.adminUiUpdateMatrix.helpEditing
+            : labels.adminUiUpdateMatrix.helpSelecting}
         </p>
         <div className="ml-auto flex items-center gap-2">
-          <Hint label={editing ? "Clear every tick in the table" : "Clear all selected columns and the extension length"} disabled>
+          <Hint label={editing ? labels.adminUiUpdateMatrix.resetHintEditing : labels.adminUiUpdateMatrix.resetHintSelecting} disabled>
             <Button
               variant="ghost"
               size="sm"
@@ -362,24 +363,24 @@ export function UpdateModuleMatrix({
               disabled={!canReset || saving}
             >
               <RotateCcw className="size-3.5" />
-              Reset
+              {labels.adminUiUpdateMatrix.reset}
             </Button>
           </Hint>
           {canEditRequirements && (
             editing ? (
               <>
                 <Button variant="outline" size="sm" onClick={() => { setDraft(null); setError(null); }} disabled={saving}>
-                  Cancel
+                  {labels.common.cancel}
                 </Button>
                 <Button size="sm" onClick={saveRequirements} disabled={saving}>
                   {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
-                  Save requirements
+                  {labels.adminUiUpdateMatrix.saveRequirements}
                 </Button>
               </>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setDraft({ ...requirements })}>
                 <SlidersHorizontal className="size-3.5" />
-                Update category requirements
+                {labels.adminUiUpdateMatrix.editRequirements}
               </Button>
             )
           )}

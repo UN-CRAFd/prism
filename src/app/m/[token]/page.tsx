@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { PASSWORD_RULES, passwordPolicyError } from "@/lib/password-policy";
+import labels from "@/lib/labels";
 
 // Partner setup link landing. The link lets the partner set their PRISM password
 // on first use; every subsequent visit requires re-entry of that password. On
@@ -32,7 +33,7 @@ export default function MagicLinkPage() {
   useEffect(() => {
     if (!token) {
       setPhase("dead");
-      setError("This link is invalid.");
+      setError(labels.systemMagicLink.invalidLink);
       return;
     }
     let cancelled = false;
@@ -43,7 +44,7 @@ export default function MagicLinkPage() {
         if (cancelled) return;
         if (!res.ok) {
           setPhase("dead");
-          setError(data?.error || "This link is invalid or has expired.");
+          setError(data?.error || labels.systemMagicLink.invalidOrExpired);
           return;
         }
         setName(data.name || "");
@@ -51,7 +52,7 @@ export default function MagicLinkPage() {
       } catch {
         if (!cancelled) {
           setPhase("dead");
-          setError("Something went wrong opening this link.");
+          setError(labels.systemMagicLink.openFailed);
         }
       }
     })();
@@ -70,7 +71,7 @@ export default function MagicLinkPage() {
         return;
       }
       if (password !== confirm) {
-        setError("Passwords do not match.");
+        setError(labels.systemMagicLink.passwordsMismatch);
         return;
       }
     }
@@ -83,18 +84,19 @@ export default function MagicLinkPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.user || !data?.redirect) {
-        setError(data?.error || "Something went wrong. Please try again.");
+        setError(data?.error || labels.systemMagicLink.genericError);
         setSubmitting(false);
         return;
       }
       localStorage.setItem("crafd-user", JSON.stringify(data.user));
       window.location.replace(data.redirect);
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(labels.systemMagicLink.genericError);
       setSubmitting(false);
     }
   }
 
+  const M = labels.systemMagicLink;
   const fieldClass =
     "border-white/10 bg-white/10 text-white placeholder:text-neutral-500 focus-visible:ring-crafd-yellow";
 
@@ -107,7 +109,7 @@ export default function MagicLinkPage() {
 
         {phase === "loading" && (
           <div className="flex items-center gap-2 text-neutral-300 text-sm">
-            <Loader2 className="size-4 animate-spin" /> Opening your setup link…
+            <Loader2 className="size-4 animate-spin" /> {M.opening}
           </div>
         )}
 
@@ -118,7 +120,7 @@ export default function MagicLinkPage() {
               onClick={() => router.replace("/login")}
               className="text-sm text-crafd-yellow underline underline-offset-4 hover:text-crafd-yellow/80 text-left"
             >
-              Go to sign in
+              {M.goToSignIn}
             </button>
           </div>
         )}
@@ -127,23 +129,23 @@ export default function MagicLinkPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div>
               <h1 className="text-lg font-semibold text-white">
-                {phase === "setup" ? "Set your password" : "Enter your password"}
+                {phase === "setup" ? M.setupTitle : M.verifyTitle}
               </h1>
               <p className="text-neutral-400 text-sm mt-1">
                 {phase === "setup"
-                  ? `Choose a password to set up ${name || "your organization"}'s PRISM login. You'll use it each time you sign in.`
-                  : "Enter the password to sign into your CRAF'd project page."}
+                  ? M.setupIntro.replace("{name}", name || M.yourOrganization)
+                  : M.verifyIntro}
               </p>
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="text-neutral-300 text-sm">Password</Label>
+              <Label htmlFor="password" className="text-neutral-300 text-sm">{labels.systemLogin.password}</Label>
               <Input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={phase === "setup" ? "Choose a password" : "Enter your password"}
+                placeholder={phase === "setup" ? M.setupPlaceholder : M.verifyPlaceholder}
                 className={fieldClass}
                 autoFocus
               />
@@ -164,13 +166,13 @@ export default function MagicLinkPage() {
 
             {phase === "setup" && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="confirm" className="text-neutral-300 text-sm">Confirm password</Label>
+                <Label htmlFor="confirm" className="text-neutral-300 text-sm">{M.confirmPassword}</Label>
                 <Input
                   id="confirm"
                   type="password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="Re-enter your password."
+                  placeholder={M.confirmPlaceholder}
                   className={fieldClass}
                 />
               </div>
@@ -183,7 +185,7 @@ export default function MagicLinkPage() {
               disabled={submitting}
               className="mt-2 bg-crafd-yellow text-black font-semibold hover:bg-crafd-yellow/90"
             >
-              {submitting ? <Loader2 className="size-4 animate-spin" /> : phase === "setup" ? "Set password & continue" : "Continue"}
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : phase === "setup" ? M.setupSubmit : M.verifySubmit}
             </Button>
           </form>
         )}

@@ -28,9 +28,21 @@ const LINE = "#e5e7eb";
 const SOFT = "#f8f8f6";
 const BODY_LINE_HEIGHT = 1.4;
 
+// A text as a quoted CSS string (for the @page margin boxes' `content`).
+const cssString = (s: string) =>
+  `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ")}"`;
+// "Page {page} of {pages}" → CSS content tokens: "Page " counter(page) " of " counter(pages).
+const cssPageContent = (template: string) =>
+  template
+    .split(/(\{page\}|\{pages\})/)
+    .filter((part) => part !== "")
+    .map((part) => (part === "{page}" ? "counter(page)" : part === "{pages}" ? "counter(pages)" : cssString(part)))
+    .join(" ");
+
 // Print rules: strip the on-screen chrome, let the document fill the page, and
 // control where page breaks fall. `print-color-adjust` keeps the brand colours.
-const PRINT_CSS = `
+// A function (not a constant) so the footer texts are read from the labels at render time.
+const printCss = (footer: string, pageOf: string) => `
 @media print {
   /* A4 with 14mm side margins. The margin boxes replace the browser's own header/footer
      (date, title, URL, page count): no header, and a footer with "CRAF'd · Project Document"
@@ -41,9 +53,9 @@ const PRINT_CSS = `
     @top-left { content: ""; }
     @top-center { content: ""; }
     @top-right { content: ""; }
-    @bottom-left { content: "CRAF'd · Project Document"; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
+    @bottom-left { content: ${cssString(footer)}; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
     @bottom-center { content: ""; }
-    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
+    @bottom-right { content: ${cssPageContent(pageOf)}; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
   }
   @page :first {
     @top-left { content: ""; }
@@ -72,9 +84,9 @@ const PRINT_CSS = `
     @top-left { content: ""; }
     @top-center { content: ""; }
     @top-right { content: ""; }
-    @bottom-left { content: "CRAF'd · Project Document"; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
+    @bottom-left { content: ${cssString(footer)}; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
     @bottom-center { content: ""; }
-    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
+    @bottom-right { content: ${cssPageContent(pageOf)}; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
   }
   .wp-landscape { page: wp-landscape; break-before: page; }
   /* Every top-level section starts a new page. After the cover (break-after) and inside a
@@ -169,9 +181,9 @@ export default function ProdocPrintPage() {
 
   useEffect(() => {
     fetch(`/api/reports/${params.id}/prodoc-export`)
-      .then((r) => { if (!r.ok) throw new Error("Failed to load project document"); return r.json(); })
+      .then((r) => { if (!r.ok) throw new Error(labels.printProdoc.loadFailed); return r.json(); })
       .then(setData)
-      .catch((e) => setError(e instanceof Error ? e.message : "Unknown error"));
+      .catch((e) => setError(e instanceof Error ? e.message : labels.printProdoc.unknownError));
   }, [params.id]);
 
   // Probe + preload the org logo (and the CRAF'd watermark) before allowing export.
@@ -240,11 +252,13 @@ export default function ProdocPrintPage() {
   if (!data) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "60vh", gap: 8, color: MUTED }}>
-        <Loader2 className="size-5 animate-spin" /> Loading project document…
+        <Loader2 className="size-5 animate-spin" /> {labels.printProdoc.loading}
       </div>
     );
   }
 
+  const P = labels.printProdoc;
+  const C = labels.printCommon;
   const m = data.meta;
   const years: number[] = Array.isArray(m.years) ? (m.years as number[]) : [];
   const rate = num(m.indirect_cost_rate);
@@ -339,7 +353,7 @@ export default function ProdocPrintPage() {
 
   return (
     <div className="prodoc-screen" style={{ background: "#525659", minHeight: "100vh", padding: "24px 0", fontFamily: "var(--font-roboto)" }}>
-      <style>{PRINT_CSS}</style>
+      <style>{printCss(C.footer.replace("{docName}", P.coverDocType), C.pageOf)}</style>
 
       {/* Floating print button (screen only; hidden in auto mode and when printing) */}
       {!auto && (
@@ -354,7 +368,7 @@ export default function ProdocPrintPage() {
             }}
           >
             {exporting ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
-            Save as PDF
+            {C.savePdf}
           </button>
         </div>
       )}
@@ -379,7 +393,7 @@ export default function ProdocPrintPage() {
                 style={{ height: 22, width: "auto", opacity: 0.45, flexShrink: 0 }}
               />
               <div style={{ fontSize: 11, letterSpacing: 1.5, color: MUTED, fontWeight: 600 }}>
-                Complex Risk Analytics Fund (CRAF'd)
+                {C.coverFundName}
               </div>
             </div>
             {orgLogo && (
@@ -397,19 +411,19 @@ export default function ProdocPrintPage() {
               {m.project_title as string}
             </h1>
             <div style={{ fontSize: 14, color: MUTED, lineHeight: 1.3, margin: "0 0 18px" }}>{leadOrg}</div>
-            <div style={{ fontSize: 13, letterSpacing: 1.5, color: MUTED, fontWeight: 600 }}>Project Document</div>
+            <div style={{ fontSize: 13, letterSpacing: 1.5, color: MUTED, fontWeight: 600 }}>{P.coverDocType}</div>
           </div>
 
           {/* Summary table */}
           <table style={{ position: "relative", width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 64, tableLayout: "fixed", border: `1px solid ${LINE}` }}>
             <tbody>
               {([
-                ["Fund", "MPTF_00249: Complex Risk Analytics Fund (CRAF'd)"],
-                ["MPTFO project number", mptfoNode],
-                ["Lead organization", leadOrg],
-                ["Start date (DD/MM/YYYY)", fmtDate(m.project_start_date as string | null)],
-                ["End date (DD/MM/YYYY)", fmtDate(m.project_end_date as string | null)],
-                ["Requested funding amount (USD)", formatUsd(m.grant_size_usd != null ? num(m.grant_size_usd) : null)],
+                [C.summary.fund, C.summary.fundValue],
+                [labels.generalInfo.fields.mptfoNumber, mptfoNode],
+                [C.summary.leadOrganization, leadOrg],
+                [C.summary.startDate, fmtDate(m.project_start_date as string | null)],
+                [P.summary.endDate, fmtDate(m.project_end_date as string | null)],
+                [C.summary.requestedFunding, formatUsd(m.grant_size_usd != null ? num(m.grant_size_usd) : null)],
               ] as [string, React.ReactNode][]).map(([label, value]) => (
                 <tr key={label}>
                   <td style={{ ...labelStyle, width: "35%", background: SOFT, padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top" }}>{label}</td>
@@ -425,11 +439,11 @@ export default function ProdocPrintPage() {
           <div data-block className="avoid-break">
             <MetaGrid
               items={[
-                ["Start date (DD/MM/YYYY)", fmtDate(m.project_start_date as string | null)],
+                [C.summary.startDate, fmtDate(m.project_start_date as string | null)],
                 [labels.generalInfo.fields.durationMonths, m.project_duration_months ? String(m.project_duration_months) : "—"],
-                ["Requested funding amount (USD)", formatUsd(m.grant_size_usd != null ? num(m.grant_size_usd) : null)],
+                [C.summary.requestedFunding, formatUsd(m.grant_size_usd != null ? num(m.grant_size_usd) : null)],
                 [labels.generalInfo.fields.geographicScope, (m.geographic_scope as string) || "—"],
-                ["Gender Equality Marker", gem || "—", 2],
+                [labels.generalInfo.fields.genderEqualityMarker, gem || "—", 2],
               ]}
             />
           </div>
@@ -456,9 +470,9 @@ export default function ProdocPrintPage() {
           ) : null}
             {data.contacts.length > 0 && (
               <div data-block style={{ marginTop: 18 }}>
-                <SubHeading>Contacts</SubHeading>
+                <SubHeading>{labels.generalInfo.contactsHeading}</SubHeading>
                 <Table
-                  head={["Name", "Organization", "Job title", "Email", "Roles"]}
+                  head={[labels.generalInfo.contactName, labels.generalInfo.columns.organisation, labels.generalInfo.contactRole, labels.generalInfo.contactEmail, labels.generalInfo.columns.roles]}
                   widths={["20%", "20%", "18%", "24%", "18%"]}
                   rows={data.contacts.map((c) => [
                     c.name,
@@ -506,7 +520,7 @@ export default function ProdocPrintPage() {
                 <thead>
                   <tr>
                     <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left" }}>
-                      Activity
+                      {C.activity}
                     </th>
                     {wpYearGroups.map((g) => (
                       <th key={g.year} colSpan={g.quarters.length} style={{
@@ -539,7 +553,7 @@ export default function ProdocPrintPage() {
                           padding: "5px 8px", borderBottom: `1px solid ${LINE}`, borderTop: `1px solid ${LINE}`,
                           whiteSpace: "normal", overflowWrap: "anywhere",
                         }}>
-                          {outcomeIdx + 1}. Outcome: {outcome}
+                          {P.workplan.outcomeRow.replace("{n}", String(outcomeIdx + 1)).replace("{outcome}", outcome)}
                         </td>
                       </tr>
                       {objectives.map((obj, oi) => (
@@ -553,7 +567,7 @@ export default function ProdocPrintPage() {
                                 borderBottom: `1px solid ${LINE}`,
                                 whiteSpace: "normal", overflowWrap: "anywhere",
                               }}>
-                                {obj.num ? `${obj.num}. Output: ` : ""}{obj.text || ""}
+                                {obj.num ? P.workplan.outputPrefix.replace("{num}", obj.num) : ""}{obj.text || ""}
                               </td>
                             </tr>
                           )}
@@ -567,7 +581,7 @@ export default function ProdocPrintPage() {
                                   </div>
                                   {a.implementing_agent && (
                                     <div style={{ fontSize: 9.5, marginTop: 1 }}>
-                                      <LabelText>Project partner: </LabelText>
+                                      <LabelText>{C.projectPartner}: </LabelText>
                                       {a.implementing_agent.replace(/ \| /g, ", ")}
                                     </div>
                                   )}
@@ -590,16 +604,16 @@ export default function ProdocPrintPage() {
               // No project dates — fall back to a simple activity list.
               outcomeGroups.map(({ outcome, objectives }, outcomeIdx) => (
                 <div key={outcome} data-block style={{ marginBottom: 12 }}>
-                  <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 5, color: "#374151" }}>{outcomeIdx + 1}. Outcome: {outcome}</div>
+                  <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 5, color: "#374151" }}>{P.workplan.outcomeRow.replace("{n}", String(outcomeIdx + 1)).replace("{outcome}", outcome)}</div>
                   {objectives.map((obj, oi) => (
                     <div key={oi} style={{ marginBottom: 6 }}>
                       {(obj.num || obj.text) && (
                         <div style={{ fontWeight: 600, fontSize: 11.5, color: "#374151", padding: "3px 0 3px 12px", marginBottom: 3 }}>
-                          {obj.num ? `${obj.num}. Output: ` : ""}{obj.text || ""}
+                          {obj.num ? P.workplan.outputPrefix.replace("{num}", obj.num) : ""}{obj.text || ""}
                         </div>
                       )}
                       <Table
-                        head={["#", "Activity", "Project partner"]}
+                        head={[P.workplan.number, C.activity, C.projectPartner]}
                         widths={["8%", "62%", "30%"]}
                         rows={obj.activities.map((a) => [
                           a.activity_num || "—",
@@ -627,13 +641,13 @@ export default function ProdocPrintPage() {
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, tableLayout: "fixed" }}>
                 <thead>
                   <tr>
-                    <Th align="right" width="6%">#</Th>
-                    <Th align="left" width="28%">Indicator</Th>
+                    <Th align="right" width="6%">{c.number}</Th>
+                    <Th align="left" width="28%">{C.indicator}</Th>
                     <Th align="right" width="11%">{c.baselineValue}</Th>
                     <Th align="left" width="11%">{c.baselineYear}</Th>
                     <Th align="right" width="11%">{c.targetValue}</Th>
                     <Th align="left" width="10%">{c.targetYear}</Th>
-                    <Th align="left">Linked outcome / output</Th>
+                    <Th align="left">{P.indicators.linkedResults}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -645,7 +659,7 @@ export default function ProdocPrintPage() {
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 3 }}>
                           {i.category && <PrintTag>{i.category}</PrintTag>}
                           {i.cycle && <PrintTag>{cycleLabel(i.cycle)}</PrintTag>}
-                          {i.is_standard ? <PrintTag>Standard</PrintTag> : <PrintTag>Custom</PrintTag>}
+                          {i.is_standard ? <PrintTag>{P.indicators.standard}</PrintTag> : <PrintTag>{P.indicators.custom}</PrintTag>}
                         </div>
                       </td>
                       <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums", paddingRight: 16 }}>{formatIndicatorNumber(i.baseline_value) || "—"}</td>
@@ -671,12 +685,12 @@ export default function ProdocPrintPage() {
             <table data-block style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, tableLayout: "fixed" }}>
               <thead>
                 <tr>
-                  <Th align="left" width="16%">Risk</Th>
-                  <Th align="left" width="13%">Categories</Th>
-                  <Th align="left" width="11%">Likelihood</Th>
-                  <Th align="left" width="12%">Impact</Th>
+                  <Th align="left" width="16%">{labels.risk.columns.risk}</Th>
+                  <Th align="left" width="13%">{P.risk.categories}</Th>
+                  <Th align="left" width="11%">{labels.risk.columns.likelihood}</Th>
+                  <Th align="left" width="12%">{labels.risk.columns.impact}</Th>
                   <Th align="left" width="10%">{labels.risk.columns.riskLevel}</Th>
-                  <Th align="left" width="38%">Mitigation strategy</Th>
+                  <Th align="left" width="38%">{labels.risk.columns.approvedMitigation}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -749,7 +763,7 @@ export default function ProdocPrintPage() {
                 const c = cell(org.id, t);
                 return (
                   <tr key={t}>
-                    <td style={TD_STYLE}>Tranche {t}</td>
+                    <td style={TD_STYLE}>{P.tranches.trancheN.replace("{n}", String(t))}</td>
                     <td style={TD_STYLE}>{fmtDate(c?.release_date ?? null)}</td>
                     <td style={{ ...TD_STYLE, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{c?.date_description || "—"}</td>
                     <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(cellAmt(org.id, t))}</td>
@@ -767,16 +781,16 @@ export default function ProdocPrintPage() {
           // More than 5 year columns: landscape named page, shared with the Work Plan.
           return (
           <div className={hasBudget && years.length > 5 ? "wp-landscape" : undefined}>
-          <Section num={budgetNo} title="Expenditure">
+          <Section num={budgetNo} title={P.expenditure.title}>
             {hasBudget && (
               <>
-                <SubHeading>{budgetNo}.{++sub} Budget</SubHeading>
+                <SubHeading>{budgetNo}.{++sub} {labels.sections.expenditure}</SubHeading>
                 <table data-block style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
                   <thead>
                     <tr>
-                      <Th align="left" width="17%">Budget category</Th>
-                      <Th align="left">Description</Th>
-                      <Th align="right">Total (USD)</Th>
+                      <Th align="left" width="17%">{C.budgetCategory}</Th>
+                      <Th align="left">{P.expenditure.description}</Th>
+                      <Th align="right">{P.expenditure.totalUsd}</Th>
                       {years.map((y) => <Th key={y} align="right">{y}</Th>)}
                     </tr>
                   </thead>
@@ -801,10 +815,10 @@ export default function ProdocPrintPage() {
                         {years.map((y) => <Td key={y} align="right">{formatUsd(budgetAt(c, y))}</Td>)}
                       </tr>
                     ))}
-                    <SummaryRow kind="subtotal" label="Sub-total" cells={years.map(yearSub)} total={grandSub} />
-                    <SummaryRow kind="normal" label={`Indirect support costs (${Math.round(rate * 100)}%)`}
+                    <SummaryRow kind="subtotal" label={C.subtotal} cells={years.map(yearSub)} total={grandSub} />
+                    <SummaryRow kind="normal" label={C.indirectCosts.replace("{rate}", String(Math.round(rate * 100)))}
                       cells={years.map((y) => yearSub(y) * rate)} total={grandSub * rate} />
-                    <SummaryRow kind="total" label="Total"
+                    <SummaryRow kind="total" label={C.total}
                       cells={years.map((y) => yearSub(y) * (1 + rate))} total={grandSub * (1 + rate)} />
                   </tbody>
                 </table>
@@ -812,7 +826,7 @@ export default function ProdocPrintPage() {
             )}
             {hasTranche && (
               <div style={{ marginTop: hasBudget ? 22 : 0 }}>
-                <SubHeading>{budgetNo}.{++sub} Tranche Release Schedule</SubHeading>
+                <SubHeading>{budgetNo}.{++sub} {P.tranches.heading}</SubHeading>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: "12%" }} />
@@ -822,10 +836,10 @@ export default function ProdocPrintPage() {
                   </colgroup>
                   <thead>
                     <tr>
-                      <Th align="left">Tranche</Th>
+                      <Th align="left">{tl.columns.amount}</Th>
                       <Th align="left">{tl.columns.releaseDate}</Th>
                       <Th align="left">{tl.columns.activities}</Th>
-                      <Th align="right">Amount (USD)</Th>
+                      <Th align="right">{P.tranches.amountUsd}</Th>
                     </tr>
                   </thead>
                   {orgs.slice(0, -1).map((org) => (
@@ -835,7 +849,7 @@ export default function ProdocPrintPage() {
                   <tbody className="avoid-break">
                     {orgs.slice(-1).map((org) => orgRows(org))}
                     <tr style={TOTAL_ROW_STYLE}>
-                      <td colSpan={3} style={TOTAL_CELL_STYLE}>Total</td>
+                      <td colSpan={3} style={TOTAL_CELL_STYLE}>{tl.total}</td>
                       <td style={{ ...TOTAL_CELL_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(grandTotal)}</td>
                     </tr>
                   </tbody>
@@ -873,7 +887,7 @@ export default function ProdocPrintPage() {
               key="secretariat"
               name={null}
               title={null}
-              organisation="CRAF'd Secretariat"
+              organisation={labels.signatures.secretariatHeading}
             />
           </div>
         </Section>
@@ -963,10 +977,10 @@ function SignatureBlock({ name, title, organisation }: { name: string | null; ti
       {/* Blank signing space — document is signed offline on the printed copy */}
       <div style={{ height: 46 }} />
       <div style={{ borderTop: `1px solid ${INK}`, paddingTop: 5 }}>
-        <LabelLine label="Name" value={name} blank={BLANK} />
-        <LabelLine label="Title" value={title} blank={BLANK} />
-        <LabelLine label="Organization" value={organisation} blank={BLANK} />
-        <LabelLine label="Date" value={null} blank={BLANK} />
+        <LabelLine label={labels.signatures.fieldName} value={name} blank={BLANK} />
+        <LabelLine label={labels.signatures.fieldTitle} value={title} blank={BLANK} />
+        <LabelLine label={labels.signatures.fieldOrg} value={organisation} blank={BLANK} />
+        <LabelLine label={labels.printProdoc.signatureDate} value={null} blank={BLANK} />
       </div>
     </div>
   );

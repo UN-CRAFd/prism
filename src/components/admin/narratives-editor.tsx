@@ -60,7 +60,7 @@ export function NarrativesAdminEditor({
   useEffect(() => {
     setLoading(true); setError(null);
     fetch(`/api/project-narratives?project_id=${projectId}`)
-      .then((r) => { if (!r.ok) throw new Error("Failed to load narratives"); return r.json(); })
+      .then((r) => { if (!r.ok) throw new Error(labels.narratives.loadFailed); return r.json(); })
       .then((rows: { id: number; narrative_key: string; label: string | null; description: string | null; answer: string | null }[]) => {
         const map: Record<string, Entry> = {};
         const labelMap: Record<string, string> = {};
@@ -79,7 +79,7 @@ export function NarrativesAdminEditor({
         descRef.current = descMap;
         savedRef.current = JSON.parse(JSON.stringify(map));
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Unknown error"))
+      .catch((e) => setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError))
       .finally(() => setLoading(false));
   }, [projectId]);
 
@@ -135,7 +135,7 @@ export function NarrativesAdminEditor({
 
       {questions.length === 0 && (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-          No narrative sections. Add them in the admin Narrative Questions editor.
+          {labels.narratives.emptyQuestions}
         </div>
       )}
 

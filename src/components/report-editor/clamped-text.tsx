@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 const CLAMP_CLASS: Record<number, string> = {
   1: "line-clamp-1",
@@ -66,7 +67,7 @@ export function ClampedText({ text, className, lines = 3, expanded: expandedProp
           }}
           className="mt-1 text-xs font-medium text-crafd-grey-600 hover:text-crafd-grey-900 transition-colors cursor-pointer"
         >
-          {(controlled ? expandedProp : expanded) ? "Show less" : "Show more"}
+          {(controlled ? expandedProp : expanded) ? labels.reportUiShared.showLess : labels.reportUiShared.showMore}
         </span>
       )}
     </div>

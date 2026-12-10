@@ -136,8 +136,8 @@ function TruncatedCell({ text, id, expanded, onToggle, limit = 120 }: {
           className="mt-1 flex items-center gap-0.5 text-xs text-muted-foreground/60 hover:text-muted-foreground transition-colors"
         >
           {expanded
-            ? <><ChevronUp className="size-3" /> collapse</>
-            : <><ChevronDown className="size-3" /> expand</>}
+            ? <><ChevronUp className="size-3" /> {labels.adminPagesData.collapse}</>
+            : <><ChevronDown className="size-3" /> {labels.adminPagesData.expand}</>}
         </button>
       )}
     </div>
@@ -183,11 +183,11 @@ const plainValue = (value: unknown): ReactNode => {
 };
 
 // "Activity 3.1: …" from a num + text pair (either may be null).
-const activityText = (num: unknown, text: unknown): string | null => {
+const activityText = (num: unknown, text: unknown, withPrefix = true): string | null => {
   const n = num as string | null;
   const t = text as string | null;
   if (!n && !t) return null;
-  return [n ? `Activity ${n}` : null, t].filter(Boolean).join(": ");
+  return [n ? (withPrefix ? labels.adminPagesData.activityPrefix.replace("{num}", n) : n) : null, t].filter(Boolean).join(": ");
 };
 
 // Flatten a row's primitive values into one lowercase string for keyword search.
@@ -203,10 +203,14 @@ function rowText(row: DataRow): string {
 
 // ── Section configs ──────────────────────────────────────────────────────────
 
-const yearCol: ColumnDef = { header: "Year", headClass: "w-14", cell: (r) => <span className="text-muted-foreground">{r.year}</span> };
-const projectCol: ColumnDef = { header: "Project", headClass: "w-[130px]", cell: (r) => <p className="break-words">{(r.project_short_name as string) || r.project_title}</p> };
-const partnerCol: ColumnDef = { header: "Partner", headClass: "w-[100px]", cell: (r) => <p className="break-words text-muted-foreground">{shortName(r.partner_short_name)}</p> };
-const leadCols = [yearCol, projectCol, partnerCol];
+// Built at render time so the column headers pick up label overrides.
+function leadCols(): ColumnDef[] {
+  const d = labels.adminPagesData;
+  const yearCol: ColumnDef = { header: d.columns.year, headClass: "w-14", cell: (r) => <span className="text-muted-foreground">{r.year}</span> };
+  const projectCol: ColumnDef = { header: d.columns.project, headClass: "w-[130px]", cell: (r) => <p className="break-words">{(r.project_short_name as string) || r.project_title}</p> };
+  const partnerCol: ColumnDef = { header: d.columns.partner, headClass: "w-[100px]", cell: (r) => <p className="break-words text-muted-foreground">{shortName(r.partner_short_name)}</p> };
+  return [yearCol, projectCol, partnerCol];
+}
 
 type AdminTestimonialPhoto = {
   id: number;
@@ -224,7 +228,7 @@ function TestimonialPhotosCell({ photos }: { photos: AdminTestimonialPhoto[] }) 
   const firstEl = first.photo_link
     ? <LinksList raw={first.photo_link} />
     : first.has_file
-      ? <a href={`/api/testimonial-photos/${first.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{first.photo_file_name || "file"}</a>
+      ? <a href={`/api/testimonial-photos/${first.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{first.photo_file_name || labels.adminPagesData.fileFallback}</a>
       : <span className="text-muted-foreground">{first.photo_label || "—"}</span>;
   if (!expanded) {
     return (
@@ -232,7 +236,7 @@ function TestimonialPhotosCell({ photos }: { photos: AdminTestimonialPhoto[] }) 
         {firstEl}
         {photos.length > 1 && (
           <button type="button" onClick={() => setExpanded(true)} className="text-xs text-muted-foreground hover:text-foreground block">
-            +{photos.length - 1} more
+            {labels.adminPagesData.morePhotos.replace("{n}", String(photos.length - 1))}
           </button>
         )}
       </div>
@@ -244,7 +248,7 @@ function TestimonialPhotosCell({ photos }: { photos: AdminTestimonialPhoto[] }) 
         const linkEl = photo.photo_link
           ? <a href={photo.photo_link} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{photo.photo_link}</a>
           : photo.has_file
-            ? <a href={`/api/testimonial-photos/${photo.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{photo.photo_file_name || "file"}</a>
+            ? <a href={`/api/testimonial-photos/${photo.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{photo.photo_file_name || labels.adminPagesData.fileFallback}</a>
             : <span className="text-muted-foreground">—</span>;
         const meta = [photo.photo_label, photo.photo_credits].filter(Boolean).join(" · ");
         return (
@@ -255,129 +259,131 @@ function TestimonialPhotosCell({ photos }: { photos: AdminTestimonialPhoto[] }) 
         );
       })}
       <button type="button" onClick={() => setExpanded(false)} className="text-xs text-muted-foreground hover:text-foreground">
-        Show less
+        {labels.adminPagesData.showLess}
       </button>
     </div>
   );
 }
 
-const SECTION_CONFIGS: SectionConfig[] = [
+function sectionConfigs(): SectionConfig[] {
+  const d = labels.adminPagesData;
+  return [
   {
-    value: "surveys", label: "Survey", endpoint: "/api/surveys", reportIdKey: "report_id", minWidth: 1000,
+    value: "surveys", label: d.sections.surveys, endpoint: "/api/surveys", reportIdKey: "report_id", minWidth: 1000,
     columns: [
-      ...leadCols,
-      { header: "Category", headClass: "w-[130px]", cell: (r) => { const v = r.category as string | null; return v ? <Tag value={optionLabel("surveyCategory", v)} /> : DASH; } },
-      { header: "Question", headClass: "w-[260px]", cell: (r) => <p className="break-words">{r.question as string}</p> },
+      ...leadCols(),
+      { header: d.columns.category, headClass: "w-[130px]", cell: (r) => { const v = r.category as string | null; return v ? <Tag value={optionLabel("surveyCategory", v)} /> : DASH; } },
+      { header: d.columns.question, headClass: "w-[260px]", cell: (r) => <p className="break-words">{r.question as string}</p> },
       {
-        header: "Rating", headClass: "w-[100px]", right: true, cell: (r) => {
+        header: d.columns.rating, headClass: "w-[100px]", right: true, cell: (r) => {
           const a = r.assessment as number | null;
-          return <div className="flex justify-end pt-0.5">{a != null ? <ValueBadge value={a === 0 ? "N/A" : String(a)} colors={ASSESSMENT_COLORS[a] ?? FALLBACK_COLORS} /> : DASH}</div>;
+          return <div className="flex justify-end pt-0.5">{a != null ? <ValueBadge value={a === 0 ? d.notApplicable : String(a)} colors={ASSESSMENT_COLORS[a] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
-      { header: "Context", cell: (r, ctx) => trunc(r.context, `ctx-${r.id}`, ctx) },
+      { header: d.columns.context, cell: (r, ctx) => trunc(r.context, `ctx-${r.id}`, ctx) },
     ],
   },
   {
-    value: "achievements", label: "Key Achievements", endpoint: "/api/achievements", reportIdKey: "report_id", minWidth: 1100,
+    value: "achievements", label: d.sections.achievements, endpoint: "/api/achievements", reportIdKey: "report_id", minWidth: 1100,
     columns: [
-      ...leadCols,
-      { header: "Achievement", headClass: "w-[30%]", cell: (r, ctx) => trunc(r.achievement, `ach-${r.id}`, ctx) },
-      { header: "Significance", headClass: "w-[30%]", cell: (r, ctx) => trunc(r.significance, `sig-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.achievement, headClass: "w-[30%]", cell: (r, ctx) => trunc(r.achievement, `ach-${r.id}`, ctx) },
+      { header: d.columns.significance, headClass: "w-[30%]", cell: (r, ctx) => trunc(r.significance, `sig-${r.id}`, ctx) },
       { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
-    value: "partnerships", label: "Partnerships", endpoint: "/api/partnerships", reportIdKey: "report_id", minWidth: 1000,
+    value: "partnerships", label: d.sections.partnerships, endpoint: "/api/partnerships", reportIdKey: "report_id", minWidth: 1000,
     columns: [
-      ...leadCols,
-      { header: "Partner Organization", headClass: "w-[160px]", cell: (r) => <p className="break-words font-medium">{(r.partner_organization as string) ?? "—"}</p> },
-      { header: "Result of Partnership", headClass: "w-[40%]", cell: (r, ctx) => trunc(r.result, `pres-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.partnerOrganization, headClass: "w-[160px]", cell: (r) => <p className="break-words font-medium">{(r.partner_organization as string) ?? "—"}</p> },
+      { header: d.columns.resultOfPartnership, headClass: "w-[40%]", cell: (r, ctx) => trunc(r.result, `pres-${r.id}`, ctx) },
       { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
-    value: "results", label: "Results", endpoint: "/api/results", reportIdKey: "report_id", minWidth: 1300,
+    value: "results", label: d.sections.results, endpoint: "/api/results", reportIdKey: "report_id", minWidth: 1300,
     columns: [
-      ...leadCols,
-      { header: "Context", headClass: "w-[24%]", cell: (r, ctx) => trunc(r.context, `rctx-${r.id}`, ctx) },
-      { header: "Data-driven decision", headClass: "w-[24%]", cell: (r, ctx) => trunc(r.data_driven_decision, `ddd-${r.id}`, ctx) },
-      { header: "Resulting impact", headClass: "w-[24%]", cell: (r, ctx) => trunc(r.resulting_impact, `ri-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.context, headClass: "w-[24%]", cell: (r, ctx) => trunc(r.context, `rctx-${r.id}`, ctx) },
+      { header: d.columns.dataDrivenDecision, headClass: "w-[24%]", cell: (r, ctx) => trunc(r.data_driven_decision, `ddd-${r.id}`, ctx) },
+      { header: d.columns.resultingImpact, headClass: "w-[24%]", cell: (r, ctx) => trunc(r.resulting_impact, `ri-${r.id}`, ctx) },
       { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
-    value: "lessons", label: "Lessons Learned", endpoint: "/api/lessons-learned", reportIdKey: "report_id", minWidth: 1000,
+    value: "lessons", label: d.sections.lessons, endpoint: "/api/lessons-learned", reportIdKey: "report_id", minWidth: 1000,
     columns: [
-      ...leadCols,
-      { header: "Category", headClass: "w-[130px]", cell: (r) => <Tag value={r.category as string | null} /> },
-      { header: "Lesson Learned", headClass: "w-[35%]", cell: (r, ctx) => trunc(r.lesson_learned, `ll-${r.id}`, ctx) },
-      { header: "Adjustment Informed", cell: (r, ctx) => trunc(r.adjustment_informed, `ai-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.category, headClass: "w-[130px]", cell: (r) => <Tag value={r.category as string | null} /> },
+      { header: d.columns.lessonLearned, headClass: "w-[35%]", cell: (r, ctx) => trunc(r.lesson_learned, `ll-${r.id}`, ctx) },
+      { header: d.columns.adjustmentInformed, cell: (r, ctx) => trunc(r.adjustment_informed, `ai-${r.id}`, ctx) },
     ],
   },
   {
-    value: "external-coverage", label: "External Coverage", endpoint: "/api/external-coverage", reportIdKey: "report_id", minWidth: 1200,
+    value: "external-coverage", label: d.sections.externalCoverage, endpoint: "/api/external-coverage", reportIdKey: "report_id", minWidth: 1200,
     columns: [
-      ...leadCols,
-      { header: "Type", headClass: "w-[140px]", cell: (r) => <Tag value={r.type as string | null} /> },
-      { header: "Description", headClass: "w-[28%]", cell: (r, ctx) => trunc(r.description, `cdesc-${r.id}`, ctx) },
-      { header: "Reach / Indicator", headClass: "w-[20%]", cell: (r, ctx) => trunc(r.reach_indicator, `creach-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.type, headClass: "w-[140px]", cell: (r) => <Tag value={r.type as string | null} /> },
+      { header: d.columns.description, headClass: "w-[28%]", cell: (r, ctx) => trunc(r.description, `cdesc-${r.id}`, ctx) },
+      { header: d.columns.reachIndicator, headClass: "w-[20%]", cell: (r, ctx) => trunc(r.reach_indicator, `creach-${r.id}`, ctx) },
       { header: labels.common.columns.links, cell: (r) => <LinksList raw={r.links as string | null} /> },
     ],
   },
   {
-    value: "testimonials", label: "Testimonials", endpoint: "/api/testimonials", reportIdKey: "report_id", minWidth: 1200,
+    value: "testimonials", label: d.sections.testimonials, endpoint: "/api/testimonials", reportIdKey: "report_id", minWidth: 1200,
     columns: [
-      ...leadCols,
-      { header: "Kind", headClass: "w-[110px]", cell: (r) => <Tag value={r.kind as string | null} /> },
-      { header: "Quote", headClass: "w-[32%]", cell: (r, ctx) => trunc(r.quote, `quote-${r.id}`, ctx) },
-      { header: "Person", headClass: "w-[140px]", cell: (r) => <p className="break-words font-medium">{(r.person_name as string) || "—"}</p> },
-      { header: "Title", headClass: "w-[160px]", cell: (r) => <p className="break-words text-muted-foreground">{(r.person_title as string) || "—"}</p> },
-      { header: "Photo", cell: (r) => <TestimonialPhotosCell photos={(r.photos as AdminTestimonialPhoto[]) ?? []} /> },
+      ...leadCols(),
+      { header: d.columns.kind, headClass: "w-[110px]", cell: (r) => <Tag value={r.kind as string | null} /> },
+      { header: d.columns.quote, headClass: "w-[32%]", cell: (r, ctx) => trunc(r.quote, `quote-${r.id}`, ctx) },
+      { header: d.columns.person, headClass: "w-[140px]", cell: (r) => <p className="break-words font-medium">{(r.person_name as string) || "—"}</p> },
+      { header: d.columns.title, headClass: "w-[160px]", cell: (r) => <p className="break-words text-muted-foreground">{(r.person_title as string) || "—"}</p> },
+      { header: d.columns.photo, cell: (r) => <TestimonialPhotosCell photos={(r.photos as AdminTestimonialPhoto[]) ?? []} /> },
     ],
   },
   {
-    value: "risk", label: "Risk Management", endpoint: "/api/risk", reportIdKey: "report_id", minWidth: 1450,
+    value: "risk", label: d.sections.risk, endpoint: "/api/risk", reportIdKey: "report_id", minWidth: 1450,
     columns: [
-      ...leadCols,
-      { header: "Risk", headClass: "w-[160px]", cell: (r) => <p className="break-words font-medium">{r.risk_name as string}</p> },
+      ...leadCols(),
+      { header: d.columns.risk, headClass: "w-[160px]", cell: (r) => <p className="break-words font-medium">{r.risk_name as string}</p> },
       {
-        header: "Categories", headClass: "w-[120px]", cell: (r) => {
+        header: d.columns.categories, headClass: "w-[120px]", cell: (r) => {
           const c = r.risk_category as string[] | null;
           return c?.length ? <p className="break-words text-muted-foreground">{c.join(", ")}</p> : DASH;
         },
       },
       {
-        header: "Appr. Likelihood", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+        header: d.columns.apprLikelihood, headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.likelihood as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Likelihood", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+        header: d.columns.updLikelihood, headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.updated_likelihood as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={likelihoodLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Appr. Impact", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+        header: d.columns.apprImpact, headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.impact as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Impact", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+        header: d.columns.updImpact, headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const v = r.updated_impact as number | null;
           return <div className="flex pt-0.5">{v != null ? <ValueBadge value={impactLabel(v)} colors={SCALE_COLORS[v] ?? FALLBACK_COLORS} /> : DASH}</div>;
         },
       },
       {
-        header: "Appr. Level", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+        header: d.columns.apprLevel, headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           const key = computeRiskLevelKey(r.likelihood as number | null, r.impact as number | null);
           return <div className="flex pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
         },
       },
       {
-        header: "Upd. Level", headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
+        header: d.columns.updLevel, headClass: "w-[8.5rem] min-w-[8.5rem]", cell: (r) => {
           // "happened" → top of the likelihood scale × updated impact; otherwise updated × updated.
           const ul = r.updated_likelihood as number | null;
           const ui = r.updated_impact as number | null;
@@ -387,16 +393,16 @@ const SECTION_CONFIGS: SectionConfig[] = [
           return <div className="flex pt-0.5">{key ? <ValueBadge value={riskLevelLabel(key)} colors={RISK_LEVEL_COLORS[key]} /> : DASH}</div>;
         },
       },
-      { header: "Approved Mitigation", headClass: "w-[190px]", cell: (r, ctx) => trunc(r.approved_mitigation, `am-${r.id}`, ctx) },
-      { header: "Updated Mitigation", headClass: "w-[190px]", cell: (r, ctx) => trunc(r.updated_mitigation, `um-${r.id}`, ctx) },
+      { header: d.columns.approvedMitigation, headClass: "w-[190px]", cell: (r, ctx) => trunc(r.approved_mitigation, `am-${r.id}`, ctx) },
+      { header: d.columns.updatedMitigation, headClass: "w-[190px]", cell: (r, ctx) => trunc(r.updated_mitigation, `um-${r.id}`, ctx) },
       {
-        header: "Revision", headClass: "w-[68px]", center: true, cell: (r) => {
+        header: d.columns.revision, headClass: "w-[68px]", center: true, cell: (r) => {
           const v = r.project_revision as boolean | null;
-          return <div className="text-center">{v == null ? DASH : v ? <span className="text-green-600 font-medium">Yes</span> : <span className="text-muted-foreground">No</span>}</div>;
+          return <div className="text-center">{v == null ? DASH : v ? <span className="text-green-600 font-medium">{d.yes}</span> : <span className="text-muted-foreground">{d.no}</span>}</div>;
         },
       },
       {
-        header: "Since last report", headClass: "w-[150px]", cell: (r) => {
+        header: d.columns.sinceLastReport, headClass: "w-[150px]", cell: (r) => {
           const v = r.risk_status as keyof typeof labels.risk.status | null;
           return v ? <span className="text-xs">{labels.risk.status[v] ?? v}</span> : DASH;
         },
@@ -404,77 +410,78 @@ const SECTION_CONFIGS: SectionConfig[] = [
     ],
   },
   {
-    value: "indicators", label: "Indicators", endpoint: "/api/indicator-data", reportIdKey: "report_id", minWidth: 1560,
+    value: "indicators", label: d.sections.indicators, endpoint: "/api/indicator-data", reportIdKey: "report_id", minWidth: 1560,
     columns: [
-      ...leadCols,
-      { header: "Indicator", headClass: "w-[200px]", cell: (r) => <p className="break-words font-medium">{r.indicator_name as string}</p> },
-      { header: "Category", headClass: "w-[120px]", cell: (r) => <Tag value={r.category as string | null} /> },
+      ...leadCols(),
+      { header: d.columns.indicator, headClass: "w-[200px]", cell: (r) => <p className="break-words font-medium">{r.indicator_name as string}</p> },
+      { header: d.columns.category, headClass: "w-[120px]", cell: (r) => <Tag value={r.category as string | null} /> },
       // Value and year in separate columns (not "12 (2024)") so a copy into
       // Excel gives clean number columns to analyse.
-      { header: "Baseline", headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.baseline_value) },
-      { header: "Baseline Year", headClass: "w-[80px]", cell: (r) => plainValue(r.baseline_year) },
-      { header: "Target", headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.target_value) },
-      { header: "Target Year", headClass: "w-[80px]", cell: (r) => plainValue(r.target_year) },
-      { header: "Achieved", headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.achieved_value) },
+      { header: labels.common.baseline, headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.baseline_value) },
+      { header: d.columns.baselineYear, headClass: "w-[80px]", cell: (r) => plainValue(r.baseline_year) },
+      { header: d.columns.target, headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.target_value) },
+      { header: d.columns.targetYear, headClass: "w-[80px]", cell: (r) => plainValue(r.target_year) },
+      { header: d.columns.achieved, headClass: "w-[90px]", right: true, cell: (r) => plainValue(r.achieved_value) },
       {
-        header: "Status", headClass: "w-[130px]", cell: (r) => {
+        header: d.columns.status, headClass: "w-[130px]", cell: (r) => {
           const s = r.status as string | null;
           return s ? <ValueBadge value={statusLabel(s)} colors={STATUS_COLORS[s as IndicatorStatus] ?? FALLBACK_COLORS} /> : DASH;
         },
       },
-      { header: "Description", cell: (r, ctx) => trunc(r.comment, `icom-${r.id}`, ctx) },
+      { header: d.columns.description, cell: (r, ctx) => trunc(r.comment, `icom-${r.id}`, ctx) },
     ],
   },
   {
-    value: "workplan", label: "Work Plan", endpoint: "/api/workplan", reportIdKey: "report_id", minWidth: 1400,
+    value: "workplan", label: d.sections.workplan, endpoint: "/api/workplan", reportIdKey: "report_id", minWidth: 1400,
     columns: [
-      ...leadCols,
-      { header: "Objective", headClass: "w-[150px]", cell: (r) => { const t = activityText(r.objective_num, r.objective_text); return t ? <p className="break-words text-xs">{t.replace(/^Activity /, "")}</p> : DASH; } },
-      { header: "Activity", headClass: "w-[24%]", cell: (r, ctx) => trunc(activityText(r.activity_num, r.activity_text), `wact-${r.id}`, ctx) },
-      { header: "Planned", headClass: "w-[150px]", cell: (r) => quarters(r.planned_quarters) },
-      { header: "Updated", headClass: "w-[150px]", cell: (r) => quarters(r.updated_quarters) },
-      { header: "Status", headClass: "w-[130px]", cell: (r) => <Tag value={r.status as string | null} /> },
-      { header: "Description", cell: (r, ctx) => trunc(r.comment, `wcom-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.objective, headClass: "w-[150px]", cell: (r) => { const t = activityText(r.objective_num, r.objective_text, false); return t ? <p className="break-words text-xs">{t}</p> : DASH; } },
+      { header: d.columns.activity, headClass: "w-[24%]", cell: (r, ctx) => trunc(activityText(r.activity_num, r.activity_text), `wact-${r.id}`, ctx) },
+      { header: d.columns.planned, headClass: "w-[150px]", cell: (r) => quarters(r.planned_quarters) },
+      { header: d.columns.updated, headClass: "w-[150px]", cell: (r) => quarters(r.updated_quarters) },
+      { header: d.columns.status, headClass: "w-[130px]", cell: (r) => <Tag value={r.status as string | null} /> },
+      { header: d.columns.description, cell: (r, ctx) => trunc(r.comment, `wcom-${r.id}`, ctx) },
     ],
   },
   {
-    value: "expenditure", label: "Budget", endpoint: "/api/expenditure", reportIdKey: "report_id", minWidth: 1000,
+    value: "expenditure", label: d.sections.expenditure, endpoint: "/api/expenditure", reportIdKey: "report_id", minWidth: 1000,
     columns: [
-      ...leadCols,
-      { header: "Category", headClass: "w-[220px]", cell: (r) => <p className="break-words font-medium">{r.category_name as string}</p> },
-      { header: "Approved Budget", headClass: "w-[150px]", right: true, cell: (r) => money(r.approved_amount) },
-      { header: "Expenditure", headClass: "w-[150px]", right: true, cell: (r) => money(r.annual_expenditure) },
-      { header: "Description", cell: (r, ctx) => trunc(r.comment, `ecom-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.category, headClass: "w-[220px]", cell: (r) => <p className="break-words font-medium">{r.category_name as string}</p> },
+      { header: d.columns.approvedBudget, headClass: "w-[150px]", right: true, cell: (r) => money(r.approved_amount) },
+      { header: d.columns.expenditure, headClass: "w-[150px]", right: true, cell: (r) => money(r.annual_expenditure) },
+      { header: d.columns.description, cell: (r, ctx) => trunc(r.comment, `ecom-${r.id}`, ctx) },
     ],
   },
   {
-    value: "transfers", label: "Transfers", endpoint: "/api/transfer-data", reportIdKey: "report_id", minWidth: 1100,
+    value: "transfers", label: d.sections.transfers, endpoint: "/api/transfer-data", reportIdKey: "report_id", minWidth: 1100,
     columns: [
-      ...leadCols,
-      { header: "Organization", headClass: "w-[180px]", cell: (r) => <p className="break-words font-medium">{(r.organization_name as string) || "—"}</p> },
-      { header: "Type", headClass: "w-[150px]", cell: (r) => <Tag value={r.partner_type as string | null} /> },
-      { header: "Website", headClass: "w-[160px]", cell: (r) => <LinksList raw={r.website as string | null} /> },
-      { header: "Amount", headClass: "w-[120px]", right: true, cell: (r) => money(r.amount_transferred) },
-      { header: "Linked Activities", cell: (r, ctx) => trunc(r.linked_activities, `tact-${r.id}`, ctx) },
+      ...leadCols(),
+      { header: d.columns.organization, headClass: "w-[180px]", cell: (r) => <p className="break-words font-medium">{(r.organization_name as string) || "—"}</p> },
+      { header: d.columns.type, headClass: "w-[150px]", cell: (r) => <Tag value={r.partner_type as string | null} /> },
+      { header: d.columns.website, headClass: "w-[160px]", cell: (r) => <LinksList raw={r.website as string | null} /> },
+      { header: d.columns.amount, headClass: "w-[120px]", right: true, cell: (r) => money(r.amount_transferred) },
+      { header: d.columns.linkedActivities, cell: (r, ctx) => trunc(r.linked_activities, `tact-${r.id}`, ctx) },
     ],
   },
   {
-    value: "complementary", label: "Complementary Funding", endpoint: "/api/complementary-data", reportIdKey: "report_id", minWidth: 1100,
+    value: "complementary", label: d.sections.complementary, endpoint: "/api/complementary-data", reportIdKey: "report_id", minWidth: 1100,
     columns: [
-      ...leadCols,
-      { header: "Contributor", headClass: "w-[180px]", cell: (r) => <p className="break-words font-medium">{(r.contributor_name as string) || "—"}</p> },
+      ...leadCols(),
+      { header: d.columns.contributor, headClass: "w-[180px]", cell: (r) => <p className="break-words font-medium">{(r.contributor_name as string) || "—"}</p> },
       {
-        header: "Funding Type", headClass: "w-[130px]", cell: (r) => {
+        header: d.columns.fundingType, headClass: "w-[130px]", cell: (r) => {
           const t = r.funding_type as string | null;
           return t ? <ValueBadge value={t} colors={FUNDING_TYPE_COLORS[t] ?? FALLBACK_COLORS} /> : DASH;
         },
       },
-      { header: "Website", headClass: "w-[160px]", cell: (r) => <LinksList raw={r.website as string | null} /> },
-      { header: "Amount", headClass: "w-[120px]", right: true, cell: (r) => money(r.contribution_amount) },
-      { header: "Linked Activities", cell: (r, ctx) => trunc(r.linked_activities, `cact-${r.id}`, ctx) },
+      { header: d.columns.website, headClass: "w-[160px]", cell: (r) => <LinksList raw={r.website as string | null} /> },
+      { header: d.columns.amount, headClass: "w-[120px]", right: true, cell: (r) => money(r.contribution_amount) },
+      { header: d.columns.linkedActivities, cell: (r, ctx) => trunc(r.linked_activities, `cact-${r.id}`, ctx) },
     ],
   },
-];
+  ];
+}
 
 // ── Page ───────────────────────────────────────────────────────────────────
 
@@ -491,7 +498,10 @@ export default function AdminFullDataPage() {
   const [error, setError] = useState<string | null>(null);
   const [expandedCells, setExpandedCells] = useState<Set<string>>(new Set());
 
-  const config = SECTION_CONFIGS.find((c) => c.value === section)!;
+  const d = labels.adminPagesData;
+  // Built once per mount (after label overrides are applied) so memo deps stay stable.
+  const configs = useMemo(() => sectionConfigs(), []);
+  const config = configs.find((c) => c.value === section)!;
 
   function toggleCell(key: string) {
     setExpandedCells((prev) => {
@@ -511,17 +521,17 @@ export default function AdminFullDataPage() {
   // Load the selected section's rows (one fetch per section; all endpoints return
   // the full cross-report listing which we then filter client-side).
   useEffect(() => {
-    const cfg = SECTION_CONFIGS.find((c) => c.value === section)!;
+    const cfg = sectionConfigs().find((c) => c.value === section)!;
     setLoading(true);
     setError(null);
     setExpandedCells(new Set());
     fetch(cfg.endpoint)
       .then((r) => {
-        if (!r.ok) throw new Error(`Failed to load ${cfg.label}`);
+        if (!r.ok) throw new Error(labels.adminPagesData.loadFailed.replace("{section}", cfg.label));
         return r.json();
       })
       .then((d) => setRows(Array.isArray(d) ? d : []))
-      .catch((e) => setError(e instanceof Error ? e.message : "Unknown error"))
+      .catch((e) => setError(e instanceof Error ? e.message : labels.adminPagesData.unknownError))
       .finally(() => setLoading(false));
   }, [section]);
 
@@ -542,26 +552,27 @@ export default function AdminFullDataPage() {
 
   // Trigger label: none → "All reports"; one → that report; many → a count.
   const reportFilterLabel = (() => {
-    if (selectedReportIds.length === 0) return "All reports";
+    if (selectedReportIds.length === 0) return d.allReports;
     if (selectedReportIds.length === 1) {
       const r = reports.find((x) => String(x.id) === selectedReportIds[0]);
       return r
-        ? `${r.report_type ?? "annual"} Report ${r.year} · ${r.project_short_name || r.project_title}`
-        : "1 report";
+        ? d.reportFilterSingle.replace("{type}", r.report_type ?? "annual").replace("{year}", String(r.year)).replace("{project}", r.project_short_name || r.project_title)
+        : d.oneReport;
     }
-    return `${selectedReportIds.length} reports selected`;
+    return d.reportsSelected.replace("{n}", String(selectedReportIds.length));
   })();
 
   const filtered = useMemo(() => {
     let rs = rows;
     if (selectedReportIds.length > 0) {
+      const reportIdKey = configs.find((c) => c.value === section)!.reportIdKey;
       const set = new Set(selectedReportIds);
-      rs = rs.filter((r) => set.has(String(r[config.reportIdKey] ?? "")));
+      rs = rs.filter((r) => set.has(String(r[reportIdKey] ?? "")));
     }
     const q = search.trim().toLowerCase();
     if (q) rs = rs.filter((r) => rowText(r).includes(q));
     return rs;
-  }, [rows, selectedReportIds, search, config.reportIdKey]);
+  }, [rows, selectedReportIds, search, configs, section]);
 
   const ctx: CellCtx = { expanded: (k) => expandedCells.has(k), toggle: toggleCell };
 
@@ -571,9 +582,9 @@ export default function AdminFullDataPage() {
       {/* Header */}
       <div className="on-dark bg-neutral-950 text-white px-8 h-32 flex items-center shrink-0">
         <div>
-          <h1 className="t-title-banner">Full Report Data</h1>
+          <h1 className="t-title-banner">{d.title}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Browse every submission across all reports — filter by report, section and keyword.
+            {d.description}
           </p>
         </div>
       </div>
@@ -586,7 +597,7 @@ export default function AdminFullDataPage() {
             <span className="truncate">{config.label}</span>
           </SelectTrigger>
           <SelectContent>
-            {SECTION_CONFIGS.map((c) => (
+            {configs.map((c) => (
               <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
             ))}
           </SelectContent>
@@ -608,7 +619,7 @@ export default function AdminFullDataPage() {
               onCheckedChange={() => setSelectedReportIds([])}
               onSelect={(e) => e.preventDefault()}
             >
-              All reports
+              {d.allReports}
             </DropdownMenuCheckboxItem>
             {groupedReports.map((g) => (
               <DropdownMenuGroup key={g.label}>
@@ -622,7 +633,7 @@ export default function AdminFullDataPage() {
                     onSelect={(e) => e.preventDefault()}
                     className="capitalize"
                   >
-                    {r.report_type ?? "annual"} Report {r.year}
+                    {d.reportOption.replace("{type}", r.report_type ?? "annual").replace("{year}", String(r.year))}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuGroup>
@@ -636,14 +647,14 @@ export default function AdminFullDataPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search keywords."
+            placeholder={d.searchPlaceholder}
             className="h-9 pl-8"
           />
         </div>
 
         {!loading && (
           <span className="text-xs text-muted-foreground ml-auto">
-            {filtered.length} {filtered.length === 1 ? "entry" : "entries"}
+            {(filtered.length === 1 ? d.entryOne : d.entryOther).replace("{n}", String(filtered.length))}
           </span>
         )}
       </div>
@@ -658,13 +669,13 @@ export default function AdminFullDataPage() {
 
         {loading ? (
           <div className="flex items-center justify-center py-20 text-muted-foreground gap-2">
-            <Loader2 className="size-4 animate-spin" /> Fetching...
+            <Loader2 className="size-4 animate-spin" /> {d.fetching}
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <TableIcon className="size-8 opacity-30" />
             <p className="text-sm">
-              {search.trim() || selectedReportIds.length > 0 ? "No entries match your filters." : "No data found."}
+              {search.trim() || selectedReportIds.length > 0 ? d.noMatches : d.noData}
             </p>
           </div>
         ) : (

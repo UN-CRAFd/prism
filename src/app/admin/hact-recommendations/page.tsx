@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PageHeader, ErrorBanner, LoadingState, FilterBar, SearchInput } from "@/components/admin/shared";
 import { shortName } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 // HACT Recommendations — pick a project, then maintain its list at
 // /admin/hact-recommendations/[projectId]. The list is shared with the HACT page
@@ -30,10 +31,10 @@ export default function HactRecommendationsPage() {
     (async () => {
       try {
         const res = await fetch("/api/projects");
-        if (!res.ok) throw new Error("Failed to load projects");
+        if (!res.ok) throw new Error(labels.adminPagesHactRecommendations.loadProjectsFailed);
         setProjects(await res.json());
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Unknown error");
+        setError(e instanceof Error ? e.message : labels.adminPagesHactRecommendations.unknownError);
       } finally {
         setLoading(false);
       }
@@ -48,15 +49,17 @@ export default function HactRecommendationsPage() {
     );
   }, [projects, search]);
 
+  const t = labels.adminPagesHactRecommendations;
+
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title="HACT Recommendations"
-        description="Select a project to add, edit and track its HACT recommendations. Each project's list also appears in its project updates."
+        title={t.title}
+        description={t.description}
       />
 
       <FilterBar>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search projects." />
+        <SearchInput value={search} onChange={setSearch} placeholder={t.searchPlaceholder} />
       </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6">
@@ -67,7 +70,7 @@ export default function HactRecommendationsPage() {
         ) : (
           <div className="rounded-xl border bg-card divide-y">
             {visible.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-muted-foreground">No projects found.</p>
+              <p className="px-5 py-10 text-center text-sm text-muted-foreground">{t.noProjects}</p>
             ) : (
               visible.map((p) => (
                 <Link

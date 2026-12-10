@@ -256,7 +256,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
       }
       setStates(next);
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Unknown error");
+      onError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setLoading(false);
     }
@@ -394,7 +394,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
       setFreshId(master.id as number);
       freshTimer.current = setTimeout(() => setFreshId(null), 2000);
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Unknown error");
+      onError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setAdding(false);
     }
@@ -420,7 +420,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
     }
     const currentLineId = row.currentLineId;
     const hasContent = amount || activityIds.length > 0 || row.name?.trim();
-    if (hasContent && !await confirm({ message: config.deleteConfirm(row.name ?? ""), confirmLabel: "Delete" })) return;
+    if (hasContent && !await confirm({ message: config.deleteConfirm(row.name ?? ""), confirmLabel: labels.reportUi.delete })) return;
     setDeleting(entityId);
     onError(null);
     try {
@@ -463,7 +463,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
         },
       });
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Unknown error");
+      onError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setDeleting(null);
     }
@@ -507,7 +507,7 @@ export function LinkedActivityPicker({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 w-[380px] overflow-auto">
         {activities.length === 0 && (
-          <div className="px-2 py-1.5 text-xs text-muted-foreground">No work plan activities yet.</div>
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">{labels.reportUi.noWorkplanActivities}</div>
         )}
         {activities.map((a) => {
           const checked = selected.includes(a.id);
@@ -684,7 +684,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                               onChange={(v) => updateMaster(row.entityId, { name: v })}
                               placeholder={config.labels.identityPlaceholder}
                               allowCustom
-                              searchPlaceholder="Search or type a new name."
+                              searchPlaceholder={labels.reportUi.tableSearchOrType}
                               className="h-8"
                             />
                           </div>
@@ -831,15 +831,19 @@ export const TRANSFERS_MATRIX_CONFIG: ContributorMatrixConfig = {
   showWebsite: false,
   showActivities: false,
   deleteAriaLabel: "Delete transfer",
-  deleteConfirm: (name) => `Delete transfer for "${name}"?`,
-  messages: {
-    loadFail: "Failed to load transfers",
-    createMaster: "Failed to create transfer partner",
-    addLine: "Failed to add transfer to report",
-    deleteLine: "Failed to delete transfer",
-    restore: "Failed to restore transfer",
+  // Label texts are read on access (getters), not copied at module load, so admin
+  // overrides and the per-report-type label set apply.
+  deleteConfirm: (name) => labels.transfers.deleteConfirm.replace("{name}", name),
+  get messages() {
+    return {
+      loadFail: labels.transfers.loadFailed,
+      createMaster: labels.transfers.createPartnerFailed,
+      addLine: labels.transfers.addFailed,
+      deleteLine: labels.transfers.deleteFailed,
+      restore: labels.transfers.restoreFailed,
+    };
   },
-  labels: {
+  get labels() { return {
     addEntry: labels.transfers.addEntry,
     empty: labels.transfers.empty,
     noRows: labels.transfers.noRows,
@@ -857,7 +861,7 @@ export const TRANSFERS_MATRIX_CONFIG: ContributorMatrixConfig = {
     amountPlaceholder: labels.placeholders.transferAmount,
     amountMinWidth: "w-[180px] min-w-[180px]",
     activityMinWidth: "min-w-[220px]",
-  },
+  }; },
 };
 
 export const COMPLEMENTARY_MATRIX_CONFIG: ContributorMatrixConfig = {
@@ -874,15 +878,17 @@ export const COMPLEMENTARY_MATRIX_CONFIG: ContributorMatrixConfig = {
   typeOptionsKey: "complementaryFundingType",
   typeBadgeColors: FUNDING_TYPE_COLORS,
   deleteAriaLabel: "Delete contribution",
-  deleteConfirm: (name) => `Delete contribution from "${name}"?`,
-  messages: {
-    loadFail: "Failed to load complementary funding",
-    createMaster: "Failed to create contributor",
-    addLine: "Failed to add contribution to report",
-    deleteLine: "Failed to delete contribution",
-    restore: "Failed to restore contribution",
+  deleteConfirm: (name) => labels.complementary.deleteConfirm.replace("{name}", name),
+  get messages() {
+    return {
+      loadFail: labels.complementary.loadFailed,
+      createMaster: labels.complementary.createContributorFailed,
+      addLine: labels.complementary.addFailed,
+      deleteLine: labels.complementary.deleteFailed,
+      restore: labels.complementary.restoreFailed,
+    };
   },
-  labels: {
+  get labels() { return {
     addEntry: labels.complementary.addEntry,
     empty: labels.complementary.empty,
     noRows: labels.complementary.noRows,
@@ -900,5 +906,5 @@ export const COMPLEMENTARY_MATRIX_CONFIG: ContributorMatrixConfig = {
     amountPlaceholder: labels.placeholders.complementaryAmount,
     amountMinWidth: "w-[180px] min-w-[180px]",
     activityMinWidth: "min-w-[240px]",
-  },
+  }; },
 };

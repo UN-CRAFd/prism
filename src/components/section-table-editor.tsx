@@ -209,7 +209,7 @@ function PhotoField({
   }
 
   async function remove() {
-    if (!await confirm({ message: "Delete this photo?" })) return;
+    if (!await confirm({ message: labels.testimonials.photo.deleteConfirm })) return;
     setBusy(true); setError(null);
     try {
       if (rowId) {
@@ -350,7 +350,7 @@ function TestimonialPhotosField({
     fetch(`/api/testimonial-photos?testimonialId=${testimonialId}`)
       .then((r) => r.json())
       .then((data) => setPhotos(Array.isArray(data) ? data : []))
-      .catch(() => setFieldError("Failed to load photos"))
+      .catch(() => setFieldError(labels.testimonials.photo.loadFailed))
       .finally(() => setLoading(false));
   }, [testimonialId]);
 
@@ -385,12 +385,12 @@ function TestimonialPhotosField({
   }
 
   async function removePhoto(photoId: number) {
-    if (!await confirm({ message: "Delete this photo?" })) return;
+    if (!await confirm({ message: labels.testimonials.photo.deleteConfirm })) return;
     try {
       await fetch(`/api/testimonial-photos?id=${photoId}`, { method: "DELETE" });
       setPhotos((prev) => prev.filter((ph) => ph.id !== photoId));
     } catch {
-      setFieldError("Failed to delete photo");
+      setFieldError(labels.testimonials.photo.deleteFailed);
     }
   }
 
@@ -457,12 +457,12 @@ function TestimonialPhotosField({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ testimonialId: id, photo_link: addLink }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || "Failed to add photo"); }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || labels.testimonials.photo.addFailed); }
       const created: TestimonialPhoto = await res.json();
       setPhotos((prev) => [...prev, created]);
       setAddLink("");
     } catch (e) {
-      setAddError(e instanceof Error ? e.message : "Failed to add photo");
+      setAddError(e instanceof Error ? e.message : labels.testimonials.photo.addFailed);
     } finally { setAddBusy(false); }
   }
 
@@ -492,10 +492,10 @@ function TestimonialPhotosField({
   }
 
   if (testimonialId == null && !ensureId) {
-    return <p className="text-xs text-muted-foreground">Save the row first to add photos.</p>;
+    return <p className="text-xs text-muted-foreground">{labels.testimonials.photo.saveRowFirst}</p>;
   }
   if (loading) {
-    return <div className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Loading…</div>;
+    return <div className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> {labels.common.loading}</div>;
   }
 
   return (
@@ -549,7 +549,7 @@ function TestimonialPhotosField({
               <div className="flex items-center">
                 <Input
                   value={drafts[photo.id]?.photo_credits ?? ""}
-                  placeholder="Photo credits"
+                  placeholder={labels.testimonials.placeholders.photoCredits}
                   className="text-xs h-7 flex-1"
                   disabled={readOnly}
                   onChange={(e) => {
@@ -604,7 +604,7 @@ function TestimonialPhotosField({
                 disabled={addBusy || !addLink.trim()}
               >
                 {addBusy ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />}
-                Add
+                {labels.testimonials.photo.add}
               </Button>
             </div>
           ) : (
@@ -691,7 +691,7 @@ export function SectionTableEditor({
     setError(null);
     try {
       const res = await fetch(`${endpoint}?reportId=${reportId}${kind ? `&kind=${kind}` : ""}`);
-      if (!res.ok) throw new Error("Failed to load");
+      if (!res.ok) throw new Error(labels.reportUi.tableLoadFailed);
       const data: ApiRow[] = await res.json();
       keyRef.current = 0;
       idByKeyRef.current = new Map();
@@ -722,7 +722,7 @@ export function SectionTableEditor({
       while (loaded.length < seedTo) loaded.push(emptyRow(false));
       setRows(loaded);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setLoading(false);
     }
@@ -752,7 +752,7 @@ export function SectionTableEditor({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reportId, ...(kind ? { kind } : {}), ...buildPayload(row) }),
     });
-    if (!res.ok) throw new Error("Failed to save row");
+    if (!res.ok) throw new Error(labels.reportUi.tableSaveRowFailed);
     const saved: { id: number } = await res.json();
     idByKeyRef.current.set(row.key, saved.id);
     setRows((prev) => prev.map((r) => (r.key === row.key ? { ...r, id: saved.id } : r)));
@@ -797,7 +797,7 @@ export function SectionTableEditor({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reportId, ...(kind ? { kind } : {}), ...payload }),
         });
-        if (!res.ok) throw new Error("Failed to save row");
+        if (!res.ok) throw new Error(labels.reportUi.tableSaveRowFailed);
         const saved: { id: number } = await res.json();
         idByKeyRef.current.set(row.key, saved.id);
         setRows((prev) => prev.map((r) => clear(r, { id: saved.id })));
@@ -807,12 +807,12 @@ export function SectionTableEditor({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: effectiveId, ...payload }),
         });
-        if (!res.ok) throw new Error(`Failed to save row ${effectiveId}`);
+        if (!res.ok) throw new Error(labels.reportUi.tableSaveRowIdFailed.replace("{id}", String(effectiveId)));
         setRows((prev) => prev.map((r) => clear(r, { id: effectiveId })));
       }
     }
     // Valid rows are now saved; flag the over-limit ones so autosave shows an error.
-    if (overLimit) throw new Error("Some entries exceed their word limit");
+    if (overLimit) throw new Error(labels.reportUi.tableOverLimit);
   }, [endpoint, reportId, fields, buildPayload, isOverLimit, kind]);
 
   const { schedule, flushNow } = useAutosave(flush, { onStateChange: onSaveStateChange });
@@ -894,7 +894,7 @@ export function SectionTableEditor({
   async function deleteRow(i: number) {
     const row = rows[i];
     const hasContent = Object.values(row.values).some((v) => typeof v === "string" ? v.trim() : !!v);
-    if (hasContent && !await confirm({ message: "Delete this row? All entered data will be lost." })) return;
+    if (hasContent && !await confirm({ message: labels.reportUi.tableDeleteRowConfirm })) return;
     const effectiveId = row.id ?? idByKeyRef.current.get(row.key) ?? null;
     if (effectiveId != null) await fetch(`${endpoint}?id=${effectiveId}`, { method: "DELETE" });
     idByKeyRef.current.delete(row.key);
@@ -1021,7 +1021,7 @@ export function SectionTableEditor({
                   ) : f.type === "textarea" ? (
                     <div className="space-y-1">
                       <AutoTextarea value={row.values[f.key]} onChange={(e) => updateField(i, f.key, e.target.value)} placeholder={f.placeholder} />
-                      {f.limitKey && <WordCounter value={row.values[f.key]} limitKey={f.limitKey} overNote={f.blockOverLimit ? "Won't save until shortened." : undefined} />}
+                      {f.limitKey && <WordCounter value={row.values[f.key]} limitKey={f.limitKey} overNote={f.blockOverLimit ? labels.reportUi.tableOverLimitNote : undefined} />}
                     </div>
                   ) : f.type === "photo" ? (
                     <PhotoField
@@ -1050,7 +1050,7 @@ export function SectionTableEditor({
                       staticItems={f.options ?? []}
                       value={splitMulti(row.values[f.key])}
                       onChange={(next) => updateField(i, f.key, joinMulti(next))}
-                      placeholder={f.placeholder ?? "Select"}
+                      placeholder={f.placeholder ?? labels.reportUi.tableSelect}
                     />
                   ) : f.type === "searchable" ? (
                     <SearchableSelect
@@ -1059,12 +1059,12 @@ export function SectionTableEditor({
                       onChange={(v) => updateField(i, f.key, v)}
                       placeholder={f.placeholder}
                       allowCustom
-                      searchPlaceholder="Search or type a new name."
+                      searchPlaceholder={labels.reportUi.tableSearchOrType}
                     />
                   ) : f.type === "select" ? (
                     <Select value={row.values[f.key] || "none"} onValueChange={(v) => updateField(i, f.key, v === "none" ? "" : v)}>
                       <SelectTrigger className="w-full h-9 text-sm">
-                        {row.values[f.key] ? <span>{row.values[f.key]}</span> : <span className="text-muted-foreground">{f.placeholder ?? "Select"}</span>}
+                        {row.values[f.key] ? <span>{row.values[f.key]}</span> : <span className="text-muted-foreground">{f.placeholder ?? labels.reportUi.tableSelect}</span>}
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
@@ -1187,9 +1187,9 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     emptyText: labels.partnerEditor.emptyLessons,
     max: 5,
     fields: [
-      { key: "category", header: labels.lessons.columns.category, remark: labels.lessons.remarks.category, type: "multiselect", options: optionValues("lessonsCategory"), placeholder: "Select category", headClass: "w-52", required: true },
-      { key: "lesson_learned", header: labels.lessons.columns.lessonLearned, remark: labels.lessons.remarks.lessonLearned, type: "textarea", placeholder: "Briefly describe what your organization learned.", headClass: "w-[38%]", required: true, limitKey: "lessons_learned.lesson_learned" },
-      { key: "adjustment_informed", header: labels.lessons.columns.adjustmentInformed, remark: labels.lessons.remarks.adjustmentInformed, type: "textarea", placeholder: "Explain what you changed or will change as a result.", limitKey: "lessons_learned.adjustment_informed", required: true },
+      { key: "category", header: labels.lessons.columns.category, remark: labels.lessons.remarks.category, type: "multiselect", options: optionValues("lessonsCategory"), placeholder: labels.placeholders.lessonCategory, headClass: "w-52", required: true },
+      { key: "lesson_learned", header: labels.lessons.columns.lessonLearned, remark: labels.lessons.remarks.lessonLearned, type: "textarea", placeholder: labels.placeholders.lessonLearned, headClass: "w-[38%]", required: true, limitKey: "lessons_learned.lesson_learned" },
+      { key: "adjustment_informed", header: labels.lessons.columns.adjustmentInformed, remark: labels.lessons.remarks.adjustmentInformed, type: "textarea", placeholder: labels.placeholders.adjustmentInformed, limitKey: "lessons_learned.adjustment_informed", required: true },
     ],
   },
   "external-coverage": {
@@ -1230,7 +1230,7 @@ const TESTIMONIAL_BASE_FIELDS = (limitKey: string, required: boolean): SectionFi
 // Quote, Name, Title, Photo, same width classes), and the description cell spans
 // the first three (`spanCols`). The browser therefore sizes every column the
 // same way in both tables, so Photo lines up with the quotes' Photo column.
-const GROUND_PHOTO_FIELDS: SectionField[] = [
+const groundPhotoFields = (): SectionField[] => [
   {
     key: "quote", header: labels.testimonials.columns.caption, type: "textarea",
     placeholder: labels.testimonials.placeholders.caption, limitKey: "testimonials.ground_description", blockOverLimit: true,
@@ -1257,7 +1257,7 @@ export function buildTestimonialSpecs(): Record<TestimonialKind, SectionSpec> {
       addLabel: labels.partnerEditor.addGroundPhoto,
       emptyText: labels.partnerEditor.emptyGroundPhotos,
       max: 5,
-      fields: GROUND_PHOTO_FIELDS,
+      fields: groundPhotoFields(),
     },
   };
 }

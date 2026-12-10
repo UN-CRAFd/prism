@@ -16,6 +16,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { reportStatusStyle } from "@/lib/reports";
 import { documentStatusLabel } from "@/lib/status-label";
 import { shortName } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 type DocType = "prodoc" | "annual" | "final" | "report" | "update" | "project" | "partner";
 
@@ -49,18 +50,25 @@ interface Entry {
   flag_late: number | null;
 }
 
-const DOC_TYPE_OPTIONS = [
-  { value: "prodoc", label: "ProDoc" },
-  { value: "annual", label: "Annual Report" },
-  { value: "final", label: "Final Report" },
-  { value: "update", label: "Project Update" },
-  { value: "partner", label: "Partner" },
-];
+// A function (not a constant) so the labels are read at render time.
+const docTypeOptions = () => {
+  const T = labels.adminPagesVersionLog.docTypes;
+  return [
+    { value: "prodoc", label: T.prodoc },
+    { value: "annual", label: T.annual },
+    { value: "final", label: T.final },
+    { value: "update", label: T.update },
+    { value: "partner", label: T.partner },
+  ];
+};
 
 const ROWS_PER_PAGE = 50;
 const PROJECTS_PER_PAGE = 10;
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const dayCount = (n: number) =>
+  (n === 1 ? labels.adminPagesVersionLog.dayOne : labels.adminPagesVersionLog.dayOther).replace("{count}", String(n));
+const changeCount = (n: number) =>
+  (n === 1 ? labels.adminPagesVersionLog.changeOne : labels.adminPagesVersionLog.changeOther).replace("{count}", String(n));
 
 function fmtDateTime(iso: string): string {
   const d = new Date(iso);
@@ -76,25 +84,28 @@ const localDay = (iso: string) => {
 
 function flagLabels(e: Entry): { text: string; tone: "red" | "yellow" }[] {
   const out: { text: string; tone: "red" | "yellow" }[] = [];
-  if (e.flag_late != null) out.push({ text: `Submitted ${plural(e.flag_late, "day")} late`, tone: "red" });
-  if (e.flag_on_behalf) out.push({ text: "On partner’s behalf", tone: "yellow" });
-  if (e.flag_no_note) out.push({ text: "No note", tone: "yellow" });
+  const L = labels.adminPagesVersionLog.flags;
+  if (e.flag_late != null) out.push({ text: L.late.replace("{days}", dayCount(e.flag_late)), tone: "red" });
+  if (e.flag_on_behalf) out.push({ text: L.onBehalf, tone: "yellow" });
+  if (e.flag_no_note) out.push({ text: L.noNote, tone: "yellow" });
   return out;
 }
 
 function daysText(e: Entry): string | null {
   const d = e.days_in_previous_status;
   if (d == null) return null;
-  if (e.first_entry) return d === 0 ? "Same day as creation" : `${plural(d, "day")} after creation`;
-  return d === 0 ? "Same day as previous status" : `${plural(d, "day")} in previous status`;
+  const L = labels.adminPagesVersionLog.timing;
+  if (e.first_entry) return d === 0 ? L.sameDayAsCreation : L.afterCreation.replace("{days}", dayCount(d));
+  return d === 0 ? L.sameDayAsPrevious : L.inPreviousStatus.replace("{days}", dayCount(d));
 }
 
 function dueText(e: Entry): string | null {
   if (e.days_vs_due == null || e.to_status !== "Under Review") return null;
-  if (e.days_vs_due === 0) return "Submitted on the due date";
+  const L = labels.adminPagesVersionLog.timing;
+  if (e.days_vs_due === 0) return L.onDueDate;
   return e.days_vs_due < 0
-    ? `${plural(-e.days_vs_due, "day")} early vs due date`
-    : `${plural(e.days_vs_due, "day")} late vs due date`;
+    ? L.earlyVsDue.replace("{days}", dayCount(-e.days_vs_due))
+    : L.lateVsDue.replace("{days}", dayCount(e.days_vs_due));
 }
 
 function StatusPill({ status, kind }: { status: string; kind: Entry["entity_type"] }) {
@@ -199,9 +210,10 @@ function csvCell(v: unknown): string {
 }
 
 function downloadCsv(rows: Entry[]) {
+  const C = labels.adminPagesVersionLog.csv;
   const header = [
-    "When", "Project", "Partner", "Document", "From", "To", "Changed by", "Role", "Reason",
-    "Days in previous status", "Days vs due date (negative = early)", "Flags",
+    C.when, C.project, C.partner, C.document, C.from, C.to, C.changedBy, C.role, C.reason,
+    C.daysInPreviousStatus, C.daysVsDueDate, C.flags,
   ];
   const lines = rows.map((e) =>
     [
@@ -212,7 +224,7 @@ function downloadCsv(rows: Entry[]) {
       e.from_status ? statusText(e, e.from_status) : "",
       statusText(e, e.to_status),
       e.by_label,
-      e.actor_role === "admin" ? "CRAF'd" : "Partner",
+      e.actor_role === "admin" ? C.roleAdmin : C.rolePartner,
       e.reason ?? "",
       e.days_in_previous_status ?? "",
       e.days_vs_due ?? "",
@@ -251,11 +263,15 @@ function Pagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
       <p className="text-xs text-muted-foreground tabular-nums">
-        Showing {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()} {noun}
+        {labels.adminPagesVersionLog.showing
+          .replace("{from}", from.toLocaleString())
+          .replace("{to}", to.toLocaleString())
+          .replace("{total}", total.toLocaleString())
+          .replace("{noun}", noun)}
       </p>
       {pages > 1 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</Button>
+          <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>{labels.adminPagesVersionLog.previous}</Button>
           {pageList(page, pages).map((n, i) =>
             n === "…" ? (
               <span key={`e${i}`} className="px-1 text-xs text-muted-foreground">…</span>
@@ -273,7 +289,7 @@ function Pagination({
               </Button>
             )
           )}
-          <Button type="button" variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</Button>
+          <Button type="button" variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>{labels.adminPagesVersionLog.next}</Button>
         </div>
       )}
     </div>
@@ -305,10 +321,10 @@ export default function VersionLogPage() {
     setError(null);
     try {
       const res = await fetch("/api/version-log");
-      if (!res.ok) throw new Error("Failed to load version log");
+      if (!res.ok) throw new Error(labels.adminPagesVersionLog.loadFailed);
       setEntries(await res.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesVersionLog.unknownError);
     } finally {
       setLoading(false);
     }
@@ -325,7 +341,7 @@ export default function VersionLogPage() {
 
   const projectOptions = useMemo(() => {
     const m = new Map<string, string>();
-    for (const e of base) if (e.entity_type !== "partner") m.set(e.project_key, (e.project_short_name || e.project_title) + (e.project_deleted ? " (deleted)" : ""));
+    for (const e of base) if (e.entity_type !== "partner") m.set(e.project_key, (e.project_short_name || e.project_title) + (e.project_deleted ? ` ${labels.adminPagesVersionLog.deleted}` : ""));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
   }, [base]);
   const partnerOptions = useMemo(
@@ -414,11 +430,11 @@ export default function VersionLogPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Version Log" description="Status changes on project documents, reports and updates, project by project" />
+      <PageHeader title={labels.adminPagesVersionLog.title} description={labels.adminPagesVersionLog.description} />
 
       <FilterBar>
         <div className="flex items-center rounded-md border overflow-hidden text-xs">
-          {([["all", "All changes"], ["project", "By project"]] as const).map(([v, label], i) => (
+          {([["all", labels.adminPagesVersionLog.viewAll], ["project", labels.adminPagesVersionLog.viewByProject]] as const).map(([v, label], i) => (
             <button
               key={v}
               type="button"
@@ -442,7 +458,7 @@ export default function VersionLogPage() {
             flaggedOnly ? "border-crafd-yellow bg-crafd-yellow-400 font-semibold text-black" : "text-muted-foreground hover:bg-muted/50"
           )}
         >
-          <Flag className="size-3.5" /> Flagged only
+          <Flag className="size-3.5" /> {labels.adminPagesVersionLog.flaggedOnly}
         </button>
         <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
           <input
@@ -451,27 +467,27 @@ export default function VersionLogPage() {
             onChange={(e) => setShowProject(e.target.checked)}
             className="size-3.5 accent-crafd-yellow cursor-pointer"
           />
-          Show project status changes
+          {labels.adminPagesVersionLog.showProjectStatus}
         </label>
         <Button type="button" variant="add" size="sm" className="ml-auto gap-1" disabled={filtered.length === 0} onClick={() => downloadCsv(view === "all" ? sorted : filtered)}>
-          <Download className="size-4" /> Download CSV
+          <Download className="size-4" /> {labels.adminPagesVersionLog.downloadCsv}
         </Button>
       </FilterBar>
 
       <FilterBar>
-        <FilterSelect icon={FolderKanban} label="Project" value={filterProject} onChange={setFilterProject} allLabel="All projects" width={200} options={projectOptions} />
-        <FilterSelect icon={Building2} label="Partner" value={filterPartner} onChange={setFilterPartner} allLabel="All partners" width={130} options={partnerOptions} />
-        <FilterSelect icon={FileText} label="Document" value={filterDocType} onChange={setFilterDocType} allLabel="All documents" width={150} options={DOC_TYPE_OPTIONS} />
-        <FilterSelect label="Changed to" value={filterTo} onChange={setFilterTo} allLabel="Any status" width={150} options={statusOptions} />
-        <FilterSelect icon={UserRound} label="Changed by" value={filterBy} onChange={setFilterBy} allLabel="Anyone" width={120}
-          options={[{ value: "admin", label: "CRAF’d" }, { value: "partner", label: "Partner" }]} />
+        <FilterSelect icon={FolderKanban} label={labels.adminPagesVersionLog.filters.project} value={filterProject} onChange={setFilterProject} allLabel={labels.adminPagesVersionLog.filters.allProjects} width={200} options={projectOptions} />
+        <FilterSelect icon={Building2} label={labels.adminPagesVersionLog.filters.partner} value={filterPartner} onChange={setFilterPartner} allLabel={labels.adminPagesVersionLog.filters.allPartners} width={130} options={partnerOptions} />
+        <FilterSelect icon={FileText} label={labels.adminPagesVersionLog.filters.document} value={filterDocType} onChange={setFilterDocType} allLabel={labels.adminPagesVersionLog.filters.allDocuments} width={150} options={docTypeOptions()} />
+        <FilterSelect label={labels.adminPagesVersionLog.filters.changedTo} value={filterTo} onChange={setFilterTo} allLabel={labels.adminPagesVersionLog.filters.anyStatus} width={150} options={statusOptions} />
+        <FilterSelect icon={UserRound} label={labels.adminPagesVersionLog.filters.changedBy} value={filterBy} onChange={setFilterBy} allLabel={labels.adminPagesVersionLog.filters.anyone} width={120}
+          options={[{ value: "admin", label: labels.adminPagesVersionLog.filters.byAdmin }, { value: "partner", label: labels.adminPagesVersionLog.filters.byPartner }]} />
         <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">From</span>
+          <span className="text-xs text-muted-foreground">{labels.adminPagesVersionLog.filters.dateFrom}</span>
           <DateInput className="w-[140px] [&_input]:h-8 [&_input]:text-xs" value={dateFrom} onChange={setDateFrom} />
-          <span className="text-xs text-muted-foreground">to</span>
+          <span className="text-xs text-muted-foreground">{labels.adminPagesVersionLog.filters.dateTo}</span>
           <DateInput className="w-[140px] [&_input]:h-8 [&_input]:text-xs" value={dateTo} onChange={setDateTo} />
         </div>
-        <ResultCount shown={filtered.length} total={base.length} noun="change" onClear={filtersActive ? clearFilters : undefined} />
+        <ResultCount shown={filtered.length} total={base.length} noun={labels.adminPagesVersionLog.resultNoun} onClear={filtersActive ? clearFilters : undefined} />
       </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6 space-y-3">
@@ -482,7 +498,7 @@ export default function VersionLogPage() {
         ) : filtered.length === 0 ? (
           <div className="rounded-lg border border-dashed py-16 text-center text-sm text-muted-foreground">
             <History className="size-5 mx-auto mb-2 opacity-40" />
-            {base.length === 0 ? "No status transitions recorded yet." : "No changes match these filters."}
+            {base.length === 0 ? labels.adminPagesVersionLog.emptyNone : labels.adminPagesVersionLog.emptyFiltered}
           </div>
         ) : view === "project" ? (
           pagedProjects.map((p) => (
@@ -497,15 +513,17 @@ export default function VersionLogPage() {
                   <Hint label={p.title}>
                     <p className="text-sm font-semibold truncate">
                       {p.title}
-                      {p.deleted && <span className="ml-1.5 font-normal text-muted-foreground">(deleted)</span>}
+                      {p.deleted && <span className="ml-1.5 font-normal text-muted-foreground">{labels.adminPagesVersionLog.deleted}</span>}
                     </p>
                   </Hint>
                   <p className="text-xs text-muted-foreground truncate">
-                    {[p.partner, p.mptfo ? `MPTFO ${p.mptfo}` : null].filter(Boolean).join(" · ")}
+                    {[p.partner, p.mptfo ? labels.adminPagesVersionLog.mptfo.replace("{number}", p.mptfo) : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                  {plural(p.count, "change")} · last {formatDate(new Date(p.latest))}
+                  {labels.adminPagesVersionLog.projectSummary
+                    .replace("{changes}", changeCount(p.count))
+                    .replace("{date}", formatDate(new Date(p.latest)))}
                 </span>
               </button>
 
@@ -524,7 +542,7 @@ export default function VersionLogPage() {
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                 <span className="text-xs text-muted-foreground tabular-nums">{fmtDateTime(e.created_at)}</span>
                                 <Change e={e} />
-                                <span className="text-xs text-muted-foreground">by {e.by_label}</span>
+                                <span className="text-xs text-muted-foreground">{labels.adminPagesVersionLog.by.replace("{name}", e.by_label)}</span>
                                 <FlagChips e={e} />
                               </div>
                               {e.reason && <p className="mt-1 text-xs italic text-muted-foreground">{e.reason}</p>}
@@ -548,12 +566,12 @@ export default function VersionLogPage() {
             <Table className="min-w-[1000px] table-fixed">
               <TableHeader>
                 <TableRow>
-                  <SortableHead<SortKey> label="When" column="when" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[9.5rem]" />
-                  <SortableHead<SortKey> label="Project & document" column="project" sortKey={sortKey} sortDir={sortDir} onSort={toggle} />
-                  <TableHead className="w-[21rem]">Change</TableHead>
-                  <TableHead className="w-[10rem]">By</TableHead>
-                  <SortableHead<SortKey> label="Days" column="days" sortKey={sortKey} sortDir={sortDir} onSort={toggle} info="Days in the previous status" className="w-[5rem] text-right" />
-                  <TableHead className="w-[13rem]">Flags</TableHead>
+                  <SortableHead<SortKey> label={labels.adminPagesVersionLog.columns.when} column="when" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[9.5rem]" />
+                  <SortableHead<SortKey> label={labels.adminPagesVersionLog.columns.projectDocument} column="project" sortKey={sortKey} sortDir={sortDir} onSort={toggle} />
+                  <TableHead className="w-[21rem]">{labels.adminPagesVersionLog.columns.change}</TableHead>
+                  <TableHead className="w-[10rem]">{labels.adminPagesVersionLog.columns.by}</TableHead>
+                  <SortableHead<SortKey> label={labels.adminPagesVersionLog.columns.days} column="days" sortKey={sortKey} sortDir={sortDir} onSort={toggle} info={labels.adminPagesVersionLog.columns.daysInfo} className="w-[5rem] text-right" />
+                  <TableHead className="w-[13rem]">{labels.adminPagesVersionLog.columns.flags}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -567,11 +585,11 @@ export default function VersionLogPage() {
                         <Hint label={isPartner ? title : e.project_title}>
                           <p className="truncate text-sm font-medium">
                             {title}
-                            {(e.project_deleted || isPartner) && <span className="ml-1.5 font-normal text-muted-foreground">(deleted)</span>}
+                            {(e.project_deleted || isPartner) && <span className="ml-1.5 font-normal text-muted-foreground">{labels.adminPagesVersionLog.deleted}</span>}
                           </p>
                         </Hint>
                         <p className="truncate text-xs text-muted-foreground">
-                          {isPartner ? "Partner" : [e.document_label, e.partner_short_name ? shortName(e.partner_short_name) : e.partner_name].filter(Boolean).join(" · ")}
+                          {isPartner ? labels.adminPagesVersionLog.partnerRow : [e.document_label, e.partner_short_name ? shortName(e.partner_short_name) : e.partner_name].filter(Boolean).join(" · ")}
                         </p>
                       </TableCell>
                       <TableCell className="py-3">
@@ -596,7 +614,11 @@ export default function VersionLogPage() {
             from={startIdx + 1}
             to={Math.min(startIdx + perPage, totalItems)}
             total={totalItems}
-            noun={view === "all" ? (totalItems === 1 ? "change" : "changes") : (totalItems === 1 ? "project" : "projects")}
+            noun={
+              view === "all"
+                ? (totalItems === 1 ? labels.adminPagesVersionLog.nounChange : labels.adminPagesVersionLog.nounChanges)
+                : (totalItems === 1 ? labels.adminPagesVersionLog.nounProject : labels.adminPagesVersionLog.nounProjects)
+            }
             onPage={setPage}
           />
         )}

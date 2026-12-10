@@ -5,7 +5,7 @@ import { Loader2, RotateCcw, ChevronRight, Type } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, type LabelLeaf } from "@/lib/labels";
+import labels, { baseLabels, flattenLabelLeaves, registerLabelVariantOverrides, type LabelLeaf } from "@/lib/labels";
 import {
   SETTINGS_FILTERS, alsoChanges, entriesFor, groupTitle,
   type SettingEntry, type SettingsFilter, type StorageCopy,
@@ -27,7 +27,7 @@ const API = "/api/admin/settings/labels";
 
 async function fetchStore(store: StorageCopy): Promise<Record<string, unknown>> {
   const res = await fetch(`${API}?variant=${store}`);
-  if (!res.ok) throw new Error("Failed to load labels");
+  if (!res.ok) throw new Error(labels.adminUiSettings.labelsLoadFailed);
   return ((await res.json()).overrides ?? {}) as Record<string, unknown>;
 }
 
@@ -82,7 +82,7 @@ export function LabelsEditor({
         setValues(next);
         setSavedValues(next);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load labels");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.adminUiSettings.labelsLoadFailed);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -122,7 +122,7 @@ export function LabelsEditor({
               body: JSON.stringify({ overrides, variant: store }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) return { error: (data as { error?: string })?.error ?? "Failed to save labels" };
+            if (!res.ok) return { error: (data as { error?: string })?.error ?? labels.adminUiSettings.labelsSaveFailed };
           }
           setSavedValues(latest.current.values);
           const reload = next.some(([store]) => store === "annual");
@@ -130,7 +130,7 @@ export function LabelsEditor({
           if (!reload) for (const [store, overrides] of next) registerLabelVariantOverrides(store, overrides);
           return { reload };
         } catch {
-          return { error: "Could not read the stored labels; nothing was saved." };
+          return { error: labels.adminUiSettings.labelsReadFailed };
         }
       },
     });
@@ -205,7 +205,7 @@ export function LabelsEditor({
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-8 justify-center text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading…
+        <Loader2 className="size-4 animate-spin" /> {labels.common.loading}
       </div>
     );
   }
@@ -214,7 +214,7 @@ export function LabelsEditor({
     <div className="space-y-4">
       {otherMatches.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Also found in:{" "}
+          {labels.adminUiSettings.alsoFoundIn}{" "}
           {otherMatches.map((f, i) => (
             <span key={f.value}>
               {i > 0 && " · "}
@@ -233,7 +233,7 @@ export function LabelsEditor({
 
       {grouped.length === 0 ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-          No labels match “{search}”.
+          {labels.adminUiSettings.noLabelsMatch.replace("{search}", search)}
         </div>
       ) : (
         <div className="space-y-2">
@@ -254,7 +254,7 @@ export function LabelsEditor({
                   {group.startsWith("scale.") && headerBadge}
                   {groupModified > 0 && (
                     <span className="ml-auto text-xs rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">
-                      {groupModified} modified
+                      {labels.adminUiSettings.nModified.replace("{count}", String(groupModified))}
                     </span>
                   )}
                 </button>
@@ -270,7 +270,7 @@ export function LabelsEditor({
                             <code className="text-xs text-muted-foreground break-all">{leaf.path}</code>
                             {leaf.kind === "array" && (
                               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground/80">
-                                <Type className="size-3" /> list (one per line)
+                                <Type className="size-3" /> {labels.adminUiSettings.listOnePerLine}
                               </span>
                             )}
                             {modified && (
@@ -279,7 +279,7 @@ export function LabelsEditor({
                                 onClick={() => resetOne(leaf.path)}
                                 className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                               >
-                                <RotateCcw className="size-3" /> Reset
+                                <RotateCcw className="size-3" /> {labels.adminUiSettings.reset}
                               </button>
                             )}
                           </div>
@@ -290,7 +290,7 @@ export function LabelsEditor({
                           )}
                           {!group.startsWith("scale.") && alsoChanges(leaf.entry, filter).length > 0 && <p className="mt-1">{badge(leaf.entry)}</p>}
                           {leaf.path.startsWith("tabInstructions.") && (
-                            <p className="mt-1 text-xs text-muted-foreground">Use **bold** and [link text](https://…) for formatting.</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{labels.adminUiSettings.formattingHint}</p>
                           )}
                         </div>
                       );

@@ -11,7 +11,7 @@ import { mergeScoped, type SettingsScope } from "@/components/admin/settings-sco
 import { entriesFor, type SettingsFilter } from "@/lib/settings-scope";
 import type { BlockContext } from "@/components/admin/settings-block";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
-import { baseLabels, flattenLabelLeaves } from "@/lib/labels";
+import labels, { baseLabels, flattenLabelLeaves } from "@/lib/labels";
 import { cn, LINK_CLASS } from "@/lib/utils";
 
 // Word-limit key → the label (dot path) the form shows for that field. Fields without a label of
@@ -65,7 +65,7 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
     if (!path) return fallback;
     const text = labelOverrides[path] ?? baseLabelText[path];
     if (!text) return fallback;
-    return key === "risk_management.risk_description" ? `${text} (new risks)` : text;
+    return key === "risk_management.risk_description" ? labels.adminUiSettings.wordLimitNewRisks.replace("{label}", text) : text;
   };
   const [questions, setQuestions] = useState<NarrativeQuestion[]>([]);
   // values: what is in the inputs (strings, for controlled inputs)
@@ -148,7 +148,12 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
         for (const r of rows) {
           const v = parseInt(values[r.key] ?? "", 10);
           if (!Number.isInteger(v) || v <= 0 || v > MAX_WORD_LIMIT) {
-            return { error: `"${r.label}" (${r.section}) must be a whole number from 1 to ${MAX_WORD_LIMIT.toLocaleString("en-US")}.` };
+            return {
+              error: labels.adminUiSettings.wordLimitInvalid
+                .replace("{label}", r.label)
+                .replace("{section}", r.section)
+                .replace("{max}", MAX_WORD_LIMIT.toLocaleString("en-US")),
+            };
           }
           limits[r.key] = v;
         }
@@ -158,7 +163,7 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
           // are kept exactly as stored (and, for final / update, only report-form keys are sent: the server
           // rejects shared ones).
           const cur = await fetch(`/api/admin/settings/word-limits?variant=${storeVariant}`);
-          if (!cur.ok) return { error: "Could not read the stored limits; nothing was saved." };
+          if (!cur.ok) return { error: labels.adminUiSettings.wordLimitsReadFailed };
           const stored = ((await cur.json()).overrides ?? {}) as Record<string, number>;
           const mine = new Set(rows.map((r) => r.key));
           const scopeKeys = (key: string) => (platform ? !isVariantWordLimitKey(key) : isVariantWordLimitKey(key));
@@ -176,20 +181,20 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
             body: JSON.stringify({ limits: toSend, variant: storeVariant }),
           });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) return { error: (data as { error?: string })?.error ?? "Failed to save." };
+          if (!res.ok) return { error: (data as { error?: string })?.error ?? labels.adminUiSettings.saveFailedDot };
           const newSaved: Record<string, string> = {};
           for (const [k, v] of Object.entries(limits)) newSaved[k] = String(v);
           setSavedValues(newSaved);
           invalidateWordLimits(); // editors re-read the limits
           return {};
         } catch {
-          return { error: "Network error. Please try again." };
+          return { error: labels.adminUiSettings.networkError };
         }
       },
     });
   }, [register, editorId, storeVariant, platform]);
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (loading) return <p className="text-sm text-muted-foreground">{labels.common.loading}</p>;
 
   const sections = [...WORD_LIMIT_SECTIONS];
 
@@ -216,12 +221,12 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
                   }}
                 />
                 <span className="text-xs text-muted-foreground w-28 shrink-0">
-                  default {(defaultWordLimit(key) ?? 0).toLocaleString("en-US")}
+                  {labels.adminUiSettings.wordLimitDefault.replace("{count}", (defaultWordLimit(key) ?? 0).toLocaleString("en-US"))}
                 </span>
                 <span className="w-10 shrink-0">
                   {differsFromDefault(key) && (
                     <button className={cn("text-xs", LINK_CLASS)} onClick={() => reset(key)}>
-                      Reset
+                      {labels.adminUiSettings.reset}
                     </button>
                   )}
                 </span>

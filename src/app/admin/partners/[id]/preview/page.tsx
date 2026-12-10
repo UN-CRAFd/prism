@@ -8,6 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { LoadingState } from "@/components/admin/shared";
 import { PartnerHomeView } from "@/components/partner/partner-home-view";
 import { LINK_CLASS } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 interface PartnerRow {
   id: number;
@@ -43,13 +44,14 @@ export default function PartnerPreviewPage() {
     [partner]
   );
 
-  const back = <Link href="/admin/partners" className={LINK_CLASS}>Back to Partners</Link>;
+  const t = labels.adminPagesPartnerPreview;
+  const back = <Link href="/admin/partners" className={LINK_CLASS}>{t.backToPartners}</Link>;
 
   if (state === "loading") return <LoadingState className="py-16" />;
   if (state === "missing" || !partner || !identity) {
     return (
       <div className="px-8 py-8">
-        <Notice variant="error" action={back}>Partner not found.</Notice>
+        <Notice variant="error" action={back}>{t.notFound}</Notice>
       </div>
     );
   }
@@ -57,7 +59,7 @@ export default function PartnerPreviewPage() {
   return (
     <div className="flex flex-col min-h-full">
       <Notice variant="info" icon={<Eye />} action={back} className="rounded-none border-x-0 border-t-0 py-2">
-        Previewing as {partner.long_name || partner.short_name} — read-only
+        {t.previewingAs.replace("{name}", partner.long_name || partner.short_name)}
       </Notice>
       <PartnerHomeView user={identity} asPartnerId={partner.id} preview />
     </div>

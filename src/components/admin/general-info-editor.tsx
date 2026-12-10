@@ -123,7 +123,6 @@ function missingContactFields(f: ContactFields) {
   };
 }
 const anyMissing = (m: ReturnType<typeof missingContactFields>) => Object.values(m).some(Boolean);
-const CONTACT_ERROR_MSG = "Fill in all fields to save this contact.";
 const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
 
 // Parses a user-entered amount in US format (commas = thousands separators,
@@ -257,7 +256,7 @@ export function GeneralInfoAdminEditor({
     (async () => {
       try {
         const projRes = await fetch(`/api/projects/${projectId}`);
-        if (!projRes.ok) throw new Error("Failed to load project");
+        if (!projRes.ok) throw new Error(g.errors.loadProject);
         const p = await projRes.json();
         if (cancelled) return;
         const loaded: Form = {
@@ -284,7 +283,7 @@ export function GeneralInfoAdminEditor({
           fetch(`/api/partner-contacts?project_id=${projectId}`),
           fetch(`/api/project-organizations?project_id=${projectId}`),
         ]);
-        if (!linkRes.ok || !orgRes.ok || !porgsRes.ok) throw new Error("Failed to load project data");
+        if (!linkRes.ok || !orgRes.ok || !porgsRes.ok) throw new Error(g.errors.loadProjectData);
         if (cancelled) return;
         setContacts(await linkRes.json());
         const orgData: { contacts: OrgContact[] } = await orgRes.json();
@@ -293,7 +292,7 @@ export function GeneralInfoAdminEditor({
         setParticipatingOrgs(orgRows.filter((o) => o.type === "participating").map(({ id, name }) => ({ id, name })));
         setImplementingOrgs(orgRows.filter((o) => o.type === "implementing").map(({ id, name }) => ({ id, name })));
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -353,13 +352,13 @@ export function GeneralInfoAdminEditor({
   async function addOrg(type: "participating" | "implementing") {
     const name = (type === "participating" ? newParticipatingOrg : newImplementingOrg).trim();
     if (!name) return;
-    if (name.length > ORG_NAME_MAX) { setOrgError(`Name must be ${ORG_NAME_MAX} characters or fewer.`); return; }
+    if (name.length > ORG_NAME_MAX) { setOrgError(g.errors.orgNameTooLong.replace("{max}", String(ORG_NAME_MAX))); return; }
     setOrgError(null);
     const res = await fetch("/api/project-organizations", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ project_id: projectId, name, type }),
     });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setOrgError((err as { error?: string }).error || "Failed to add"); return; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setOrgError((err as { error?: string }).error || g.errors.addOrg); return; }
     const created: OrgRow = await res.json();
     if (type === "participating") { setParticipatingOrgs((prev) => [...prev, created]); setNewParticipatingOrg(""); }
     else { setImplementingOrgs((prev) => [...prev, created]); setNewImplementingOrg(""); }
@@ -368,7 +367,7 @@ export function GeneralInfoAdminEditor({
       undo: async () => {
         const liveId = resolveId(orgAliasRef.current, orgAnchorId);
         const r = await fetch(`/api/project-organizations?id=${liveId}`, { method: "DELETE" });
-        if (!r.ok) { setOrgError("Failed to undo org add"); return; }
+        if (!r.ok) { setOrgError(g.errors.undoOrgAdd); return; }
         if (type === "participating") setParticipatingOrgs((prev) => prev.filter((o) => o.id !== liveId));
         else setImplementingOrgs((prev) => prev.filter((o) => o.id !== liveId));
       },
@@ -377,7 +376,7 @@ export function GeneralInfoAdminEditor({
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ project_id: projectId, name, type }),
         });
-        if (!r.ok) { setOrgError("Failed to redo org add"); return; }
+        if (!r.ok) { setOrgError(g.errors.redoOrgAdd); return; }
         const recreated: OrgRow = await r.json();
         orgAliasRef.current.set(resolveId(orgAliasRef.current, orgAnchorId), recreated.id);
         if (type === "participating") setParticipatingOrgs((prev) => [...prev, recreated]);
@@ -409,13 +408,13 @@ export function GeneralInfoAdminEditor({
   }, [participatingOrgs.length, implementingOrgs.length]);
 
   async function deleteOrg(id: number, type: "participating" | "implementing") {
-    if (!await confirm({ message: "Remove this organization from the project?" })) return;
+    if (!await confirm({ message: g.removeOrganizationConfirm })) return;
     setOrgError(null);
     const orgList = type === "participating" ? participatingOrgs : implementingOrgs;
     const capturedOrg = orgList.find((o) => o.id === id);
     const capturedIndex = orgList.findIndex((o) => o.id === id);
     const res = await fetch(`/api/project-organizations?id=${id}`, { method: "DELETE" });
-    if (!res.ok) { setOrgError("Failed to delete"); return; }
+    if (!res.ok) { setOrgError(g.errors.deleteOrg); return; }
     if (type === "participating") setParticipatingOrgs((prev) => prev.filter((o) => o.id !== id));
     else setImplementingOrgs((prev) => prev.filter((o) => o.id !== id));
     if (capturedOrg) {
@@ -426,7 +425,7 @@ export function GeneralInfoAdminEditor({
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ project_id: projectId, name: capturedOrg.name, type }),
           });
-          if (!r.ok) { setOrgError("Failed to restore org"); return; }
+          if (!r.ok) { setOrgError(g.errors.restoreOrg); return; }
           const created: OrgRow = await r.json();
           orgAliasRef.current.set(resolveId(orgAliasRef.current, orgKnownId), created.id);
           if (type === "participating") setParticipatingOrgs((prev) => { const next = [...prev]; next.splice(capturedIndex, 0, created); return next; });
@@ -435,7 +434,7 @@ export function GeneralInfoAdminEditor({
         redo: async () => {
           const liveId = resolveId(orgAliasRef.current, orgKnownId);
           const r = await fetch(`/api/project-organizations?id=${liveId}`, { method: "DELETE" });
-          if (!r.ok) { setOrgError("Failed to redo org delete"); return; }
+          if (!r.ok) { setOrgError(g.errors.redoOrgDelete); return; }
           if (type === "participating") setParticipatingOrgs((prev) => prev.filter((o) => o.id !== liveId));
           else setImplementingOrgs((prev) => prev.filter((o) => o.id !== liveId));
         },
@@ -449,7 +448,7 @@ export function GeneralInfoAdminEditor({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ project_id: projectId, contact_id: contactId, ...extras }),
     });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to link contact"); return undefined; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || g.errors.linkContact); return undefined; }
     const created: ProjectContact = await res.json();
     setContacts((prev) => [...prev, created]);
     return created;
@@ -511,7 +510,7 @@ export function GeneralInfoAdminEditor({
             email: pendingEmail.trim(),
           }),
         });
-        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to add contact"); }
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || g.errors.addContact); }
         const created: OrgContact = await res.json();
         setOrgContacts((prev) => [...prev, created]);
         capturedContactId = created.id;
@@ -524,7 +523,7 @@ export function GeneralInfoAdminEditor({
           undo: async () => {
             const liveId = resolveId(contactLinkAliasRef.current, linkAnchorId);
             const r = await fetch(`/api/project-contacts?id=${liveId}`, { method: "DELETE" });
-            if (!r.ok) { setError("Failed to undo contact add"); return; }
+            if (!r.ok) { setError(g.errors.undoContactAdd); return; }
             setContacts((prev) => prev.filter((c) => c.id !== liveId));
           },
           redo: async () => {
@@ -532,7 +531,7 @@ export function GeneralInfoAdminEditor({
               method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ project_id: projectId, contact_id: capturedContactId, roles: capturedRoles }),
             });
-            if (!r.ok) { setError("Failed to redo contact add"); return; }
+            if (!r.ok) { setError(g.errors.redoContactAdd); return; }
             const recreated: ProjectContact = await r.json();
             contactLinkAliasRef.current.set(resolveId(contactLinkAliasRef.current, linkAnchorId), recreated.id);
             setContacts((prev) => [...prev, recreated]);
@@ -540,7 +539,7 @@ export function GeneralInfoAdminEditor({
         });
         cancelAddContact();
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setAddingContact(false); }
   }
 
@@ -553,14 +552,14 @@ export function GeneralInfoAdminEditor({
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...patch }),
     });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to update contact"); return; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || g.errors.updateContact); return; }
     pushCommand({
       undo: async () => {
         const r = await fetch("/api/project-contacts", {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id, roles: prevRoles }),
         });
-        if (!r.ok) { setError("Failed to undo role change"); return; }
+        if (!r.ok) { setError(g.errors.undoRoleChange); return; }
         setContacts((prev) => prev.map((c) => c.id === id ? { ...c, roles: prevRoles } : c));
       },
       redo: async () => {
@@ -568,7 +567,7 @@ export function GeneralInfoAdminEditor({
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id, roles: newRoles }),
         });
-        if (!r.ok) { setError("Failed to redo role change"); return; }
+        if (!r.ok) { setError(g.errors.redoRoleChange); return; }
         setContacts((prev) => prev.map((c) => c.id === id ? { ...c, roles: newRoles } : c));
       },
     });
@@ -597,7 +596,7 @@ export function GeneralInfoAdminEditor({
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: c.contact_id, name: c.name.trim(), organization: c.organization, job_title: c.job_title, email: c.email }),
     });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to update contact"); return false; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || g.errors.updateContact); return false; }
     // Keep the linked-contact combobox list in sync with the edited identity.
     setOrgContacts((prev) => prev.map((oc) => (oc.id === c.contact_id ? { ...oc, name: c.name.trim(), organization: c.organization, job_title: c.job_title, email: c.email } : oc)));
     return true;
@@ -605,12 +604,12 @@ export function GeneralInfoAdminEditor({
 
   async function unlinkContact(id: number) {
     const c = contacts.find((x) => x.id === id);
-    if (!await confirm({ message: `Remove ${c?.name ?? "this contact"} from the project?`, confirmLabel: "Remove", variant: "default" })) return;
+    if (!await confirm({ message: g.removeContactConfirm.replace("{name}", c?.name ?? g.removeContactFallbackName), confirmLabel: g.removeContactButton, variant: "default" })) return;
     setError(null);
     const capturedContact = c;
     const capturedIndex = contacts.findIndex((x) => x.id === id);
     const res = await fetch(`/api/project-contacts?id=${id}`, { method: "DELETE" });
-    if (!res.ok) { setError("Failed to remove contact"); return; }
+    if (!res.ok) { setError(g.errors.removeContact); return; }
     setContacts((prev) => prev.filter((x) => x.id !== id));
     if (capturedContact) {
       const linkKnownId = id;
@@ -620,7 +619,7 @@ export function GeneralInfoAdminEditor({
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ project_id: projectId, contact_id: capturedContact.contact_id, roles: capturedContact.roles }),
           });
-          if (!r.ok) { setError("Failed to restore contact link"); return; }
+          if (!r.ok) { setError(g.errors.restoreContactLink); return; }
           const created: ProjectContact = await r.json();
           contactLinkAliasRef.current.set(resolveId(contactLinkAliasRef.current, linkKnownId), created.id);
           setContacts((prev) => { const next = [...prev]; next.splice(capturedIndex, 0, created); return next; });
@@ -628,7 +627,7 @@ export function GeneralInfoAdminEditor({
         redo: async () => {
           const liveId = resolveId(contactLinkAliasRef.current, linkKnownId);
           const r = await fetch(`/api/project-contacts?id=${liveId}`, { method: "DELETE" });
-          if (!r.ok) { setError("Failed to redo contact unlink"); return; }
+          if (!r.ok) { setError(g.errors.redoContactUnlink); return; }
           setContacts((prev) => prev.filter((x) => x.id !== liveId));
         },
       });
@@ -652,8 +651,8 @@ export function GeneralInfoAdminEditor({
           description={g.genderEqualityMarkerDescription}
           meansOfVerification={g.genderEqualityMarkerAssessment}
           triggerTitle={g.fields.genderEqualityMarker}
-          descriptionHeading="What it means"
-          secondaryHeading="How to assess it"
+          descriptionHeading={g.gemDescriptionHeading}
+          secondaryHeading={g.gemAssessmentHeading}
         />
       </div>
       <Select
@@ -766,7 +765,7 @@ export function GeneralInfoAdminEditor({
                 (the grid is items-end — the inputs must stay aligned). */}
             {grantInvalid && (
               <p className="absolute left-0 top-full mt-0.5 text-xs text-destructive whitespace-nowrap">
-                Max. {MAX_GRANT_SIZE_USD.toLocaleString("en-US")} USD
+                {g.grantSizeMax.replace("{amount}", MAX_GRANT_SIZE_USD.toLocaleString("en-US"))}
               </p>
             )}
           </div>
@@ -797,7 +796,7 @@ export function GeneralInfoAdminEditor({
               readOnly
               tabIndex={-1}
               value={projectEndDate ? projectEndDate.split("-").reverse().join("/") : ""}
-              placeholder="DD/MM/YYYY"
+              placeholder={g.placeholders.expectedEndDate}
               className="text-sm bg-muted/40 text-muted-foreground cursor-default"
               aria-label={g.fields.expectedEndDate}
             />
@@ -829,7 +828,7 @@ export function GeneralInfoAdminEditor({
             <InfoPopover
               description={g.descriptionInstruction}
               triggerTitle={g.fields.description}
-              descriptionHeading="Description"
+              descriptionHeading={g.infoDescriptionHeading}
             />
           </div>
           <RichTextEditor
@@ -848,7 +847,7 @@ export function GeneralInfoAdminEditor({
             <InfoPopover
               description={g.participatingOrganizationsDescription}
               triggerTitle={g.fields.participatingOrganizations}
-              descriptionHeading="Description"
+              descriptionHeading={g.infoDescriptionHeading}
             />
           </div>
           {orgError && <p className="text-xs text-destructive">{orgError}</p>}
@@ -874,14 +873,14 @@ export function GeneralInfoAdminEditor({
                 <Button size="sm" variant="outline" onClick={() => saveOrgDraft("participating")}>{labels.adminEditor.save}</Button>
                 <Button size="sm" variant="outline" onClick={() => cancelAddOrg("participating")}>{labels.common.cancel}</Button>
               </div>
-              {participatingOrgMissing && <p className="text-xs text-destructive">Choose an organization to add.</p>}
+              {participatingOrgMissing && <p className="text-xs text-destructive">{g.chooseOrganization}</p>}
             </div>
           ) : (!readOnly || participatingOrgs.length === 0) && (
             <div className={participatingOrgs.length === 0 ? "flex items-center justify-between gap-2" : "flex justify-end"}>
-              {participatingOrgs.length === 0 && <span className="text-xs italic text-muted-foreground">No project partners yet</span>}
+              {participatingOrgs.length === 0 && <span className="text-xs italic text-muted-foreground">{g.noParticipatingOrganizations}</span>}
               {!readOnly && (
                 <Button type="button" variant="add" size="sm" onClick={() => setShowAddParticipatingOrg(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
-                  <Plus className="size-4" />Add project partner
+                  <Plus className="size-4" />{g.addParticipatingOrganization}
                 </Button>
               )}
             </div>
@@ -895,7 +894,7 @@ export function GeneralInfoAdminEditor({
             <InfoPopover
               description={g.implementingOrganizationsDescription}
               triggerTitle={g.fields.implementingPartners}
-              descriptionHeading="Description"
+              descriptionHeading={g.infoDescriptionHeading}
             />
           </div>
           {implementingOrgs.map((o) => (
@@ -915,21 +914,21 @@ export function GeneralInfoAdminEditor({
                     placeholder={g.placeholders.implementingPartners}
                     exclude={implementingOrgs.map((o) => o.name)}
                     allowCustom
-                    searchPlaceholder="Search or type a new name."
+                    searchPlaceholder={g.placeholders.implementingPartnersSearch}
                     className="w-full"
                   />
                 </div>
                 <Button size="sm" variant="outline" onClick={() => saveOrgDraft("implementing")}>{labels.adminEditor.save}</Button>
                 <Button size="sm" variant="outline" onClick={() => cancelAddOrg("implementing")}>{labels.common.cancel}</Button>
               </div>
-              {implementingOrgMissing && <p className="text-xs text-destructive">Choose an organization to add.</p>}
+              {implementingOrgMissing && <p className="text-xs text-destructive">{g.chooseOrganization}</p>}
             </div>
           ) : (!readOnly || implementingOrgs.length === 0) && (
             <div className={implementingOrgs.length === 0 ? "flex items-center justify-between gap-2" : "flex justify-end"}>
-              {implementingOrgs.length === 0 && <span className="text-xs italic text-muted-foreground">No implementing organizations yet</span>}
+              {implementingOrgs.length === 0 && <span className="text-xs italic text-muted-foreground">{g.noImplementingOrganizations}</span>}
               {!readOnly && (
                 <Button type="button" variant="add" size="sm" onClick={() => setShowAddImplementingOrg(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
-                  <Plus className="size-4" />Add implementing organization
+                  <Plus className="size-4" />{g.addImplementingOrganization}
                 </Button>
               )}
             </div>
@@ -1089,7 +1088,7 @@ export function GeneralInfoAdminEditor({
                               aria-label={g.contactEmail}
                             />
                           </div>
-                          {miss && anyMissing(miss) && <p className="text-xs text-destructive">{CONTACT_ERROR_MSG}</p>}
+                          {miss && anyMissing(miss) && <p className="text-xs text-destructive">{g.errors.contactIncomplete}</p>}
                         </div>
                       ) : (
                         <>
@@ -1127,7 +1126,7 @@ export function GeneralInfoAdminEditor({
                     </td>
                     <td className="px-4 py-3 align-middle">
                       <div className="flex items-center justify-end gap-3">
-                        <Hint label={editing ? "Done" : "Edit"} hideWhenReadOnly>
+                        <Hint label={editing ? g.contactDoneHint : g.contactEditHint} hideWhenReadOnly>
                           <button
                             onClick={async () => {
                               // Leave the row being edited only once it is complete and saved.
@@ -1150,7 +1149,7 @@ export function GeneralInfoAdminEditor({
                             {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
                           </button>
                         </Hint>
-                        <Hint label="Remove" hideWhenReadOnly>
+                        <Hint label={g.contactRemoveHint} hideWhenReadOnly>
                           <button
                             onClick={() => unlinkContact(c.id)}
                             className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:cursor-default disabled:opacity-40"
@@ -1223,11 +1222,11 @@ export function GeneralInfoAdminEditor({
                         </div>
                         {locked && (
                           <p className="text-xs text-muted-foreground">
-                            Existing contact ·{" "}
-                            <button type="button" onClick={clearExistingContact} className="underline hover:text-foreground cursor-pointer">Clear</button>
+                            {g.existingContact}{" "}
+                            <button type="button" onClick={clearExistingContact} className="underline hover:text-foreground cursor-pointer">{g.clearExistingContact}</button>
                           </p>
                         )}
-                        {missing && anyMissing(missing) && <p className="text-xs text-destructive">{CONTACT_ERROR_MSG}</p>}
+                        {missing && anyMissing(missing) && <p className="text-xs text-destructive">{g.errors.contactIncomplete}</p>}
                       </div>
                     </td>
                     <td className="px-4 py-3 align-top">
@@ -1269,7 +1268,7 @@ export function GeneralInfoAdminEditor({
         {!showAddContactRow && !readOnly && (
           <div className="flex justify-end">
             <Button type="button" variant="add" size="sm" onClick={openAddContact} className="gap-1 disabled:cursor-default disabled:opacity-40">
-              <Plus className="size-4" />Add contact
+              <Plus className="size-4" />{g.createContact}
             </Button>
           </div>
         )}

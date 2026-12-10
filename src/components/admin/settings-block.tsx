@@ -5,6 +5,7 @@ import { Loader2, Search, CheckCircle2, AlertCircle, ChevronDown, ChevronRight }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SettingsFilter } from "@/lib/settings-scope";
+import labels from "@/lib/labels";
 
 // One block of the Settings page (Wording, Dropdowns, Word limits, Sections shown). A block has ONE
 // toolbar: search, "N modified" and a single Save & apply. The editors inside it (labels,
@@ -87,7 +88,7 @@ export function CollapsibleCard({
 }
 
 export const UnsavedChip = () => (
-  <span className="text-xs font-medium rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">Unsaved changes</span>
+  <span className="text-xs font-medium rounded-full bg-crafd-yellow-100 text-crafd-grey-800 px-2 py-0.5">{labels.adminUiSettings.unsavedChanges}</span>
 );
 
 export function SettingsBlock({
@@ -143,13 +144,13 @@ export function SettingsBlock({
       }
       if (reload) {
         reloadingAfterSave.current = true;
-        setSuccess("Saved. Reloading to apply…");
+        setSuccess(labels.adminUiSettings.savedReloading);
         setTimeout(() => window.location.reload(), 600);
       } else {
-        setSuccess("Saved.");
+        setSuccess(labels.adminUiSettings.savedDot);
       }
     } catch {
-      setError("Network error. Please try again.");
+      setError(labels.adminUiSettings.networkError);
     } finally {
       setSaving(false);
     }
@@ -171,16 +172,16 @@ export function SettingsBlock({
           )}
           <span className="flex-1" />
           {!hideModified && (
-            <span className="text-xs text-muted-foreground">{modified > 0 ? `${modified} modified` : "No changes"}</span>
+            <span className="text-xs text-muted-foreground">{modified > 0 ? labels.adminUiSettings.nModified.replace("{count}", String(modified)) : labels.adminUiSettings.noChanges}</span>
           )}
           {dirty > 0 && (
             <span className="text-xs font-medium text-crafd-yellow-900">
-              {dirty} unsaved {dirty === 1 ? "change" : "changes"}
+              {(dirty === 1 ? labels.adminUiSettings.unsavedChangeOne : labels.adminUiSettings.unsavedChangesMany).replace("{count}", String(dirty))}
             </span>
           )}
           <Button size="sm" onClick={save} disabled={saving || dirty === 0}>
             {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
-            Save &amp; apply
+            {labels.adminUiSettings.saveAndApply}
           </Button>
         </div>
 

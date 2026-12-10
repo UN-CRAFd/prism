@@ -134,7 +134,7 @@ export function FilterBar({ children }: { children: React.ReactNode }) {
 export function SearchInput({
   value,
   onChange,
-  placeholder = "Search.",
+  placeholder = labels.adminUiCommon.searchPlaceholder,
   className,
 }: {
   value: string;
@@ -161,7 +161,7 @@ export function FilterSelect({
   value,
   onChange,
   options,
-  allLabel = "All",
+  allLabel = labels.adminUiCommon.all,
   width = 150,
 }: {
   icon?: LucideIcon;
@@ -202,7 +202,7 @@ export function FilterMultiSelect({
   value,
   onChange,
   options,
-  allLabel = "All",
+  allLabel = labels.adminUiCommon.all,
   width = 150,
   match,
   onMatchChange,
@@ -253,13 +253,13 @@ export function FilterMultiSelect({
           {match && onMatchChange && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Show updates with</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{labels.adminUiCommon.showUpdatesWith}</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={match} onValueChange={(m) => onMatchChange(m as MatchMode)}>
                 <DropdownMenuRadioItem value="any" onSelect={(e) => e.preventDefault()} className="text-xs">
-                  Any of the selected
+                  {labels.adminUiCommon.anyOfSelected}
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem value="all" onSelect={(e) => e.preventDefault()} className="text-xs">
-                  All of the selected
+                  {labels.adminUiCommon.allOfSelected}
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </>
@@ -268,7 +268,7 @@ export function FilterMultiSelect({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => onChange([])} className="text-xs">
-                <X className="size-3" /> Clear selection
+                <X className="size-3" /> {labels.adminUiCommon.clearSelection}
               </DropdownMenuItem>
             </>
           )}
@@ -303,7 +303,7 @@ export function SortSelect<T extends string>({
   return (
     <div className="flex items-center gap-1.5">
       <ArrowUpDown className="size-3.5 text-muted-foreground shrink-0" />
-      <span className="text-xs text-muted-foreground whitespace-nowrap">Sort by</span>
+      <span className="text-xs text-muted-foreground whitespace-nowrap">{labels.adminUiCommon.sortBy}</span>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
         <SelectTrigger className="h-8 text-xs" style={{ width }}>
           <SelectValue />
@@ -314,7 +314,7 @@ export function SortSelect<T extends string>({
           ))}
         </SelectContent>
       </Select>
-      <Hint label={dir === "asc" ? "Ascending — click for descending" : "Descending — click for ascending"}>
+      <Hint label={dir === "asc" ? labels.adminUiCommon.ascendingHint : labels.adminUiCommon.descendingHint}>
         <button
           type="button"
           onClick={() => onDirChange(dir === "asc" ? "desc" : "asc")}
@@ -347,12 +347,12 @@ export function ArchiveFilter({ value, onChange }: { value: ArchiveView; onChang
   return (
     <FilterSelect
       icon={Archive}
-      label="Show"
+      label={labels.adminUiCommon.archiveShow}
       value={value}
       onChange={(v) => onChange(v as ArchiveView)}
-      allLabel="All"
+      allLabel={labels.adminUiCommon.all}
       width={110}
-      options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }]}
+      options={[{ value: "active", label: labels.adminUiCommon.active }, { value: "archived", label: labels.adminUiCommon.archived }]}
     />
   );
 }
@@ -372,7 +372,7 @@ export function ArchiveSelect({
       value={archived ? "archived" : "active"}
       onValueChange={(v) => { if ((v === "archived") !== archived) onChange(v === "archived"); }}
     >
-      <Hint label="Archived projects (and their reports and updates) are hidden unless Show is set to Archived or All">
+      <Hint label={labels.adminUiCommon.archiveHint}>
         <SelectTrigger
           onClick={(e) => e.stopPropagation()}
           className={cn(
@@ -389,8 +389,8 @@ export function ArchiveSelect({
         </SelectTrigger>
       </Hint>
       <SelectContent>
-        <SelectItem value="active">Active</SelectItem>
-        <SelectItem value="archived">Archived</SelectItem>
+        <SelectItem value="active">{labels.adminUiCommon.active}</SelectItem>
+        <SelectItem value="archived">{labels.adminUiCommon.archived}</SelectItem>
       </SelectContent>
     </Select>
   );
@@ -412,11 +412,13 @@ export function ResultCount({
     <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground whitespace-nowrap">
       {onClear && (
         <button type="button" onClick={onClear} className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
-          <X className="size-3" /> Clear filters
+          <X className="size-3" /> {labels.adminUiCommon.clearFilters}
         </button>
       )}
       <span className="tabular-nums">
-        {shown === total ? `${total} ${plural(total)}` : `${shown} of ${total} ${plural(total)}`}
+        {shown === total
+          ? labels.adminUiCommon.resultCountAll.replace("{total}", String(total)).replace("{noun}", plural(total))
+          : labels.adminUiCommon.resultCountFiltered.replace("{shown}", String(shown)).replace("{total}", String(total)).replace("{noun}", plural(total))}
       </span>
     </div>
   );
@@ -459,7 +461,7 @@ export function SortableHead<K extends string>({
       className={className}
       aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
     >
-      <Hint label={`Sort by ${label.toLowerCase()}`}>
+      <Hint label={labels.adminUiCommon.sortByColumn.replace("{column}", label.toLowerCase())}>
         <button
           type="button"
           onClick={() => onSort(column)}
@@ -567,7 +569,7 @@ export function FormShell({
 
       <div className="flex justify-end gap-2">
         <Button variant="outline" size="sm" onClick={onCancel}>
-          Cancel
+          {labels.common.cancel}
         </Button>
         <Button size="sm" onClick={onSubmit} disabled={saving || submitDisabled}>
           {saving ? (
@@ -575,7 +577,7 @@ export function FormShell({
           ) : (
             <Check className="size-3.5" />
           )}
-          {editMode ? "Update" : "Create"}
+          {editMode ? labels.adminUiCommon.update : labels.adminUiCommon.create}
         </Button>
       </div>
     </div>
@@ -587,7 +589,7 @@ export function FormShell({
 export function RowActions({
   onEdit,
   onDelete,
-  deleteTitle = "Delete",
+  deleteTitle = labels.adminUiCommon.delete,
 }: {
   onEdit: () => void;
   onDelete: () => void;
@@ -624,7 +626,7 @@ export function RowActions({
 export function HoverActions({
   onEdit,
   onDelete,
-  deleteTitle = "Delete",
+  deleteTitle = labels.adminUiCommon.delete,
 }: {
   onEdit: () => void;
   onDelete: () => void;
@@ -632,7 +634,7 @@ export function HoverActions({
 }) {
   return (
     <div className="flex gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-      <Hint label="Edit">
+      <Hint label={labels.adminUiCommon.edit}>
         <button aria-label="Edit"
           onClick={(e) => { e.stopPropagation(); onEdit(); }}
           className="p-1.5 hover:bg-accent rounded transition-colors"

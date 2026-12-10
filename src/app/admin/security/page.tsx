@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, LoadingState, ErrorBanner } from "@/components/admin/shared";
 import { cn } from "@/lib/utils";
 import type { Finding, SecurityReport } from "@/lib/security-check";
+import labels from "@/lib/labels";
 
 // Admin "Security" tab: the latest monthly package & security check
 // (scripts/security-check.mjs → /api/security-checks/report), what needs
@@ -26,28 +27,31 @@ function fmt(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  scheduled: "Monthly check (automatic)",
-  manual: "Manual check",
-  script: "Check script",
-  "manual-platform": "Platform re-check from this page",
-};
+// Built at render time so admin label overrides apply.
+const sourceLabel = (): Record<string, string> => ({
+  scheduled: labels.adminPagesSecurity.sourceScheduled,
+  manual: labels.adminPagesSecurity.sourceManual,
+  script: labels.adminPagesSecurity.sourceScript,
+  "manual-platform": labels.adminPagesSecurity.sourceManualPlatform,
+});
 
-const STATUS_STYLE: Record<Status, { box: string; label: string; Icon: typeof CheckCircle2 }> = {
-  action: { box: "border-red-300 bg-red-50 text-red-900", label: "Immediate action required", Icon: XCircle },
-  attention: { box: "border-crafd-yellow-400 bg-crafd-yellow-100 text-crafd-grey-800", label: "Some items need attention", Icon: AlertTriangle },
-  ok: { box: "border-green-300 bg-green-50 text-green-900", label: "All checks passed", Icon: CheckCircle2 },
-};
+const statusStyle = (): Record<Status, { box: string; label: string; Icon: typeof CheckCircle2 }> => ({
+  action: { box: "border-red-300 bg-red-50 text-red-900", label: labels.adminPagesSecurity.verdictAction, Icon: XCircle },
+  attention: { box: "border-crafd-yellow-400 bg-crafd-yellow-100 text-crafd-grey-800", label: labels.adminPagesSecurity.verdictAttention, Icon: AlertTriangle },
+  ok: { box: "border-green-300 bg-green-50 text-green-900", label: labels.adminPagesSecurity.verdictOk, Icon: CheckCircle2 },
+});
 
 function StatusPill({ status }: { status: Status }) {
   const cls = status === "action" ? "bg-red-100 text-red-800" : status === "attention" ? "bg-crafd-yellow-200 text-crafd-grey-800" : "bg-green-100 text-green-800";
-  const text = status === "action" ? "Action" : status === "attention" ? "Attention" : "OK";
+  const t = labels.adminPagesSecurity;
+  const text = status === "action" ? t.pillAction : status === "attention" ? t.pillAttention : t.pillOk;
   return <span className={cn("inline-flex rounded px-2 py-0.5 text-xs font-semibold", cls)}>{text}</span>;
 }
 
 function FindingList({ findings, tone }: { findings: Finding[]; tone: "action" | "attention" | "info" }) {
   const Icon = tone === "action" ? XCircle : tone === "attention" ? AlertTriangle : Info;
   const color = tone === "action" ? "text-red-600" : tone === "attention" ? "text-crafd-yellow-900" : "text-muted-foreground";
+  const t = labels.adminPagesSecurity;
   return (
     <ul className="divide-y rounded-lg border bg-card">
       {findings.map((f, i) => (
@@ -56,10 +60,10 @@ function FindingList({ findings, tone }: { findings: Finding[]; tone: "action" |
           <div className="min-w-0 space-y-0.5">
             <p className="text-sm font-medium">
               {f.title}
-              <span className="ml-2 text-xs font-normal text-muted-foreground">{f.area === "packages" ? "Packages" : "Platform"}</span>
+              <span className="ml-2 text-xs font-normal text-muted-foreground">{f.area === "packages" ? t.areaPackages : t.areaPlatform}</span>
             </p>
             {f.detail && <p className="text-sm text-muted-foreground break-words">{f.detail}</p>}
-            {f.fix && <p className="text-sm"><span className="font-medium">How to fix:</span> <code className="text-xs">{f.fix}</code></p>}
+            {f.fix && <p className="text-sm"><span className="font-medium">{t.howToFix}</span> <code className="text-xs">{f.fix}</code></p>}
           </div>
         </li>
       ))}
@@ -77,6 +81,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function SecurityPage() {
+  const t = labels.adminPagesSecurity;
+  const SOURCE_LABEL = sourceLabel();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [available, setAvailable] = useState(true);
@@ -89,12 +95,12 @@ export default function SecurityPage() {
     try {
       const res = await fetch("/api/admin/security-checks", { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error ?? "Failed to load");
+      if (!res.ok) throw new Error(data?.error ?? labels.adminPagesSecurity.loadFailed);
       setAvailable(data.available !== false);
       setLatest(data.latest ?? null);
       setHistory(data.history ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load");
+      setError(e instanceof Error ? e.message : labels.adminPagesSecurity.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -108,10 +114,10 @@ export default function SecurityPage() {
     try {
       const res = await fetch("/api/admin/security-checks", { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error ?? "The check failed");
+      if (!res.ok) throw new Error(data?.error ?? t.checkFailed);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The check failed");
+      setError(e instanceof Error ? e.message : t.checkFailed);
     } finally {
       setRechecking(false);
     }
@@ -125,10 +131,10 @@ export default function SecurityPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Security" description="Monthly package and security check of the platform">
+      <PageHeader title={t.title} description={t.description}>
         <Button size="sm" variant="secondary" onClick={recheck} disabled={rechecking || !available}>
           {rechecking ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-          Re-check platform now
+          {t.recheckButton}
         </Button>
       </PageHeader>
 
@@ -136,41 +142,40 @@ export default function SecurityPage() {
         {error && <ErrorBanner message={error} />}
         {loading ? <LoadingState /> : !available ? (
           <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-            The security check is not set up on this database yet. Run{" "}
-            <code>node --env-file=.env db/run-sql.mjs db/add-security-checks.sql</code> and restart the app.
+            {t.notSetUpBefore}{" "}
+            <code>node --env-file=.env db/run-sql.mjs db/add-security-checks.sql</code>{" "}{t.notSetUpAfter}
           </div>
         ) : !latest || !report ? (
           <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground space-y-2">
-            <p className="font-medium text-foreground">No check has run yet.</p>
+            <p className="font-medium text-foreground">{t.noRunTitle}</p>
             <p>
-              The check runs automatically on the 1st of every month (GitHub Actions). To run it now, use{" "}
-              <code>node scripts/security-check.mjs</code> (see the README, “Monthly security check”), or click
-              “Re-check platform now” for the platform part only.
+              {t.noRunBefore}{" "}
+              <code>node scripts/security-check.mjs</code>{" "}{t.noRunAfter}
             </p>
           </div>
         ) : (
           <>
             {/* Verdict */}
             {(() => {
-              const s = STATUS_STYLE[latest.status];
+              const s = statusStyle()[latest.status];
               return (
                 <div className={cn("rounded-xl border px-5 py-4 flex items-start gap-3", s.box)} role="status">
                   <s.Icon className="size-6 shrink-0 mt-0.5" aria-hidden />
                   <div className="space-y-1">
                     <p className="text-lg font-semibold">{s.label}</p>
                     <p className="text-sm">
-                      Last check: <span className="font-medium">{fmt(latest.runAt)}</span> · {SOURCE_LABEL[latest.source] ?? latest.source}
+                      {t.lastCheck}{" "}<span className="font-medium">{fmt(latest.runAt)}</span> · {SOURCE_LABEL[latest.source] ?? latest.source}
                       {report.counts && (
-                        <> · {report.counts.action} action, {report.counts.attention} attention, {report.counts.info} info</>
+                        <> · {t.verdictCounts.replace("{action}", String(report.counts.action)).replace("{attention}", String(report.counts.attention)).replace("{info}", String(report.counts.info))}</>
                       )}
                     </p>
                     {ageDays !== null && ageDays > STALE_DAYS && (
                       <p className="text-sm font-medium">
-                        ⚠ The last check is {Math.floor(ageDays)} days old — the monthly check may not be running.
+                        {t.staleWarning.replace("{days}", String(Math.floor(ageDays)))}
                       </p>
                     )}
                     {report.packagesFrom && (
-                      <p className="text-xs opacity-80">Package results are from the check of {fmt(report.packagesFrom)}.</p>
+                      <p className="text-xs opacity-80">{t.packagesFrom.replace("{date}", fmt(report.packagesFrom))}</p>
                     )}
                   </div>
                 </div>
@@ -178,17 +183,17 @@ export default function SecurityPage() {
             })()}
 
             {byLevel("action").length > 0 && (
-              <Section title="Immediate action required">
+              <Section title={t.sectionAction}>
                 <FindingList findings={byLevel("action")} tone="action" />
               </Section>
             )}
             {byLevel("attention").length > 0 && (
-              <Section title="Should be fixed soon">
+              <Section title={t.sectionAttention}>
                 <FindingList findings={byLevel("attention")} tone="attention" />
               </Section>
             )}
 
-            <Section title="Platform checks">
+            <Section title={t.sectionPlatform}>
               <ul className="divide-y rounded-lg border bg-card">
                 {report.platform.map((c) => (
                   <li key={c.id} className="flex gap-3 px-4 py-2.5">
@@ -206,32 +211,32 @@ export default function SecurityPage() {
               </ul>
             </Section>
 
-            <Section title="Packages">
+            <Section title={t.sectionPackages}>
               {!report.packages ? (
-                <p className="text-sm text-muted-foreground">No package results yet — they come from the monthly check script.</p>
+                <p className="text-sm text-muted-foreground">{t.noPackageResults}</p>
               ) : (
                 <div className="space-y-4">
                   <p className="text-xs text-muted-foreground">
-                    Checked {fmt(report.packages.generatedAt)}
-                    {report.packages.node && <> · Node {report.packages.node}</>}
-                    {report.packages.npm && <> · npm {report.packages.npm}</>}
-                    {report.packages.commit && <> · code version {report.packages.commit.slice(0, 7)}</>}
+                    {t.checkedAt.replace("{date}", fmt(report.packages.generatedAt))}
+                    {report.packages.node && <> · {t.nodeVersion.replace("{version}", report.packages.node)}</>}
+                    {report.packages.npm && <> · {t.npmVersion.replace("{version}", report.packages.npm)}</>}
+                    {report.packages.commit && <> · {t.codeVersion.replace("{commit}", report.packages.commit.slice(0, 7))}</>}
                   </p>
                   <div>
-                    <h3 className="text-sm font-semibold mb-2">Known vulnerabilities ({vulns.length})</h3>
+                    <h3 className="text-sm font-semibold mb-2">{t.vulnerabilitiesHeading.replace("{count}", String(vulns.length))}</h3>
                     {vulns.length === 0 ? (
-                      <p className="text-sm text-green-700 flex items-center gap-1.5"><CheckCircle2 className="size-4" /> None found.</p>
+                      <p className="text-sm text-green-700 flex items-center gap-1.5"><CheckCircle2 className="size-4" /> {t.noneFound}</p>
                     ) : (
                       <table className="w-full text-sm border rounded-lg overflow-hidden">
                         <thead className="bg-muted/50 text-left text-xs">
-                          <tr><th className="px-3 py-2">Package</th><th className="px-3 py-2">Severity</th><th className="px-3 py-2">Used by</th><th className="px-3 py-2">Fix</th></tr>
+                          <tr><th className="px-3 py-2">{t.colPackage}</th><th className="px-3 py-2">{t.colSeverity}</th><th className="px-3 py-2">{t.colUsedBy}</th><th className="px-3 py-2">{t.colFix}</th></tr>
                         </thead>
                         <tbody className="divide-y">
                           {vulns.map((v) => (
                             <tr key={v.name}>
                               <td className="px-3 py-2 font-medium">{v.name}</td>
                               <td className="px-3 py-2 capitalize">{v.severity}</td>
-                              <td className="px-3 py-2">{v.production ? "Live site" : "Development tools"}</td>
+                              <td className="px-3 py-2">{v.production ? t.usedByLive : t.usedByDev}</td>
                               <td className="px-3 py-2 text-xs text-muted-foreground">{v.fix ?? "—"}</td>
                             </tr>
                           ))}
@@ -240,21 +245,21 @@ export default function SecurityPage() {
                     )}
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold mb-2">Updates available ({outdated.length})</h3>
+                    <h3 className="text-sm font-semibold mb-2">{t.updatesHeading.replace("{count}", String(outdated.length))}</h3>
                     {outdated.length === 0 ? (
-                      <p className="text-sm text-green-700 flex items-center gap-1.5"><CheckCircle2 className="size-4" /> Everything is up to date.</p>
+                      <p className="text-sm text-green-700 flex items-center gap-1.5"><CheckCircle2 className="size-4" /> {t.upToDate}</p>
                     ) : (
                       <table className="w-full text-sm border rounded-lg overflow-hidden">
                         <thead className="bg-muted/50 text-left text-xs">
-                          <tr><th className="px-3 py-2">Package</th><th className="px-3 py-2">Installed</th><th className="px-3 py-2">Safe update</th><th className="px-3 py-2">Latest</th></tr>
+                          <tr><th className="px-3 py-2">{t.colPackage}</th><th className="px-3 py-2">{t.colInstalled}</th><th className="px-3 py-2">{t.colSafeUpdate}</th><th className="px-3 py-2">{t.colLatest}</th></tr>
                         </thead>
                         <tbody className="divide-y">
                           {outdated.map((p) => (
                             <tr key={p.name}>
-                              <td className="px-3 py-2 font-medium">{p.name}{p.dev && <span className="ml-1 text-xs text-muted-foreground">(dev)</span>}</td>
+                              <td className="px-3 py-2 font-medium">{p.name}{p.dev && <span className="ml-1 text-xs text-muted-foreground">{t.devTag}</span>}</td>
                               <td className="px-3 py-2 tabular-nums">{p.current}</td>
                               <td className="px-3 py-2 tabular-nums">{p.wanted !== p.current ? p.wanted : "—"}</td>
-                              <td className="px-3 py-2 tabular-nums">{p.latest}{p.major && <span className="ml-1 text-xs text-muted-foreground">(major)</span>}</td>
+                              <td className="px-3 py-2 tabular-nums">{p.latest}{p.major && <span className="ml-1 text-xs text-muted-foreground">{t.majorTag}</span>}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -266,15 +271,15 @@ export default function SecurityPage() {
             </Section>
 
             {byLevel("info").length > 0 && (
-              <Section title="For information">
+              <Section title={t.sectionInfo}>
                 <FindingList findings={byLevel("info")} tone="info" />
               </Section>
             )}
 
-            <Section title="History">
+            <Section title={t.sectionHistory}>
               <table className="w-full text-sm border rounded-lg overflow-hidden">
                 <thead className="bg-muted/50 text-left text-xs">
-                  <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Run</th><th className="px-3 py-2">Result</th><th className="px-3 py-2">Findings</th></tr>
+                  <tr><th className="px-3 py-2">{t.colDate}</th><th className="px-3 py-2">{t.colRun}</th><th className="px-3 py-2">{t.colResult}</th><th className="px-3 py-2">{t.colFindings}</th></tr>
                 </thead>
                 <tbody className="divide-y">
                   {history.map((h) => (
@@ -283,7 +288,7 @@ export default function SecurityPage() {
                       <td className="px-3 py-2">{SOURCE_LABEL[h.source] ?? h.source}</td>
                       <td className="px-3 py-2"><StatusPill status={h.status} /></td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {h.counts ? `${h.counts.action} action · ${h.counts.attention} attention · ${h.counts.info} info` : "—"}
+                        {h.counts ? t.historyCounts.replace("{action}", String(h.counts.action)).replace("{attention}", String(h.counts.attention)).replace("{info}", String(h.counts.info)) : "—"}
                       </td>
                     </tr>
                   ))}
@@ -294,7 +299,7 @@ export default function SecurityPage() {
         )}
         {!loading && available && (
           <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <ShieldAlert className="size-3.5" /> The full check runs on the 1st of every month. Platform results describe the server this page runs on.
+            <ShieldAlert className="size-3.5" /> {t.footer}
           </p>
         )}
       </div>

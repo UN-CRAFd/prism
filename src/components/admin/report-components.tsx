@@ -54,6 +54,7 @@ import { progressSections } from "@/lib/report-sections";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable } from "@/lib/report-status";
 import { reportStatusLabel } from "@/lib/status-label";
+import labels from "@/lib/labels";
 
 const YEARS = [2023, 2024, 2025, 2026];
 
@@ -95,10 +96,10 @@ function ChangeDateDialogUI({
             <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <CalendarDays className="size-4" />
             </span>
-            <p className="mt-1.5 text-sm font-semibold text-foreground">Change submission date</p>
+            <p className="mt-1.5 text-sm font-semibold text-foreground">{labels.adminUiReports.changeSubmissionDate}</p>
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground">Submission date</label>
+            <label className="text-xs font-medium text-foreground">{labels.adminUiReports.submissionDate}</label>
             <DateInput
               className={dateError ? "[&_input]:border-destructive [&_input]:ring-destructive/20 [&_input]:ring-[3px]" : undefined}
               value={value}
@@ -106,13 +107,13 @@ function ChangeDateDialogUI({
             />
             {dateError
               ? <p className="text-xs text-destructive">{dateError}</p>
-              : <p className="text-xs text-muted-foreground">Leave empty to clear the date.</p>}
+              : <p className="text-xs text-muted-foreground">{labels.adminUiReports.leaveEmptyToClear}</p>}
           </div>
           {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 px-6 pb-5">
-          <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>Cancel</Button>
-          <Button size="sm" onClick={handleSave} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>{labels.common.cancel}</Button>
+          <Button size="sm" onClick={handleSave} disabled={saving}>{saving ? labels.common.saving : labels.adminUiReports.save}</Button>
         </div>
       </div>
     </div>
@@ -207,7 +208,7 @@ export function ReportStatusSelect({
   return (
     <>
       <Select value={status} onValueChange={(v) => setPendingStatus(v as ReportRow["status"])}>
-        <Hint label="Change status">
+        <Hint label={labels.adminUiReports.changeStatus}>
           <SelectTrigger
             className={`!h-7 w-fit shrink-0 px-2 text-xs font-semibold border rounded-full [&>svg]:size-3 [&>svg]:shrink-0 ${reportStatusStyle(status)}`}
           >
@@ -288,7 +289,7 @@ export function ReportRowMenu({
   const [dateOpen, setDateOpen] = useState(false);
 
   async function handleSaveDate(date: string): Promise<string | null> {
-    if (!date) return "Submission date is required";
+    if (!date) return labels.adminUiReports.submissionDateRequired;
     const res = await fetch(`/api/reports/${report.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -296,7 +297,7 @@ export function ReportRowMenu({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      return data.error || "Failed to update submission date";
+      return data.error || labels.adminUiReports.updateDateFailed;
     }
     onDateChanged(report.id, date);
     setDateOpen(false);
@@ -306,7 +307,7 @@ export function ReportRowMenu({
   return (
     <>
       <DropdownMenu>
-        <Hint label="More actions">
+        <Hint label={labels.adminUiReports.moreActions}>
           <DropdownMenuTrigger aria-label="More actions"
             className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
@@ -316,16 +317,16 @@ export function ReportRowMenu({
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setDateOpen(true)}>
             <Pencil />
-            Edit
+            {labels.adminUiCommon.edit}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => window.open(`/report-print/${report.id}?auto=1`, "_blank")}>
             <Printer />
-            Print
+            {labels.adminUiReports.print}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onDelete}>
             <Trash2 />
-            Delete
+            {labels.adminUiCommon.delete}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -350,7 +351,7 @@ export function ReportCard({
   groupMode = "year",
   typeBadges,
   href,
-  footerLabel = "Project Report",
+  footerLabel = labels.adminUiReports.footerReport,
   completion = 0,
   onStatusChange,
 }: {
@@ -386,7 +387,7 @@ export function ReportCard({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      return data.error || "Failed to update submission date";
+      return data.error || labels.adminUiReports.updateDateFailed;
     }
     setSubmissionDate(date || null);
     setDateDialogOpen(false);
@@ -449,7 +450,7 @@ export function ReportCard({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>Status</DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger>{labels.adminUiReports.status}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent onClick={(e) => e.stopPropagation()}>
                     <DropdownMenuRadioGroup value={status} onValueChange={(v) => handleStatusChange(v as ReportRow["status"])}>
                       {optionValues("reportStatus").map((s) => (
@@ -461,11 +462,11 @@ export function ReportCard({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setDateDialogOpen(true)}>
                   <CalendarDays />
-                  Change submission date
+                  {labels.adminUiReports.changeSubmissionDate}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                  Delete
+                  {labels.adminUiCommon.delete}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -476,7 +477,7 @@ export function ReportCard({
         <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <CalendarDays className="size-3 shrink-0" />
-            Due {formatDate(submissionDate)}
+            {labels.adminUiReports.due.replace("{date}", formatDate(submissionDate))}
           </span>
         </div>
       )}
@@ -487,9 +488,9 @@ export function ReportCard({
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{footerLabel}</p>
           {report.last_edited && (
-            <Hint label={`Last edited ${formatDate(report.last_edited)}`}>
+            <Hint label={labels.adminUiReports.lastEdited.replace("{date}", formatDate(report.last_edited))}>
               <span className="text-xs text-muted-foreground">
-                edited {timeAgo(report.last_edited)}
+                {labels.adminUiReports.editedAgo.replace("{ago}", timeAgo(report.last_edited))}
               </span>
             </Hint>
           )}
@@ -621,28 +622,28 @@ export function CreateReportForm({
   }
 
   // Every field on this form is required; Create stays disabled until all are set.
-  const dateLabel = dataType === "update" ? "Due date" : "Submission date";
+  const dateLabel = dataType === "update" ? labels.adminUiReports.dueDate : labels.adminUiReports.submissionDate;
   const hasDate = dataType === "report" || dataType === "update";
   const startDate = projects.find((p) => String(p.id) === projectId)?.project_start_date ?? null;
   const dateError = hasDate ? submissionDateError(submissionDate, startDate) : null;
   const missing = [
-    !projectId && "Project",
-    dataType === "report" && !reportType && "Report type",
-    !year && "Year",
+    !projectId && labels.adminUiReports.fieldProject,
+    dataType === "report" && !reportType && labels.adminUiReports.fieldReportType,
+    !year && labels.adminUiReports.fieldYear,
     hasDate && !submissionDate && dateLabel,
   ].filter((m): m is string => !!m);
 
   async function handleSubmit() {
     setFormError(null);
-    if (!projectId) { setFormError("Please select a project"); return; }
-    if (!year) { setFormError("Year is required"); return; }
+    if (!projectId) { setFormError(labels.adminUiReports.selectProjectError); return; }
+    if (!year) { setFormError(labels.adminUiReports.yearRequired); return; }
     if (dateError) return;
     // The partner's pages follow from the chosen modules: each module group maps
     // to one page, and the add-ons under it pick which version that page renders.
     const derivedSections = modulesToSections(updateModules);
     if (dataType === "update") {
       if (updateModules.length === 0) {
-        setFormError("Select at least one module for this update");
+        setFormError(labels.adminUiReports.selectModuleError);
         return;
       }
       // An extended-time-frame row without a figure would read "by XX months".
@@ -654,7 +655,9 @@ export function CreateReportForm({
           updateMonths > MAX_EXTENSION_MONTHS)
       ) {
         setFormError(
-          `Enter the length of the extension (${MIN_EXTENSION_MONTHS}–${MAX_EXTENSION_MONTHS} months)`
+          labels.adminUiReports.extensionLengthError
+            .replace("{min}", String(MIN_EXTENSION_MONTHS))
+            .replace("{max}", String(MAX_EXTENSION_MONTHS))
         );
         return;
       }
@@ -675,14 +678,14 @@ export function CreateReportForm({
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to create");
+        throw new Error(data.error || labels.adminUiReports.createFailed);
       }
 
       reset();
       onClose();
       onRefresh();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : "Unknown error");
+      setFormError(e instanceof Error ? e.message : labels.adminUiReports.unknownError);
     } finally {
       setSaving(false);
     }
@@ -703,10 +706,10 @@ export function CreateReportForm({
     >
       <div className="space-y-4">
         <div className={`grid w-full gap-4 ${dataType === "prodoc" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"}`}>
-          <Field label="Project" required>
+          <Field label={labels.adminUiReports.fieldProject} required>
             <Select value={projectId} onValueChange={setProjectId}>
               <SelectTrigger className="w-full [&>span]:truncate [&>span]:block">
-                <SelectValue placeholder="Select a project." />
+                <SelectValue placeholder={labels.adminUiReports.selectProject} />
               </SelectTrigger>
               <SelectContent>
                 {projects.map((p) => (
@@ -719,7 +722,7 @@ export function CreateReportForm({
           </Field>
 
           {dataType === "report" && (
-            <Field label="Report type" required>
+            <Field label={labels.adminUiReports.fieldReportType} required>
               <Select value={reportType} onValueChange={setReportType}>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -731,9 +734,9 @@ export function CreateReportForm({
             </Field>
           )}
 
-          <Field label="Year" required>
+          <Field label={labels.adminUiReports.fieldYear} required>
             <Select value={year} onValueChange={setYear} disabled={!projectId || loadingYears || projectYears.length === 0}>
-              <SelectTrigger className="w-full"><SelectValue placeholder={loadingYears ? "Loading..." : "Select a year."} /></SelectTrigger>
+              <SelectTrigger className="w-full"><SelectValue placeholder={loadingYears ? labels.adminUiReports.loadingYears : labels.adminUiReports.selectYear} /></SelectTrigger>
               <SelectContent>
                 {projectYears.map((y) => (
                   <SelectItem key={y} value={String(y)}>{y}</SelectItem>
@@ -741,21 +744,21 @@ export function CreateReportForm({
               </SelectContent>
             </Select>
             {projectId && !loadingYears && projectYears.length === 0 && (
-              <p className="text-xs text-muted-foreground">Add the project&apos;s start date and duration in General Information first.</p>
+              <p className="text-xs text-muted-foreground">{labels.adminUiReports.noYearsHint}</p>
             )}
           </Field>
 
           {dataType === "update" && (
             <Field
-              label="Name"
-              hint="Set automatically from the year and the update types below. A number is added only if the project already has an update with exactly this name."
+              label={labels.adminUiReports.fieldName}
+              hint={labels.adminUiReports.nameHint}
             >
               <Input
                 className="w-full"
                 value={updateName ?? ""}
                 readOnly
                 disabled
-                placeholder="Choose a project, year and update types."
+                placeholder={labels.adminUiReports.namePlaceholder}
               />
             </Field>
           )}
@@ -774,9 +777,9 @@ export function CreateReportForm({
 
         {dataType === "update" && (
           <Field
-            label="Sections to unlock"
+            label={labels.adminUiReports.fieldSectionsToUnlock}
             required
-            hint="Tick the update types this document covers; its modules follow from them. Several types can be combined into one modular update."
+            hint={labels.adminUiReports.sectionsToUnlockHint}
           >
             <UpdateModuleMatrix
               months={updateMonths}
@@ -789,7 +792,7 @@ export function CreateReportForm({
           </Field>
         )}
         {missing.length > 0 && (
-          <p className="text-xs text-muted-foreground">Still required: {missing.join(", ")}</p>
+          <p className="text-xs text-muted-foreground">{labels.adminUiReports.stillRequired.replace("{fields}", missing.join(", "))}</p>
         )}
       </div>
     </FormShell>

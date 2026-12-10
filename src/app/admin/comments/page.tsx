@@ -74,7 +74,7 @@ function CommentEditBox({
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={onCancel}>{labels.common.cancel}</Button>
         <Button size="sm" onClick={save} disabled={busy || blank}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : "Save"}
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : labels.adminPagesComments.save}
         </Button>
       </div>
     </div>
@@ -82,6 +82,7 @@ function CommentEditBox({
 }
 
 export default function AdminCommentsPage() {
+  const t = labels.adminPagesComments;
   const router = useRouter();
   const confirm = useConfirm();
   const [comments, setComments] = useState<AdminComment[]>([]);
@@ -96,10 +97,10 @@ export default function AdminCommentsPage() {
     setError(null);
     try {
       const res = await fetch("/api/comments?scope=admin");
-      if (!res.ok) throw new Error("Failed to load comments");
+      if (!res.ok) throw new Error(labels.adminPagesComments.loadFailed);
       setComments(await res.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesComments.unknownError);
     } finally {
       setLoading(false);
     }
@@ -120,7 +121,7 @@ export default function AdminCommentsPage() {
       const updated: AdminComment = await res.json();
       setComments((prev) => prev.map((c) => (c.id === id ? { ...c, ...updated } : c)));
     } catch {
-      setError("Failed to update the comment. Please try again.");
+      setError(t.updateFailed);
     } finally {
       setBusyId(null);
     }
@@ -128,14 +129,14 @@ export default function AdminCommentsPage() {
 
   // Hard-delete a comment (admin-only). Removes it from every list on success.
   async function handleDelete(c: AdminComment) {
-    if (!await confirm({ message: "Delete this comment permanently?" })) return;
+    if (!await confirm({ message: t.deleteConfirm })) return;
     setBusyId(c.id);
     try {
       const res = await fetch(`/api/comments?id=${c.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("failed");
       setComments((prev) => prev.filter((x) => x.id !== c.id));
     } catch {
-      setError("Failed to delete the comment. Please try again.");
+      setError(t.deleteFailed);
     } finally {
       setBusyId(null);
     }
@@ -200,15 +201,15 @@ export default function AdminCommentsPage() {
               <div className="flex items-center gap-1 shrink-0">
                 {archived ? (
                   <Button size="sm" variant="outline" className="h-6 px-2 gap-1 text-xs" onClick={() => reopen(c)} disabled={busy}>
-                    {busy ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3" />} Reopen
+                    {busy ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3" />} {t.reopen}
                   </Button>
                 ) : c.partner_addressed ? (
                   <>
                     <Button size="sm" className="h-6 px-2 gap-1 text-xs" onClick={() => confirmAddressed(c)} disabled={busy}>
-                      {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />} Confirm
+                      {busy ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />} {t.confirm}
                     </Button>
                     <Button size="sm" variant="outline" className="h-6 px-2 gap-1 text-xs" onClick={() => denyAddressed(c)} disabled={busy}>
-                      <X className="size-3" /> Deny
+                      <X className="size-3" /> {t.deny}
                     </Button>
                   </>
                 ) : null}
@@ -218,7 +219,7 @@ export default function AdminCommentsPage() {
 
           {!editing && (
             <div className="flex items-center gap-1 shrink-0">
-              <Hint label="Edit comment text">
+              <Hint label={t.editTooltip}>
                 <button aria-label="Edit comment text"
                   onClick={() => startEdit(c)}
                   className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
@@ -226,7 +227,7 @@ export default function AdminCommentsPage() {
                   <Pencil className="size-3.5" />
                 </button>
               </Hint>
-              <Hint label={c.data_type === "prodoc" ? "Open in project document editor" : "Open in report editor"}>
+              <Hint label={c.data_type === "prodoc" ? t.openProdocEditor : t.openReportEditor}>
                 <button aria-label={c.data_type === "prodoc" ? "Open in project document editor" : "Open in report editor"}
                   onClick={() => router.push(
                     c.data_type === "prodoc"
@@ -238,7 +239,7 @@ export default function AdminCommentsPage() {
                   <ArrowRight className="size-3.5" />
                 </button>
               </Hint>
-              <Hint label="Delete comment" disabled>
+              <Hint label={t.deleteTooltip} disabled>
                 <button aria-label="Delete comment"
                   onClick={() => handleDelete(c)}
                   disabled={busy}
@@ -256,7 +257,7 @@ export default function AdminCommentsPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Comments" description="Feedback sent to partners across all reports" />
+      <PageHeader title={t.title} description={t.description} />
 
       <div className="flex-1 overflow-auto px-8 py-6 space-y-8">
         {error && <ErrorBanner message={error} />}
@@ -265,18 +266,18 @@ export default function AdminCommentsPage() {
           <LoadingState />
         ) : comments.length === 0 ? (
           <div className="rounded-lg border border-dashed py-16 text-center text-sm text-muted-foreground">
-            No comments yet. Add feedback from the report editor and it appears here.
+            {t.empty}
           </div>
         ) : (
           <>
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="size-4 text-green-600" />
-                <h2 className="t-heading-section">Completed by partner</h2>
-                <span className="text-xs text-muted-foreground">confirm or deny · {completed.length}</span>
+                <h2 className="t-heading-section">{t.completedHeading}</h2>
+                <span className="text-xs text-muted-foreground">{t.completedSub.replace("{count}", String(completed.length))}</span>
               </div>
               {completed.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-1">No comments awaiting your confirmation.</p>
+                <p className="text-sm text-muted-foreground px-1">{t.completedEmpty}</p>
               ) : (
                 <div className="space-y-2.5">{completed.map((c) => <CommentCard key={c.id} c={c} />)}</div>
               )}
@@ -285,11 +286,11 @@ export default function AdminCommentsPage() {
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <Send className="size-4 text-crafd-yellow-900" />
-                <h2 className="t-heading-section">Sent out</h2>
-                <span className="text-xs text-muted-foreground">awaiting the partner · {sentOut.length}</span>
+                <h2 className="t-heading-section">{t.sentOutHeading}</h2>
+                <span className="text-xs text-muted-foreground">{t.sentOutSub.replace("{count}", String(sentOut.length))}</span>
               </div>
               {sentOut.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-1">Nothing outstanding.</p>
+                <p className="text-sm text-muted-foreground px-1">{t.sentOutEmpty}</p>
               ) : (
                 <div className="space-y-2.5">{sentOut.map((c) => <CommentCard key={c.id} c={c} />)}</div>
               )}
@@ -298,11 +299,11 @@ export default function AdminCommentsPage() {
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <Archive className="size-4 text-muted-foreground" />
-                <h2 className="t-heading-section">Resolved</h2>
-                <span className="text-xs text-muted-foreground">confirmed by CRAF&apos;d · {archived.length}</span>
+                <h2 className="t-heading-section">{t.resolvedHeading}</h2>
+                <span className="text-xs text-muted-foreground">{t.resolvedSub.replace("{count}", String(archived.length))}</span>
               </div>
               {archived.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-1">Nothing resolved yet.</p>
+                <p className="text-sm text-muted-foreground px-1">{t.resolvedEmpty}</p>
               ) : (
                 <div className="space-y-2.5">{archived.map((c) => <CommentCard key={c.id} c={c} />)}</div>
               )}

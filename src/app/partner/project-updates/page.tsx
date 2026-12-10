@@ -31,11 +31,11 @@ export default function ProjectUpdatesPage() {
     async function load() {
       try {
         const res = await fetch("/api/reports?data_type=update");
-        if (!res.ok) throw new Error("Failed to load project updates");
+        if (!res.ok) throw new Error(labels.partnerUiUpdates.loadFailed);
         const all: UpdateReport[] = await res.json();
         setUpdates(all);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Unknown error");
+        setError(e instanceof Error ? e.message : labels.partnerUiUpdates.unknownError);
       } finally {
         setLoading(false);
       }
@@ -89,13 +89,13 @@ export default function ProjectUpdatesPage() {
   return (
     <div className="flex flex-col min-h-full bg-background">
       <div className="bg-neutral-950 text-white px-8 h-32 flex flex-col justify-center">
-        <h1 className="t-title-banner">Project Updates</h1>
+        <h1 className="t-title-banner">{labels.partnerUiUpdates.title}</h1>
         <p className="mt-1 text-sm text-neutral-400">{labels.partnerListDescriptions.update}</p>
       </div>
 
       <div className="flex-1 px-8 py-8">
         {loading && (
-          <p className="text-sm text-muted-foreground">Loading...</p>
+          <p className="text-sm text-muted-foreground">{labels.partnerUiUpdates.loading}</p>
         )}
 
         {error && (
@@ -105,7 +105,7 @@ export default function ProjectUpdatesPage() {
         {!loading && !error && years.length === 0 && (
           <div className="rounded-xl border bg-card px-6 py-12 text-center mt-4">
             <RefreshCw className="mx-auto size-8 text-muted-foreground/40 mb-3" />
-            <p className="text-sm text-muted-foreground">No project updates yet.</p>
+            <p className="text-sm text-muted-foreground">{labels.partnerUiUpdates.empty}</p>
           </div>
         )}
 
@@ -143,7 +143,7 @@ export default function ProjectUpdatesPage() {
                           }
                           className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-crafd-yellow px-3 py-1.5 text-sm font-semibold text-black hover:bg-crafd-yellow-900 transition-colors"
                         >
-                          Open update
+                          {labels.partnerUiUpdates.open}
                           <ArrowRight className="size-3.5" />
                         </button>
                       </div>

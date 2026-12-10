@@ -73,9 +73,9 @@ export function PartnerHomeView({
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 18) return "Good afternoon";
-    return "Good evening";
+    if (h < 12) return labels.partnerHome.greeting.morning;
+    if (h < 18) return labels.partnerHome.greeting.afternoon;
+    return labels.partnerHome.greeting.evening;
   }, []);
 
   const [openBoxes, setOpenBoxes] = useState<Set<number>>(new Set());
@@ -197,7 +197,7 @@ function ProjectBox({
   );
   const h = labels.partnerHome;
   const grant = project.grant_size_usd != null && project.grant_size_usd !== "" && Number.isFinite(Number(project.grant_size_usd))
-    ? `USD ${Number(project.grant_size_usd).toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+    ? h.tiles.grantValue.replace("{amount}", Number(project.grant_size_usd).toLocaleString("en-US", { maximumFractionDigits: 2 }))
     : "—";
   // Next deadline: coloured by how far away it is (see lib/due-tone.ts), with an "Overdue" line once past.
   const deadlineTone = project.nextDeadlineIso ? dueTone(project.nextDeadlineIso) : null;

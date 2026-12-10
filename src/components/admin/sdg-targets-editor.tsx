@@ -54,7 +54,7 @@ export function SdgTargetsEditor({
   useEffect(() => {
     setLoading(true); setError(null);
     fetch(`/api/project-sdg-targets?project_id=${projectId}`)
-      .then((r) => { if (!r.ok) throw new Error("Failed to load SDG targets"); return r.json(); })
+      .then((r) => { if (!r.ok) throw new Error(labels.prodocSdg.loadFailed); return r.json(); })
       .then((rows: { sdg_goal: number; target_code: string; percentage: string | number; priority?: string }[]) => {
         const list: Selected[] = rows.map((r) => ({
           sdg_goal: Number(r.sdg_goal),
@@ -65,7 +65,7 @@ export function SdgTargetsEditor({
         setSelected(list);
         savedRef.current = snapshot(list);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Unknown error"))
+      .catch((e) => setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError))
       .finally(() => setLoading(false));
   }, [projectId]);
 
@@ -143,7 +143,7 @@ export function SdgTargetsEditor({
         <div className="flex flex-wrap items-center gap-2">
           <Select value={pickGoal} onValueChange={(v) => { setPickGoal(v); setPickTarget(""); }}>
             <SelectTrigger className="w-[280px] h-9">
-              <SelectValue placeholder="Select an SDG" />
+              <SelectValue placeholder={labels.prodocSdg.goalPlaceholder} />
             </SelectTrigger>
             <SelectContent>
               {SDG_GOALS.map((g) => (
@@ -168,7 +168,7 @@ export function SdgTargetsEditor({
             <SelectContent align="start" className="w-[560px] max-w-[calc(100vw-2rem)]">
               {availableTargets.length === 0 ? (
                 <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                  {pickGoal ? "No targets available" : labels.placeholders.sdgFirst}
+                  {pickGoal ? labels.prodocSdg.noTargets : labels.placeholders.sdgFirst}
                 </div>
               ) : (
                 availableTargets.map((t) => (
@@ -189,7 +189,7 @@ export function SdgTargetsEditor({
       {/* Selected targets */}
       {selected.length === 0 ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-          No SDG targets selected yet.
+          {labels.prodocSdg.empty}
         </div>
       ) : (
         <div className="rounded-xl border bg-card divide-y overflow-hidden">
@@ -200,7 +200,7 @@ export function SdgTargetsEditor({
             return (
               <div key={group} className="divide-y">
                 <div className="px-4 py-2 bg-muted/40 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {`${groupItem.label} goals`}
+                  {labels.prodocSdg.priorityGroup.replace("{priority}", groupItem.label)}
                 </div>
                 {rows.map((s) => {
                   const goal = getSdgGoal(s.sdg_goal);
@@ -239,7 +239,7 @@ export function SdgTargetsEditor({
                           inputMode="decimal"
                           value={s.percentage === 0 ? "" : s.percentage}
                           onChange={(e) => setPercentage(s.target_code, numericAmount(e.target.value))}
-                          placeholder="0"
+                          placeholder={labels.prodocSdg.percentagePlaceholder}
                           className="w-20 h-8 text-sm text-right tabular-nums"
                         />
                         <span className="text-sm text-muted-foreground">%</span>
@@ -261,7 +261,7 @@ export function SdgTargetsEditor({
 
           {/* Total */}
           <div className="flex items-center justify-end gap-3 px-4 py-3 bg-muted/30">
-            <span className="text-sm font-medium">Total focus</span>
+            <span className="text-sm font-medium">{labels.prodocSdg.totalFocus}</span>
             <span
               className={cn(
                 "text-sm font-semibold tabular-nums rounded-full px-2.5 py-0.5",
@@ -278,7 +278,7 @@ export function SdgTargetsEditor({
 
       {selected.length > 0 && !isHundred && (
         <p className="text-xs text-crafd-grey-800">
-          Focus percentages should add up to 100% (currently {total.toLocaleString(undefined, { maximumFractionDigits: 2 })}%).
+          {labels.prodocSdg.notHundred.replace("{total}", total.toLocaleString(undefined, { maximumFractionDigits: 2 }))}
         </p>
       )}
     </div>

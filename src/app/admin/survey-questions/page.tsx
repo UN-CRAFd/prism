@@ -32,6 +32,7 @@ import { Plus, Loader2, ListChecks, Trash2, Pencil, Check, X, GripVertical } fro
 import { PageHeader, ErrorBanner, LoadingState } from "@/components/admin/shared";
 import { optionItems, optionItemsFor } from "@/lib/options";
 import { reportVariant } from "@/lib/report-variant";
+import labels from "@/lib/labels";
 
 type ReportType = string;
 
@@ -45,10 +46,12 @@ interface StandardQuestion {
 
 // Per-type explanatory blurbs. Keyed by report-type value; unknown/added types
 // fall back to a generic line. Titles come from the editable option labels.
-const TYPE_BLURBS: Record<string, string> = {
-  annual: "Seed each project's first annual report. Later annual reports copy the previous report.",
-  final: "Added to every final report, for all projects.",
-};
+function typeBlurbs(): Record<string, string> {
+  return {
+    annual: labels.adminPagesSurveyQuestions.blurbAnnual,
+    final: labels.adminPagesSurveyQuestions.blurbFinal,
+  };
+}
 
 // Shared callback props for row actions.
 interface ItemCallbacks {
@@ -88,16 +91,16 @@ function QuestionRow({
               value={editQuestion}
               onChange={(e) => setEditQuestion(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Escape") onEditCancel(); }}
-              placeholder="Survey question"
+              placeholder={labels.adminPagesSurveyQuestions.questionPlaceholder}
               className="min-h-[70px] resize-y text-sm"
               autoFocus
             />
             <div className="flex items-center gap-2">
               <Button size="sm" onClick={onEditSave} disabled={savingEdit || !editQuestion.trim()}>
-                {savingEdit ? <Loader2 className="size-4 animate-spin" /> : <><Check className="size-4 mr-1" />Save</>}
+                {savingEdit ? <Loader2 className="size-4 animate-spin" /> : <><Check className="size-4 mr-1" />{labels.adminPagesSurveyQuestions.save}</>}
               </Button>
               <Button size="sm" variant="outline" onClick={onEditCancel}>
-                <X className="size-4 mr-1" />Cancel
+                <X className="size-4 mr-1" />{labels.common.cancel}
               </Button>
             </div>
           </div>
@@ -236,7 +239,7 @@ function CategoryGroup({
 function EmptyDropTarget() {
   return (
     <div className="h-8 flex items-center px-5">
-      <span className="text-xs text-muted-foreground italic">Drop here</span>
+      <span className="text-xs text-muted-foreground italic">{labels.adminPagesSurveyQuestions.dropHere}</span>
     </div>
   );
 }
@@ -300,10 +303,10 @@ export default function SurveyQuestionsPage() {
     setError(null);
     try {
       const res = await fetch("/api/standard-surveys");
-      if (!res.ok) throw new Error("Failed to load standard survey questions");
+      if (!res.ok) throw new Error(labels.adminPagesSurveyQuestions.loadFailed);
       setQuestions(await res.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesSurveyQuestions.unknownError);
     } finally {
       setLoading(false);
     }
@@ -322,12 +325,12 @@ export default function SurveyQuestionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ report_type: reportType, question }),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to add question"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || labels.adminPagesSurveyQuestions.addFailed); }
       const created: StandardQuestion = await res.json();
       setQuestions((prev) => [...prev, created]);
       setDrafts((prev) => ({ ...prev, [reportType]: "" }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesSurveyQuestions.unknownError);
     } finally {
       setAdding(null);
     }
@@ -351,22 +354,22 @@ export default function SurveyQuestionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: editId, question }),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to update question"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || labels.adminPagesSurveyQuestions.updateFailed); }
       const updated: StandardQuestion = await res.json();
       setQuestions((prev) => prev.map((q) => q.id === updated.id ? updated : q));
       setEditId(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesSurveyQuestions.unknownError);
     } finally {
       setSavingEdit(false);
     }
   }
 
   async function handleDelete(q: StandardQuestion) {
-    if (!await confirm({ message: `Remove this question from all ${q.report_type} reports going forward? Existing reports keep their copy.` })) return;
+    if (!await confirm({ message: labels.adminPagesSurveyQuestions.deleteConfirm.replace("{type}", q.report_type) })) return;
     setError(null);
     const res = await fetch(`/api/standard-surveys?id=${q.id}`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to delete question"); return; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || labels.adminPagesSurveyQuestions.deleteFailed); return; }
     setQuestions((prev) => prev.filter((x) => x.id !== q.id));
   }
 
@@ -533,7 +536,7 @@ export default function SurveyQuestionsPage() {
       .then(async (res) => {
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || "Failed to reorder questions");
+          throw new Error(err.error || labels.adminPagesSurveyQuestions.reorderFailed);
         }
         const updated: StandardQuestion[] = await res.json();
         setQuestions((prev) => [
@@ -543,17 +546,19 @@ export default function SurveyQuestionsPage() {
       })
       .catch((e) => {
         setQuestions(previousQuestions);
-        setError(e instanceof Error ? e.message : "Unknown error");
+        setError(e instanceof Error ? e.message : labels.adminPagesSurveyQuestions.unknownError);
       });
   }
 
+  const sq = labels.adminPagesSurveyQuestions;
+  const blurbs = typeBlurbs();
   const activeQuestion = activeId != null ? questions.find((q) => q.id === activeId) : null;
 
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title="Standard Survey Questions"
-        description="Questions used to seed new reports of each type, across all projects"
+        title={sq.title}
+        description={sq.description}
       />
 
       <div className="flex-1 overflow-auto px-8 py-6">
@@ -565,7 +570,7 @@ export default function SurveyQuestionsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {types.map((t) => {
               const list = questions.filter((q) => q.report_type === t.value);
-              const blurb = TYPE_BLURBS[t.value] ?? `Standard questions added to every ${t.label.toLowerCase()} report, for all projects.`;
+              const blurb = blurbs[t.value] ?? sq.blurbDefault.replace("{type}", t.label.toLowerCase());
 
               // Build per-category slices for this report type.
               const byCategory = new Map<string | null, StandardQuestion[]>();
@@ -592,7 +597,7 @@ export default function SurveyQuestionsPage() {
               const uncatItems = byCategory.get(null) ?? [];
               groups.push({
                 containerId: `${t.value}::__uncategorised__`,
-                label: "Uncategorised",
+                label: sq.uncategorised,
                 items: uncatItems,
                 offset,
               });
@@ -607,7 +612,7 @@ export default function SurveyQuestionsPage() {
                   {list.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-8 text-muted-foreground">
                       <ListChecks className="size-7 opacity-30" />
-                      <p className="text-sm">No standard questions yet.</p>
+                      <p className="text-sm">{sq.empty}</p>
                     </div>
                   ) : (
                   <DndContext
@@ -660,7 +665,7 @@ export default function SurveyQuestionsPage() {
 
                   <div className="border-t px-5 py-3 flex gap-2 mt-auto">
                     <Input
-                      placeholder="Add a standard question."
+                      placeholder={sq.addPlaceholder}
                       value={drafts[t.value] ?? ""}
                       onChange={(e) => setDrafts((prev) => ({ ...prev, [t.value]: e.target.value }))}
                       onKeyDown={(e) => { if (e.key === "Enter") handleAdd(t.value); }}
@@ -672,7 +677,7 @@ export default function SurveyQuestionsPage() {
                       size="sm"
                       className="shrink-0"
                     >
-                      {adding === t.value ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4 mr-1" />Add</>}
+                      {adding === t.value ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4 mr-1" />{sq.add}</>}
                     </Button>
                   </div>
                 </section>

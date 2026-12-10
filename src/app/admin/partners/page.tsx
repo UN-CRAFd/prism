@@ -20,6 +20,7 @@ import {
 } from "@/components/admin/shared";
 import { projectSlug, shortName as displayShortName, LINK_CLASS, cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
+import labels from "@/lib/labels";
 
 // -- Types ------------------------------------------------------------------
 
@@ -35,8 +36,6 @@ interface Partner {
   locked?: boolean;
 }
 
-const LOCKED_HINT =
-  "Locked after 5 wrong passwords. Edit the partner, click \"Reset password\", then send them the setup link.";
 
 // A project tag that wraps inside its card/cell (max two lines, then "…"); the full title is the tooltip.
 function ProjectTag({ title, label, onOpen }: { title: string; label: string; onOpen: () => void }) {
@@ -55,11 +54,11 @@ function ProjectTag({ title, label, onOpen }: { title: string; label: string; on
 
 function LockedBadge() {
   return (
-    <Hint label={LOCKED_HINT}>
+    <Hint label={labels.adminPagesPartners.lockedHint}>
       <span
         className="inline-flex items-center rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-xs font-semibold text-red-700"
       >
-        Locked
+        {labels.adminPagesPartners.locked}
       </span>
     </Hint>
   );
@@ -166,10 +165,10 @@ export default function PartnersPage() {
     setError(null);
     try {
       const res = await fetch("/api/partners");
-      if (!res.ok) throw new Error("Failed to fetch partners");
+      if (!res.ok) throw new Error(labels.adminPagesPartners.fetchFailed);
       setPartners(await res.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesPartners.unknownError);
     } finally {
       setLoading(false);
     }
@@ -226,21 +225,21 @@ export default function PartnersPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to create link");
+        throw new Error(data.error || labels.adminPagesPartners.createLinkFailed);
       }
       const { token } = await res.json();
       const link = `${window.location.origin}/m/${token}`;
       await navigator.clipboard.writeText(link);
       setShareDialog({ link, error: null });
     } catch (e) {
-      setShareDialog({ link: "", error: e instanceof Error ? e.message : "Failed to create setup link" });
+      setShareDialog({ link: "", error: e instanceof Error ? e.message : labels.adminPagesPartners.createSetupLinkFailed });
     }
   }
 
   async function handleSubmit() {
-    if (!shortName.trim() || !longName.trim()) { setFormError("Short name and long name are required"); return; }
-    if (mail.trim() && !isValidEmail(mail)) { setFormError("Please enter a valid email address"); return; }
-    if (website.trim() && !isValidWebsite(website)) { setFormError("Please enter a valid website URL"); return; }
+    if (!shortName.trim() || !longName.trim()) { setFormError(labels.adminPagesPartners.namesRequired); return; }
+    if (mail.trim() && !isValidEmail(mail)) { setFormError(labels.adminPagesPartners.invalidEmail); return; }
+    if (website.trim() && !isValidWebsite(website)) { setFormError(labels.adminPagesPartners.invalidWebsite); return; }
     setSaving(true); setFormError(null);
     const isNew = !editId;
     try {
@@ -254,7 +253,7 @@ export default function PartnersPage() {
         editId ? `/api/partners/${editId}` : "/api/partners",
         { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       );
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to save"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || labels.adminPagesPartners.saveFailed); }
       const created = await res.json();
       resetForm(); load();
       if (isNew && created?.id) {
@@ -270,7 +269,7 @@ export default function PartnersPage() {
           }
         } catch { /* setup link is optional; don't block */ }
       }
-    } catch (e) { setFormError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : labels.adminPagesPartners.unknownError); }
     finally { setSaving(false); }
   }
 
@@ -280,7 +279,7 @@ export default function PartnersPage() {
 
   function handleDelete(id: number) {
     const p = partners.find((x) => x.id === id);
-    setPendingDelete({ id, name: p?.long_name || p?.short_name || "this partner" });
+    setPendingDelete({ id, name: p?.long_name || p?.short_name || labels.adminPagesPartners.thisPartner });
   }
 
   async function applyDelete({ actorName, reason }: { actorName: string; reason: string }) {
@@ -292,16 +291,16 @@ export default function PartnersPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actor_name: actorName, reason: reason || null }),
     });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to delete"); return; }
+    if (!res.ok) { const err = await res.json(); alert(err.error || labels.adminPagesPartners.deleteFailed); return; }
     load();
   }
 
   async function handleResetPassword(id: number) {
     if (!await confirm({
-      title: "Reset this partner's password?",
-      message: "The partner will set a new password using a new setup link. You can copy the setup link from this page. If the account was locked after too many wrong passwords, this also unlocks it. Anyone already signed in stays signed in until their session ends.",
+      title: labels.adminPagesPartners.resetConfirmTitle,
+      message: labels.adminPagesPartners.resetConfirmMessage,
       variant: "destructive",
-      confirmLabel: "Reset",
+      confirmLabel: labels.adminPagesPartners.resetConfirmButton,
     })) return;
     const res = await fetch(`/api/partners/${id}`, {
       method: "PUT",
@@ -310,42 +309,42 @@ export default function PartnersPage() {
     });
     if (!res.ok) {
       const err = await res.json();
-      setFormError(err.error || "Failed to reset password");
+      setFormError(err.error || labels.adminPagesPartners.resetFailed);
       return;
     }
     resetForm();
     load();
     await confirm({
-      title: "Password reset",
-      message: "Copy the setup link from this page and send it to the partner so they can set a new password. Anyone already signed in stays signed in until their session ends.",
+      title: labels.adminPagesPartners.resetDoneTitle,
+      message: labels.adminPagesPartners.resetDoneMessage,
       acknowledgement: true,
     });
   }
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Partners" description="Manage partner organizations">
+      <PageHeader title={labels.adminPagesPartners.title} description={labels.adminPagesPartners.description}>
         <ViewToggle view={view} onChange={setView} />
         {!showForm && (
           <Button size="sm" onClick={() => { resetForm(); setShowForm(true); }}>
-            <Plus className="size-3.5" /> Add partner
+            <Plus className="size-3.5" /> {labels.adminPagesPartners.addPartner}
           </Button>
         )}
       </PageHeader>
 
       <FilterBar>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search partners by name, email, or project." />
+        <SearchInput value={search} onChange={setSearch} placeholder={labels.adminPagesPartners.searchPlaceholder} />
         <SortSelect
           value={sortKey}
           dir={sortDir}
           onChange={setSortKey}
           onDirChange={setSortDir}
           options={[
-            { value: "long_name", label: "Name" },
-            { value: "short_name", label: "Short name" },
-            { value: "mail_account", label: "Email" },
-            { value: "projects", label: "Projects" },
-            { value: "created_at", label: "Date added" },
+            { value: "long_name", label: labels.adminPagesPartners.sort.name },
+            { value: "short_name", label: labels.adminPagesPartners.sort.shortName },
+            { value: "mail_account", label: labels.adminPagesPartners.sort.email },
+            { value: "projects", label: labels.adminPagesPartners.sort.projects },
+            { value: "created_at", label: labels.adminPagesPartners.sort.dateAdded },
           ]}
         />
       </FilterBar>
@@ -355,7 +354,7 @@ export default function PartnersPage() {
 
         {showForm && (
           <FormShell
-            title={editId ? "Edit partner" : "New partner"}
+            title={editId ? labels.adminPagesPartners.editPartner : labels.adminPagesPartners.newPartner}
             onClose={resetForm}
             error={formError}
             saving={saving}
@@ -364,24 +363,24 @@ export default function PartnersPage() {
             onSubmit={handleSubmit}
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Field label="Short name" required hint="Also used as the partner's login username.">
-                <Input value={shortName} onChange={(e) => setShortName(e.target.value.replace(/\s/g, ""))} placeholder="Acronym" />
+              <Field label={labels.adminPagesPartners.form.shortName} required hint={labels.adminPagesPartners.form.shortNameHint}>
+                <Input value={shortName} onChange={(e) => setShortName(e.target.value.replace(/\s/g, ""))} placeholder={labels.adminPagesPartners.form.shortNamePlaceholder} />
               </Field>
-              <Field label="Long name" required>
-                <Input value={longName} onChange={(e) => setLongName(e.target.value)} placeholder="Full organization name" />
+              <Field label={labels.adminPagesPartners.form.longName} required>
+                <Input value={longName} onChange={(e) => setLongName(e.target.value)} placeholder={labels.adminPagesPartners.form.longNamePlaceholder} />
               </Field>
-              <Field label="Website">
+              <Field label={labels.adminPagesPartners.form.website}>
                 <ValidatedField value={website} validate={isValidWebsite}>
-                  <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="Provide link." className="pr-9" />
+                  <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder={labels.common.placeholders.url} className="pr-9" />
                 </ValidatedField>
               </Field>
-              <Field label="Email account">
+              <Field label={labels.adminPagesPartners.form.email}>
                 <ValidatedField value={mail} validate={isValidEmail}>
-                  <Input value={mail} onChange={(e) => setMail(e.target.value)} placeholder="name@example.org" type="email" autoComplete="off" className="pr-9" />
+                  <Input value={mail} onChange={(e) => setMail(e.target.value)} placeholder={labels.adminPagesPartners.form.emailPlaceholder} type="email" autoComplete="off" className="pr-9" />
                 </ValidatedField>
               </Field>
               {editId && (
-                <Field label="Password">
+                <Field label={labels.adminPagesPartners.form.password}>
                   <Button
                     type="button"
                     variant="outline"
@@ -389,7 +388,7 @@ export default function PartnersPage() {
                     className="w-full"
                     onClick={() => handleResetPassword(editId)}
                   >
-                    Reset password
+                    {labels.adminPagesPartners.form.resetPassword}
                   </Button>
                 </Field>
               )}
@@ -402,22 +401,22 @@ export default function PartnersPage() {
         ) : partners.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Building2 className="size-8 opacity-30" />
-            <p className="text-sm">No partners yet.</p>
+            <p className="text-sm">{labels.adminPagesPartners.emptyNone}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Building2 className="size-8 opacity-30" />
-            <p className="text-sm">No partners match your search.</p>
+            <p className="text-sm">{labels.adminPagesPartners.emptySearch}</p>
           </div>
         ) : view === "list" ? (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Short</TableHead>
-                <TableHead>Long name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Website</TableHead>
-                <TableHead>Projects</TableHead>
+                <TableHead>{labels.adminPagesPartners.columns.short}</TableHead>
+                <TableHead>{labels.adminPagesPartners.columns.longName}</TableHead>
+                <TableHead>{labels.adminPagesPartners.columns.email}</TableHead>
+                <TableHead>{labels.adminPagesPartners.columns.website}</TableHead>
+                <TableHead>{labels.adminPagesPartners.columns.projects}</TableHead>
                 <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
@@ -441,7 +440,7 @@ export default function PartnersPage() {
                       ? <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
                           className={cn("inline-flex items-center gap-1 text-xs", LINK_CLASS)}>
-                          Link <ExternalLink className="size-3" />
+                          {labels.adminPagesPartners.link} <ExternalLink className="size-3" />
                         </a>
                       : <Dash />}
                   </TableCell>
@@ -456,7 +455,7 @@ export default function PartnersPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Hint label="Preview as partner">
+                      <Hint label={labels.adminPagesPartners.previewAsPartner}>
                         <button aria-label="Preview as partner"
                           type="button"
                           onClick={(e) => { e.stopPropagation(); router.push(`/admin/partners/${p.id}/preview`); }}
@@ -465,7 +464,7 @@ export default function PartnersPage() {
                           <Eye className="size-4" />
                         </button>
                       </Hint>
-                      <Hint label="Copy setup link">
+                      <Hint label={labels.adminPagesPartners.copySetupLink}>
                         <button aria-label="Copy setup link"
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleCopySetupLink(p.id); }}
@@ -497,7 +496,7 @@ export default function PartnersPage() {
                       {p.locked && <div className="mt-1"><LockedBadge /></div>}
                     </div>
                     <div className="flex items-center gap-1">
-                      <Hint label="Preview as partner">
+                      <Hint label={labels.adminPagesPartners.previewAsPartner}>
                         <button aria-label="Preview as partner"
                           type="button"
                           onClick={(e) => { e.stopPropagation(); router.push(`/admin/partners/${p.id}/preview`); }}
@@ -506,7 +505,7 @@ export default function PartnersPage() {
                           <Eye className="size-4" />
                         </button>
                       </Hint>
-                      <Hint label="Copy setup link">
+                      <Hint label={labels.adminPagesPartners.copySetupLink}>
                         <button aria-label="Copy setup link"
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleCopySetupLink(p.id); }}
@@ -524,7 +523,7 @@ export default function PartnersPage() {
                           onClick={(e) => e.stopPropagation()}
                         className={cn("inline-flex items-center gap-1.5 w-fit", LINK_CLASS)}>
                         <ExternalLink className="size-3" />
-                        Website
+                        {labels.adminPagesPartners.website}
                       </a>
                     )}
                   </div>
@@ -557,9 +556,9 @@ export default function PartnersPage() {
           className="relative z-10 w-full max-w-sm mx-4 rounded-xl border border-border bg-card shadow-2xl p-6 space-y-4"
           onClick={(e) => e.stopPropagation()}
         >
-          <p className="text-sm font-semibold">Setup link ready</p>
+          <p className="text-sm font-semibold">{labels.adminPagesPartners.setupLinkTitle}</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Send this link to the partner so they can set their password. It expires in 7 days.
+            {labels.adminPagesPartners.setupLinkBody}
           </p>
           <input
             readOnly
@@ -573,12 +572,12 @@ export default function PartnersPage() {
     )}
       <StatusChangeDialog
         open={pendingDelete !== null}
-        title={`Delete partner "${pendingDelete?.name ?? ""}"?`}
-        confirmLabel="Delete"
+        title={labels.adminPagesPartners.deleteTitle.replace("{name}", pendingDelete?.name ?? "")}
+        confirmLabel={labels.adminPagesPartners.deleteButton}
         destructive
         deleteItemType="partner"
         requireName
-        reasonPlaceholder="Why is this being deleted? (optional)"
+        reasonPlaceholder={labels.adminPagesPartners.deleteReasonPlaceholder}
         fromStatus={"Partner"}
         toStatus="Deleted"
         onCancel={() => setPendingDelete(null)}
@@ -600,9 +599,9 @@ function SetupLinkCopyButton({ link, onClose }: { link: string; onClose: () => v
     <div className="flex justify-end gap-2 pt-1">
       <Button variant="outline" size="sm" onClick={copy} className="gap-1.5">
         {justCopied ? <Check className="size-3" /> : <Copy className="size-3" />}
-        {justCopied ? "Copied" : "Copy"}
+        {justCopied ? labels.adminPagesPartners.copied : labels.adminPagesPartners.copy}
       </Button>
-      <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
+      <Button variant="outline" size="sm" onClick={onClose}>{labels.adminPagesPartners.close}</Button>
     </div>
   );
 }

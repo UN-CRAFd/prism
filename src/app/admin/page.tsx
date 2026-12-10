@@ -17,6 +17,7 @@ import { documentPath, firstUnlockedSection } from "@/lib/project-updates";
 import { useReportCompletion } from "@/components/admin/report-components";
 import { cn, formatDate, formatGreetingDate, projectSlug, shortName, timeAgo } from "@/lib/utils";
 import type { Report } from "@/lib/types";
+import labels from "@/lib/labels";
 
 // Admin-scoped comment (the home page only needs the partner-addressed ones, plus a count of open ones).
 interface AdminComment {
@@ -85,10 +86,10 @@ const RECENT_DAYS = 7;
 // One status pill for every queue row: Open · NN% / Under Review / the plain status label.
 function statusPill(status: string, pct: number): QueueRow["pill"] {
   if (isPartnerEditable(status)) {
-    return { label: `Open · ${pct}%`, className: `${PILL_BASE} bg-crafd-grey-100 text-crafd-grey-800` };
+    return { label: labels.adminPagesHome.pillOpen.replace("{pct}", String(pct)), className: `${PILL_BASE} bg-crafd-grey-100 text-crafd-grey-800` };
   }
   if (status === "Under Review") {
-    return { label: "Under Review", className: `${PILL_BASE} bg-crafd-yellow-200 text-black` };
+    return { label: labels.adminPagesHome.pillUnderReview, className: `${PILL_BASE} bg-crafd-yellow-200 text-black` };
   }
   return { label: reportStatusLabel(status as Report["status"]), className: `${PILL_BASE} border border-crafd-grey-400 bg-white text-crafd-grey-800` };
 }
@@ -107,9 +108,10 @@ function parseDue(date: string): Date {
 }
 
 function documentLabel(r: Report): string {
-  if (r.data_type === "prodoc") return "Project Document";
-  if (r.data_type === "update") return `Project Update ${r.year}`;
-  return `${r.report_type === "final" ? "Final" : "Annual"} Report ${r.year}`;
+  const L = labels.adminPagesHome;
+  if (r.data_type === "prodoc") return L.documentProjectDocument;
+  if (r.data_type === "update") return L.documentProjectUpdate.replace("{year}", String(r.year));
+  return (r.report_type === "final" ? L.documentFinalReport : L.documentAnnualReport).replace("{year}", String(r.year));
 }
 
 function documentHref(r: Report): string {
@@ -168,7 +170,7 @@ export default function AdminHomePage() {
   const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
   const [orgSuggestionCount, setOrgSuggestionCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [greeting, setGreeting] = useState("Good day");
+  const [greeting, setGreeting] = useState<"day" | "morning" | "afternoon" | "evening">("day");
   const [today, setToday] = useState<Date | null>(null);
   // Organisation filter and sort live in the URL (?org=A&org=B&sort=newest) so a refresh keeps them.
   const pathname = usePathname();
@@ -196,7 +198,7 @@ export default function AdminHomePage() {
     const now = new Date();
     setToday(now);
     const hour = now.getHours();
-    setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
+    setGreeting(hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening");
 
     async function load() {
       try {
@@ -260,7 +262,7 @@ export default function AdminHomePage() {
             href: documentHref(r),
             title: `${r.project_title} — ${documentLabel(r)}`,
             partner: shortName(r.partner_short_name),
-            meta: r.submitted_at ?? r.under_review_at ? "" : `Last edited ${today ? timeAgo(when) : ""}`.trim(),
+            meta: r.submitted_at ?? r.under_review_at ? "" : labels.adminPagesHome.lastEdited.replace("{time}", today ? timeAgo(when) : "").trim(),
             submittedAt: r.submitted_at ?? r.under_review_at ?? undefined,
             pill: statusPill(r.status, 0),
             action: "Review",
@@ -280,10 +282,10 @@ export default function AdminHomePage() {
               c.data_type === "prodoc"
                 ? `/admin/prodoc-editor/${slug}/${c.section}`
                 : `/admin/report-editor/${slug}/${c.year}/${editorTabFor(c.section)}`,
-            title: `Comment addressed — ${c.section}`,
+            title: labels.adminPagesHome.commentAddressedTitle.replace("{section}", c.section),
             partner: shortName(c.partner_short_name),
             meta: `${c.project_short_name ?? c.project_title} · ${c.year}`,
-            pill: { label: "Addressed", className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
+            pill: { label: labels.adminPagesHome.pillAddressed, className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
             action: "Review" as const,
             dot: "bg-crafd-yellow",
           } satisfies QueueRow,
@@ -331,7 +333,10 @@ export default function AdminHomePage() {
       href: documentHref(r),
       title: `${r.project_title} — ${documentLabel(r)}`,
       partner: shortName(r.partner_short_name),
-      meta: [overdue ? `Overdue since ${dueText}` : `Due ${dueText}`, r.last_edited ? `Edited ${timeAgo(r.last_edited)}` : ""]
+      meta: [
+        overdue ? labels.adminPagesHome.overdueSince.replace("{date}", dueText) : labels.adminPagesHome.due.replace("{date}", dueText),
+        r.last_edited ? labels.adminPagesHome.edited.replace("{time}", timeAgo(r.last_edited)) : "",
+      ]
         .filter(Boolean)
         .join(" · "),
       overdue,
@@ -349,7 +354,7 @@ export default function AdminHomePage() {
         href: documentHref(r),
         title: `${r.project_title} — ${documentLabel(r)}`,
         partner: shortName(r.partner_short_name),
-        meta: `Edited ${today ? timeAgo(r.last_edited as string) : ""}`.trim(),
+        meta: labels.adminPagesHome.edited.replace("{time}", today ? timeAgo(r.last_edited as string) : "").trim(),
         pill: statusPill(r.status, completion[r.id] ?? 0),
         action: "Open",
         dot: "bg-crafd-grey-400",
@@ -361,18 +366,18 @@ export default function AdminHomePage() {
   const plainText = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   const feedbackRows: QueueRow[] = feedback.map((f) => {
     const answer = ([
-      ["What worked well?", f.what_was_easy],
-      ["What was difficult or unclear?", f.what_was_hard],
-      ["What would you improve?", f.suggestions],
+      [labels.adminPagesHome.feedbackQuestions.easy, f.what_was_easy],
+      [labels.adminPagesHome.feedbackQuestions.hard, f.what_was_hard],
+      [labels.adminPagesHome.feedbackQuestions.suggestions, f.suggestions],
     ] as const).find(([, v]) => v && v.trim());
     const doc =
       f.report_id == null || !f.report_data_type
-        ? "General feedback"
+        ? labels.adminPagesHome.generalFeedback
         : `${documentLabel({ data_type: f.report_data_type, report_type: f.report_type, year: f.report_year } as Report)}${f.project_title ? ` – ${f.project_title}` : ""}`;
     return {
       key: `feedback-${f.id}`,
       href: "/admin/partner-feedback?filter=new",
-      title: f.partner_long_name || shortName(f.partner_short_name) || "Partner",
+      title: f.partner_long_name || shortName(f.partner_short_name) || labels.adminPagesHome.partnerFallback,
       partner: shortName(f.partner_short_name),
       meta: `${doc}${today ? ` · ${timeAgo(f.created_at)}` : ""}`,
       preview: answer ? `${answer[0]} ${plainText(answer[1] as string)}` : undefined,
@@ -408,10 +413,10 @@ export default function AdminHomePage() {
       ? [{
           key: "org-suggestions",
           href: "/admin/settings?tab=general&open=implementingOrganizations",
-          title: `Review new partner organizations (${orgSuggestionCount})`,
+          title: labels.adminPagesHome.reviewOrgsTitle.replace("{count}", String(orgSuggestionCount)),
           partner: "",
-          meta: "Settings › General › Implementing organizations",
-          pill: { label: `${orgSuggestionCount} new`, className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
+          meta: labels.adminPagesHome.reviewOrgsMeta,
+          pill: { label: labels.adminPagesHome.pillNew.replace("{count}", String(orgSuggestionCount)), className: `${PILL_BASE} bg-crafd-yellow-200 text-black` },
           action: "Review",
           dot: "bg-crafd-yellow",
         }]
@@ -430,16 +435,16 @@ export default function AdminHomePage() {
     return [...dated, ...undated];
   })();
   const groups = [
-    { id: "review" as const, title: "Awaiting your review", rows: sortedReview.filter(inOrg) },
-    { id: "due" as const, title: "Due soon · with partner", rows: dueRows.filter(inOrg) },
+    { id: "review" as const, title: labels.adminPagesHome.groups.awaitingReview, rows: sortedReview.filter(inOrg) },
+    { id: "due" as const, title: labels.adminPagesHome.groups.dueSoon, rows: dueRows.filter(inOrg) },
   ].filter((g) => !filter || g.id === filter);
   // The pill filters show one group only, so Recent edits is hidden while one is active.
   const visibleActivity = filter ? [] : activityRows.filter(inOrg);
   // Shown after Recent edits in the normal view, or alone when their pill is active.
   const extraGroups = [
-    { id: "feedback" as const, title: "New partner feedback", rows: feedbackRows.filter(inOrg) },
-    { id: "comments" as const, title: "Open comments", rows: openCommentRows.filter(inOrg) },
-    { id: "organizations" as const, title: "New organization names", rows: orgSuggestionRows },
+    { id: "feedback" as const, title: labels.adminPagesHome.groups.newFeedback, rows: feedbackRows.filter(inOrg) },
+    { id: "comments" as const, title: labels.adminPagesHome.groups.openComments, rows: openCommentRows.filter(inOrg) },
+    { id: "organizations" as const, title: labels.adminPagesHome.groups.newOrganizationNames, rows: orgSuggestionRows },
   ].filter((g) => !filter || g.id === filter);
   const allEmpty =
     groups.every((g) => g.rows.length === 0) && visibleActivity.length === 0 && extraGroups.every((g) => g.rows.length === 0);
@@ -451,18 +456,18 @@ export default function AdminHomePage() {
   const attention = toReview + dueSoon + (newFeedback > 0 ? 1 : 0) + (orgSuggestionCount > 0 ? 1 : 0);
 
   const pills: { label: string; value: number; red?: boolean; filter: "review" | "due" | "feedback" | "comments" | "organizations" }[] = [
-    { label: "To review", value: toReview, filter: "review" },
-    { label: "Due or overdue", value: dueSoon, red: dueRows.some((r) => r.overdue), filter: "due" },
-    { label: "New partner feedback", value: newFeedback, filter: "feedback" },
-    { label: "Open comments", value: openComments, filter: "comments" },
-    { label: "New organization names", value: orgSuggestionCount, filter: "organizations" },
+    { label: labels.adminPagesHome.pills.toReview, value: toReview, filter: "review" },
+    { label: labels.adminPagesHome.pills.dueOrOverdue, value: dueSoon, red: dueRows.some((r) => r.overdue), filter: "due" },
+    { label: labels.adminPagesHome.pills.newFeedback, value: newFeedback, filter: "feedback" },
+    { label: labels.adminPagesHome.pills.openComments, value: openComments, filter: "comments" },
+    { label: labels.adminPagesHome.pills.newOrganizationNames, value: orgSuggestionCount, filter: "organizations" },
   ];
 
   const portfolio = [
-    { label: "Partners", value: counts?.partners, href: "/admin/partners", icon: Building2 },
-    { label: "Projects", value: counts?.projects, href: "/admin/projects", icon: FolderKanban },
-    { label: "Project Reports", value: counts?.reports, href: "/admin/reports", icon: ClipboardList },
-    { label: "Project Updates", value: counts?.updates, href: "/admin/project-updates", icon: FilePen },
+    { label: labels.adminPagesHome.portfolio.partners, value: counts?.partners, href: "/admin/partners", icon: Building2 },
+    { label: labels.adminPagesHome.portfolio.projects, value: counts?.projects, href: "/admin/projects", icon: FolderKanban },
+    { label: labels.adminPagesHome.portfolio.projectReports, value: counts?.reports, href: "/admin/reports", icon: ClipboardList },
+    { label: labels.adminPagesHome.portfolio.projectUpdates, value: counts?.updates, href: "/admin/project-updates", icon: FilePen },
   ];
 
   function renderRow(r: QueueRow) {
@@ -500,7 +505,7 @@ export default function AdminHomePage() {
           )}
         </div>
         {r.submittedAt && (
-          <span className="text-xs text-crafd-grey-600 shrink-0 hidden sm:inline">Submitted {formatSubmitted(r.submittedAt)}</span>
+          <span className="text-xs text-crafd-grey-600 shrink-0 hidden sm:inline">{labels.adminPagesHome.submitted.replace("{date}", formatSubmitted(r.submittedAt))}</span>
         )}
         {r.pill && <span className={`${r.pill.className} hidden sm:inline-flex`}>{r.pill.label}</span>}
         <Button
@@ -512,7 +517,7 @@ export default function AdminHomePage() {
             router.push(r.href);
           }}
         >
-          {r.action}
+          {labels.adminPagesHome.actions[r.action]}
         </Button>
       </div>
     );
@@ -523,14 +528,20 @@ export default function AdminHomePage() {
   return (
     <div className="min-h-full bg-white">
       <PageHeader
-        title={today ? `${greeting}, ${user?.name ?? "Admin"}` : "Good day, Admin"}
+        title={
+          today
+            ? labels.adminPagesHome.greeting
+                .replace("{greeting}", labels.adminPagesHome.greetings[greeting])
+                .replace("{name}", user?.name ?? labels.adminPagesHome.adminFallbackName)
+            : labels.adminPagesHome.greetingFallback
+        }
         description={
           (today ? formatGreetingDate(today) : "") +
           (today && !loading
             ? ` · ${
                 attention === 0
-                  ? "Nothing needs your attention right now"
-                  : `${attention} ${attention === 1 ? "item needs" : "items need"} your attention`
+                  ? labels.adminPagesHome.nothingNeedsAttention
+                  : (attention === 1 ? labels.adminPagesHome.attentionOne : labels.adminPagesHome.attentionOther).replace("{count}", String(attention))
               }`
             : "")
         }
@@ -539,7 +550,7 @@ export default function AdminHomePage() {
         {/* Portfolio */}
         <section>
           <div className="flex items-center min-h-8 mb-3">
-            <h2 className="text-xl font-semibold">Portfolio</h2>
+            <h2 className="text-xl font-semibold">{labels.adminPagesHome.portfolioHeading}</h2>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {portfolio.map((p) => (
@@ -551,7 +562,7 @@ export default function AdminHomePage() {
         {/* Action queue */}
         <section>
           <div className="flex items-center justify-between gap-4 mb-3">
-            <h2 className="text-xl font-semibold">Action queue</h2>
+            <h2 className="text-xl font-semibold">{labels.adminPagesHome.actionQueueHeading}</h2>
             <QueueFilterMenu
               orgOptions={orgs}
               orgs={orgSel}
@@ -606,7 +617,7 @@ export default function AdminHomePage() {
                 onClick={() => setFilter(null)}
                 className="inline-flex items-center gap-1 px-2 text-sm text-crafd-grey-800 hover:underline cursor-pointer"
               >
-                <X className="size-3.5" /> Clear filter
+                <X className="size-3.5" /> {labels.adminPagesHome.clearFilter}
               </button>
             )}
           </div>
@@ -624,7 +635,7 @@ export default function AdminHomePage() {
             <div className="rounded-lg border border-crafd-grey-100 overflow-hidden divide-y divide-crafd-grey-100">
               {allEmpty && (
                 <p className="px-4 py-10 text-center text-sm text-crafd-grey-600">
-                  {filter ? "Nothing here right now." : "Nothing in the queue."}
+                  {filter ? labels.adminPagesHome.emptyFiltered : labels.adminPagesHome.emptyQueue}
                 </p>
               )}
               {groups.map(
@@ -638,7 +649,7 @@ export default function AdminHomePage() {
               )}
               {visibleActivity.length > 0 && (
                 <div>
-                  <div className={header}>Recent edits</div>
+                  <div className={header}>{labels.adminPagesHome.recentEdits}</div>
                   <div className="divide-y divide-crafd-grey-100">
                     {visibleActivity.map(renderRow)}
                   </div>

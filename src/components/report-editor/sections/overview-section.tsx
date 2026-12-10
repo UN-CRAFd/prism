@@ -55,7 +55,7 @@ export function OverviewSection({
           <div className="space-y-1">
             {documentName && (
               <p className="font-medium">
-                You are filling out the {documentName}.
+                {labels.overviewFields.fillingOut.replace("{documentName}", documentName)}
               </p>
             )}
             {combinedNote && (
@@ -63,8 +63,8 @@ export function OverviewSection({
                 {combinedNote}{" "}
                 <span className="text-crafd-grey-600">
                   {(updateTypes?.length ?? 0) > 1
-                    ? "Fill it out once — you do not need to submit them separately."
-                    : "Everything needed for it is in this one document."}
+                    ? labels.overviewFields.combinedNoteMany
+                    : labels.overviewFields.combinedNoteOne}
                 </span>
               </p>
             )}
@@ -79,7 +79,7 @@ export function OverviewSection({
         </div>
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs text-muted-foreground">
-            These project details are managed by the CRAF&apos;d Secretariat.
+            {labels.overviewFields.managedNote}
           </p>
           <ItemComments section="overview" itemId={null} />
         </div>
@@ -104,7 +104,7 @@ export function OverviewSection({
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <ReadField label={labels.overviewFields.grantSizeUsd} value={overview.grant_size_usd != null ? formatUsd(overview.grant_size_usd) : null} />
           <ReadField label={labels.overviewFields.startDate} value={overview.project_start_date ? formatDate(overview.project_start_date) : null} />
-          <ReadField label={labels.overviewFields.durationMonths} value={overview.project_duration_months ? `${overview.project_duration_months} months` : null} />
+          <ReadField label={labels.overviewFields.durationMonths} value={overview.project_duration_months ? labels.overviewFields.durationValue.replace("{months}", String(overview.project_duration_months)) : null} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

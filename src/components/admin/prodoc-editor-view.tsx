@@ -50,9 +50,10 @@ import { ReviewSubmitPage } from "@/components/review-submit-page";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
 function viewOnlyText(status: string | null | undefined, noun: string): string {
-  if (status === "Under Review") return `This ${noun} is with the CRAF'd Secretariat for review and is view-only.`;
-  if (status === "Closed" || status === "Approved") return `This ${noun} has been approved and is view-only.`;
-  return `This ${noun} is view-only.`;
+  const v = labels.prodocEditor.viewOnly;
+  if (status === "Under Review") return v.underReview.replace("{noun}", noun);
+  if (status === "Closed" || status === "Approved") return v.approved.replace("{noun}", noun);
+  return v.other.replace("{noun}", noun);
 }
 
 function RiskLevelBadge({ likelihood, impact }: { likelihood: number | null; impact: number | null }) {
@@ -287,7 +288,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           router.replace(`${routeBase}/${toSlug(list[0])}/general`);
         }
       })
-      .catch(() => setError("Failed to load project documents"))
+      .catch(() => setError(labels.prodocEditor.errors.loadDocuments))
       .finally(() => setLoadingDocs(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPartner, user]);
@@ -309,9 +310,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
     setLoadingRisk(true); setError(null);
     try {
       const res = await fetch(`/api/risk?reportId=${prodocId}`);
-      if (!res.ok) throw new Error("Failed to load risks");
+      if (!res.ok) throw new Error(labels.prodocEditor.errors.loadRisks);
       setRisks(await res.json());
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setLoadingRisk(false); }
   }, []);
 
@@ -323,10 +324,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         // Indicators are a shared global vocabulary now — fetch the whole library.
         fetch(`/api/indicators`),
       ]);
-      if (!linesRes.ok || !libRes.ok) throw new Error("Failed to load indicators");
+      if (!linesRes.ok || !libRes.ok) throw new Error(labels.prodocEditor.errors.loadIndicators);
       setIndicatorLines(await linesRes.json());
       setLibrary(await libRes.json());
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setLoadingIndicators(false); }
   }, []);
 
@@ -478,12 +479,12 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             console.error("[prodoc-lock] 403 acquiring lock — verify guardProject receives projects.id", { project_id: projectId });
           }
           setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-          setError("The editing lock could not be checked. Please reload the page.");
+          setError(labels.prodocEditor.errors.lockCheck);
         }
       } catch {
         if (!controller.signal.aborted) {
           setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-          setError("The editing lock could not be checked. Please reload the page.");
+          setError(labels.prodocEditor.errors.lockCheck);
         }
       }
     })();
@@ -514,7 +515,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         const r = await fetch(`/api/prodoc-lock?project_id=${pid}&session_id=${sid}`);
         if (!r.ok) {
           setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-          setError("The editing lock could not be checked. Please reload the page.");
+          setError(labels.prodocEditor.errors.lockCheck);
           return;
         }
         const data = await r.json();
@@ -543,16 +544,16 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               setLockHolder({ name: taken.holder_name ?? "?", role: taken.holder_role ?? "?" });
             } else {
               setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-              setError("The editing lock could not be checked. Please reload the page.");
+              setError(labels.prodocEditor.errors.lockCheck);
             }
           } catch {
             setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-            setError("The editing lock could not be checked. Please reload the page.");
+            setError(labels.prodocEditor.errors.lockCheck);
           }
         }
       } catch {
         setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-        setError("The editing lock could not be checked. Please reload the page.");
+        setError(labels.prodocEditor.errors.lockCheck);
       }
     }
 
@@ -599,11 +600,11 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             setLockHolder({ name: data.holder_name ?? "?", role: data.holder_role ?? "?" });
           } else if (!r.ok) {
             setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-            setError("The editing lock could not be checked. Please reload the page.");
+            setError(labels.prodocEditor.errors.lockCheck);
           }
         } catch {
           setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-          setError("The editing lock could not be checked. Please reload the page.");
+          setError(labels.prodocEditor.errors.lockCheck);
         }
       }
     }, 10_000);
@@ -676,7 +677,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(addBody),
       });
-      if (!res.ok) throw new Error("Failed to add risk");
+      if (!res.ok) throw new Error(labels.prodocEditor.errors.addRisk);
       const created: Risk = await res.json();
       setRisks((prev) => [...prev, created]);
       setShowAddRiskRow(false); setNewRiskName(""); setNewRiskDescription(""); setNewRiskCategory([]); setNewRiskLikelihood(null); setNewRiskImpact(null); setNewRiskApprovedMitigation(""); setNewRiskErrors({ name: false, description: false, likelihood: false, impact: false });
@@ -686,7 +687,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         undo: async () => {
           const liveId = resolveId(riskIdAliasRef.current, riskAnchorId);
           const res = await fetch(`/api/risk?id=${liveId}`, { method: "DELETE" });
-          if (!res.ok) { setError("Failed to undo risk add"); return; }
+          if (!res.ok) { setError(labels.prodocEditor.errors.undoRiskAdd); return; }
           setRisks((prev) => prev.filter((r) => r.id !== liveId));
         },
         redo: async () => {
@@ -694,13 +695,13 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(addBody),
           });
-          if (!res.ok) { setError("Failed to redo risk add"); return; }
+          if (!res.ok) { setError(labels.prodocEditor.errors.redoRiskAdd); return; }
           const recreated: Risk = await res.json();
           riskIdAliasRef.current.set(resolveId(riskIdAliasRef.current, riskAnchorId), recreated.id);
           setRisks((prev) => [...prev, recreated]);
         },
       });
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); handleSaveStateChange("error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); handleSaveStateChange("error"); }
     finally { setAddingRisk(false); }
   }
 
@@ -718,7 +719,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...newValues }),
       });
-      if (!res.ok) throw new Error("Failed to update risk");
+      if (!res.ok) throw new Error(labels.prodocEditor.errors.updateRisk);
       const updated: Risk = await res.json();
       setRisks((prev) => prev.map((r) => r.id === id ? updated : r));
       setEditingRiskId(null);
@@ -730,7 +731,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               method: "PATCH", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ id, ...prevValues }),
             });
-            if (!res.ok) { setError("Failed to undo risk edit"); return; }
+            if (!res.ok) { setError(labels.prodocEditor.errors.undoRiskEdit); return; }
             const reverted: Risk = await res.json();
             setRisks((prev) => prev.map((r) => r.id === id ? reverted : r));
           },
@@ -739,13 +740,13 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               method: "PATCH", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ id, ...newValues }),
             });
-            if (!res.ok) { setError("Failed to redo risk edit"); return; }
+            if (!res.ok) { setError(labels.prodocEditor.errors.redoRiskEdit); return; }
             const reapplied: Risk = await res.json();
             setRisks((prev) => prev.map((r) => r.id === id ? reapplied : r));
           },
         });
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); handleSaveStateChange("error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); handleSaveStateChange("error"); }
   }
 
   async function handleIndicatorEditSave(indicatorId: number) {
@@ -760,7 +761,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...newValues, reportId: Number(selectedProdocId) }),
       });
-      if (!res.ok) throw new Error("Failed to update indicator");
+      if (!res.ok) throw new Error(labels.prodocEditor.errors.updateIndicator);
       const updated = await res.json();
       // A project-specific copy was made (the indicator is shared with another
       // project): the line moves to the copy's id, and the copy joins the library.
@@ -781,7 +782,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               method: "PUT", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...prevValues, reportId: Number(selectedProdocId) }),
             });
-            if (!res.ok) { setError("Failed to undo indicator edit"); return; }
+            if (!res.ok) { setError(labels.prodocEditor.errors.undoIndicatorEdit); return; }
             const reverted = await res.json();
             setIndicatorLines((prev) => prev.map((l) =>
               l.indicator_id === targetId
@@ -794,7 +795,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               method: "PUT", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...newValues, reportId: Number(selectedProdocId) }),
             });
-            if (!res.ok) { setError("Failed to redo indicator edit"); return; }
+            if (!res.ok) { setError(labels.prodocEditor.errors.redoIndicatorEdit); return; }
             const reapplied = await res.json();
             setIndicatorLines((prev) => prev.map((l) =>
               l.indicator_id === targetId
@@ -804,7 +805,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           },
         });
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); handleSaveStateChange("error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); handleSaveStateChange("error"); }
   }
 
   async function handleProdocIndicatorEdit(indicatorId: number, lineId: number, patch: ProdocIndicatorEdit) {
@@ -828,7 +829,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       });
       if (!indicatorRes.ok) {
         const body = await indicatorRes.json().catch(() => null) as { error?: string } | null;
-        throw new Error(body?.error || "Failed to update indicator");
+        throw new Error(body?.error || labels.prodocEditor.errors.updateIndicator);
       }
       const updated = await indicatorRes.json();
       // A project-specific copy was made: the line now points at the new id,
@@ -849,7 +850,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         : line));
       handleSaveStateChange("saved");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to update indicator");
+      setError(e instanceof Error ? e.message : labels.prodocEditor.errors.updateIndicator);
       handleSaveStateChange("error");
       throw e;
     }
@@ -869,12 +870,12 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to update indicator values");
+        throw new Error(errData.error || labels.prodocEditor.errors.updateIndicatorValues);
       }
       setIndicatorLines((prev) => prev.map((line) => line.id === lineId ? { ...line, ...values } : line));
       handleSaveStateChange("saved");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to update indicator values");
+      setError(e instanceof Error ? e.message : labels.prodocEditor.errors.updateIndicatorValues);
       handleSaveStateChange("error");
       throw e;
     }
@@ -882,14 +883,14 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
 
   async function handleRiskDelete(id: number) {
     const risk = risks.find((r) => r.id === id);
-    if (!await confirm({ message: `Delete risk "${risk?.risk_name ?? "this risk"}"?` })) return;
+    if (!await confirm({ message: labels.prodocEditor.deleteRiskConfirm.replace("{name}", risk?.risk_name ?? labels.prodocEditor.deleteRiskFallbackName) })) return;
     handleSaveStateChange("saving");
     setDeletingRiskId(id); setError(null);
     try {
       const capturedRisk = risk!;
       const capturedIndex = risks.findIndex((r) => r.id === id);
       const res = await fetch(`/api/risk?id=${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete risk");
+      if (!res.ok) throw new Error(labels.prodocEditor.errors.deleteRisk);
       setRisks((prev) => prev.filter((r) => r.id !== id));
       handleSaveStateChange("saved");
       const riskKnownId = id;
@@ -899,7 +900,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ reportId: capturedRisk.report_id, risk_name: capturedRisk.risk_name, risk_description: capturedRisk.risk_description ?? null, risk_category: capturedRisk.risk_category ?? [], approved_mitigation: capturedRisk.approved_mitigation ?? null }),
           });
-          if (!cRes.ok) { setError("Failed to restore risk"); return; }
+          if (!cRes.ok) { setError(labels.prodocEditor.errors.restoreRisk); return; }
           const created: Risk = await cRes.json();
           riskIdAliasRef.current.set(resolveId(riskIdAliasRef.current, riskKnownId), created.id);
           if (capturedRisk.likelihood != null || capturedRisk.impact != null) {
@@ -907,7 +908,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               method: "PATCH", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ id: created.id, likelihood: capturedRisk.likelihood, impact: capturedRisk.impact }),
             });
-            if (!pRes.ok) { setError("Failed to restore risk assessment"); return; }
+            if (!pRes.ok) { setError(labels.prodocEditor.errors.restoreRiskAssessment); return; }
             const patched: Risk = await pRes.json();
             setRisks((prev) => { const next = [...prev]; next.splice(capturedIndex, 0, patched); return next; });
           } else {
@@ -917,11 +918,11 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         redo: async () => {
           const liveId = resolveId(riskIdAliasRef.current, riskKnownId);
           const res = await fetch(`/api/risk?id=${liveId}`, { method: "DELETE" });
-          if (!res.ok) { setError("Failed to redo risk delete"); return; }
+          if (!res.ok) { setError(labels.prodocEditor.errors.redoRiskDelete); return; }
           setRisks((prev) => prev.filter((r) => r.id !== liveId));
         },
       });
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); handleSaveStateChange("error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); handleSaveStateChange("error"); }
     finally { setDeletingRiskId(null); }
   }
 
@@ -937,7 +938,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...patch }),
     });
-    if (!res.ok) { setError("Failed to save risk assessment"); handleSaveStateChange("error"); return; }
+    if (!res.ok) { setError(labels.prodocEditor.errors.saveRiskAssessment); handleSaveStateChange("error"); return; }
     handleSaveStateChange("saved");
     if (prevValues) {
       pushCommand({
@@ -946,7 +947,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             method: "PATCH", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id, ...prevValues }),
           });
-          if (!res.ok) { setError("Failed to undo risk assessment"); return; }
+          if (!res.ok) { setError(labels.prodocEditor.errors.undoRiskAssessment); return; }
           setRisks((prev) => prev.map((r) => (r.id === id ? { ...r, ...prevValues } : r)));
         },
         redo: async () => {
@@ -954,7 +955,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             method: "PATCH", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id, ...patch }),
           });
-          if (!res.ok) { setError("Failed to redo risk assessment"); return; }
+          if (!res.ok) { setError(labels.prodocEditor.errors.redoRiskAssessment); return; }
           setRisks((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
         },
       });
@@ -1066,7 +1067,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reportId: Number(selectedProdocId), authorized: next }),
     }).catch(() => null);
-    if (!res?.ok) { setAgreed(!next); setError("Failed to save the data-use agreement. Please try again."); }
+    if (!res?.ok) { setAgreed(!next); setError(labels.prodocEditor.errors.saveAgreement); }
   }
 
 
@@ -1118,11 +1119,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   async function handleSubmit() {
     if (!selectedDoc) return;
     const ok = await confirm({
-      title: "Submit project document?",
-      message:
-        "Once submitted, this document will be locked for editing and CRAF'd will be notified to begin their review.",
-      confirmLabel: "Submit",
-      cancelLabel: "Cancel",
+      title: labels.prodocEditor.submitConfirm.title,
+      message: labels.prodocEditor.submitConfirm.message,
+      confirmLabel: labels.prodocEditor.submitConfirm.confirm,
+      cancelLabel: labels.common.cancel,
       variant: "default",
     });
     if (!ok) return;
@@ -1137,7 +1137,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       });
       const data = await res.json() as { error?: string };
       if (!res.ok) {
-        setSubmitError(data.error ?? "Failed to submit project document.");
+        setSubmitError(data.error ?? labels.prodocEditor.errors.submit);
       } else {
         justSubmittedRef.current = true;
         setDocs((prev) =>
@@ -1145,14 +1145,13 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         );
         await confirm({
           acknowledgement: true,
-          title: "Project document submitted",
-          message:
-            "Your project document is now locked for editing. Please email crafd@un.org to let CRAF'd know it's ready for review.",
-          confirmLabel: "OK",
+          title: labels.prodocEditor.submitted.title,
+          message: labels.prodocEditor.submitted.message,
+          confirmLabel: labels.prodocEditor.submitted.confirm,
         });
       }
     } catch {
-      setSubmitError("Failed to submit project document. Please try again.");
+      setSubmitError(labels.prodocEditor.errors.submitRetry);
     } finally {
       setSubmitLoading(false);
     }
@@ -1181,7 +1180,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         console.error("[prodoc-lock] 403 on start-editing — verify guardProject receives projects.id", { project_id: projectId });
       }
       setLockPhase("lock-error"); lockPhaseRef.current = "lock-error";
-      setError("The editing lock could not be checked. Please reload the page.");
+      setError(labels.prodocEditor.errors.lockCheck);
     }
   }
 
@@ -1209,7 +1208,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(addBody),
     });
-    if (!res.ok) { const err = await res.json(); setError(err.error || "Failed to add indicator"); handleSaveStateChange("error"); return; }
+    if (!res.ok) { const err = await res.json(); setError(err.error || labels.prodocEditor.errors.addIndicator); handleSaveStateChange("error"); return; }
     const created: IndicatorLine = await res.json();
     setIndicatorLines((prev) => [...prev, created]);
     handleSaveStateChange("saved");
@@ -1218,7 +1217,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       undo: async () => {
         const liveId = resolveId(indicatorIdAliasRef.current, indAnchorId);
         const res = await fetch(`/api/indicator-data?id=${liveId}`, { method: "DELETE" });
-        if (!res.ok) { setError("Failed to undo indicator add"); return; }
+        if (!res.ok) { setError(labels.prodocEditor.errors.undoIndicatorAdd); return; }
         setIndicatorLines((prev) => prev.filter((l) => l.id !== liveId));
       },
       redo: async () => {
@@ -1226,7 +1225,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(addBody),
         });
-        if (!res.ok) { setError("Failed to redo indicator add"); return; }
+        if (!res.ok) { setError(labels.prodocEditor.errors.redoIndicatorAdd); return; }
         const recreated: IndicatorLine = await res.json();
         indicatorIdAliasRef.current.set(resolveId(indicatorIdAliasRef.current, indAnchorId), recreated.id);
         setIndicatorLines((prev) => [...prev, recreated]);
@@ -1251,13 +1250,13 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to create indicator");
+        throw new Error(err.error || labels.prodocEditor.errors.createIndicator);
       }
       const created: LibraryIndicator = await res.json();
       setLibrary((prev) => [...prev, created]);
       await addIndicatorLine(created.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to create indicator");
+      setError(e instanceof Error ? e.message : labels.prodocEditor.errors.createIndicator);
       handleSaveStateChange("error");
       throw e;
     } finally {
@@ -1297,12 +1296,12 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           is_standard: false,
         }),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to create indicator"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || labels.prodocEditor.errors.createIndicator); }
       const created: LibraryIndicator = await res.json();
       setLibrary((prev) => [...prev, created]);
       await addIndicatorLine(created.id);
       cancelIndicatorCreate();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); handleSaveStateChange("error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); handleSaveStateChange("error"); }
     finally { setAddingIndicator(false); }
   }
 
@@ -1332,16 +1331,16 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         target_year: line.target_year,
       }),
     });
-    if (!res.ok) { const err = await res.json(); setError(err.error || "Failed to save"); handleSaveStateChange("error"); }
+    if (!res.ok) { const err = await res.json(); setError(err.error || labels.prodocEditor.errors.save); handleSaveStateChange("error"); }
     else handleSaveStateChange("saved");
   }
 
   async function handleIndicatorDelete(id: number) {
     const capturedLine = indicatorLines.find((l) => l.id === id);
     const message = capturedLine?.is_standard
-      ? "Remove this standard indicator from this project? It will be removed from the project document and all its reports. Other projects are not affected."
-      : "Remove this indicator from the project document?";
-    if (!await confirm({ message, confirmLabel: "Remove", variant: "default" })) return;
+      ? labels.prodocEditor.removeIndicator.standardConfirm
+      : labels.prodocEditor.removeIndicator.customConfirm;
+    if (!await confirm({ message, confirmLabel: labels.prodocEditor.removeIndicator.confirm, variant: "default" })) return;
     // A standard indicator that turns out to hold data is refused (409) without touching the
     // document, so that is not an autosave: it only shows a toast and leaves the save status alone.
     const standard = !!capturedLine?.is_standard;
@@ -1353,11 +1352,11 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       if (standard && res.status === 409) {
-        showToast(err.error || "This indicator has data. Clear it first.");
+        showToast(err.error || labels.prodocEditor.errors.indicatorHasData);
         if (selectedProdocId) loadStandardUsage(selectedProdocId);
         return;
       }
-      setError(err.error || "Failed to remove"); handleSaveStateChange("error"); return;
+      setError(err.error || labels.prodocEditor.errors.removeIndicator); handleSaveStateChange("error"); return;
     }
     if (standard && selectedProdocId) loadStandardUsage(selectedProdocId);
     handleSaveStateChange("saving");
@@ -1371,7 +1370,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ reportId: capturedReportId, indicator_id: capturedLine.indicator_id, baseline_year: capturedLine.baseline_year, target_year: capturedLine.target_year }),
           });
-          if (!cRes.ok) { setError("Failed to restore indicator"); return; }
+          if (!cRes.ok) { setError(labels.prodocEditor.errors.restoreIndicator); return; }
           const created: IndicatorLine = await cRes.json();
           indicatorIdAliasRef.current.set(resolveId(indicatorIdAliasRef.current, indKnownId), created.id);
           if (capturedLine.baseline_value != null || capturedLine.target_value != null) {
@@ -1379,7 +1378,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               method: "PATCH", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ id: created.id, baseline_value: capturedLine.baseline_value, baseline_year: capturedLine.baseline_year, target_value: capturedLine.target_value, target_year: capturedLine.target_year }),
             });
-            if (!pRes.ok) { setError("Failed to restore indicator values"); return; }
+            if (!pRes.ok) { setError(labels.prodocEditor.errors.restoreIndicatorValues); return; }
             const patched: IndicatorLine = await pRes.json();
             setIndicatorLines((prev) => { const next = [...prev]; next.splice(capturedIndex, 0, patched); return next; });
           } else {
@@ -1389,7 +1388,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         redo: async () => {
           const liveId = resolveId(indicatorIdAliasRef.current, indKnownId);
           const res = await fetch(`/api/indicator-data?id=${liveId}`, { method: "DELETE" });
-          if (!res.ok) { setError("Failed to redo indicator delete"); return; }
+          if (!res.ok) { setError(labels.prodocEditor.errors.redoIndicatorDelete); return; }
           setIndicatorLines((prev) => prev.filter((l) => l.id !== liveId));
         },
       });
@@ -1405,10 +1404,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       id: lib.id,
       label: lib.name,
       hint: lib.is_standard
-        ? "Standard"
+        ? labels.indicators.prodocTable.standardTag
         : (lib.usage_project_count ?? 0) > 0
-        ? `Used by ${lib.usage_project_count} project${lib.usage_project_count === 1 ? "" : "s"}`
-        : "Custom",
+        ? (lib.usage_project_count === 1 ? labels.prodocEditor.indicatorUsedByOne : labels.prodocEditor.indicatorUsedByMany).replace("{count}", String(lib.usage_project_count))
+        : labels.indicators.prodocTable.customTag,
     }));
   // ── Render ──────────────────────────────────────────────────────────────
 
@@ -1486,7 +1485,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                 <TooltipContent>{selectedDoc.project_title}</TooltipContent>
               </Tooltip>
             ) : (
-              <h1 className="t-title-banner truncate min-w-0 cursor-default">Project Document</h1>
+              <h1 className="t-title-banner truncate min-w-0 cursor-default">{labels.partnerProject.projectDocument}</h1>
             )}
           </div>
           {isPartner ? (
@@ -1499,7 +1498,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               {selectedDoc && (
                 <>
                   {selectedDoc.project_short_name && <><span className="mx-1">›</span><span className="text-neutral-200">{selectedDoc.project_short_name}</span></>}
-                  {user?.partner_id != null && ` · ${selectedDoc.owner_partner_id === user.partner_id ? "Project Lead" : "Implementing Partner"}`}
+                  {user?.partner_id != null && ` · ${selectedDoc.owner_partner_id === user.partner_id ? labels.partnerHome.roleLead : labels.partnerHome.roleImpl}`}
                 </>
               )}
             </p>
@@ -1527,7 +1526,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               onClick={() => window.open(`/prodoc-print/${selectedProdocId}?auto=1`, "_blank")}
             >
               <Printer className="size-4 mr-1.5" />
-              Print
+              {labels.prodocEditor.print}
             </Button>
           )}
 
@@ -1552,14 +1551,14 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
 
         {statusReadOnly && selectedProdocId && (
           <Notice variant="status" icon={<Lock />} className="mb-4">
-            {viewOnlyText(selectedDoc?.status, "project document")}
+            {viewOnlyText(selectedDoc?.status, labels.prodocEditor.viewOnly.noun)}
           </Notice>
         )}
 
         {/* Lock acquisition in progress */}
         {!statusReadOnly && selectedProdocId && lockPhase === "acquiring" && (
           <Notice variant="neutral" icon={<Loader2 className="animate-spin" />} className="mb-4">
-            Checking editor availability…
+            {labels.prodocEditor.lock.checking}
           </Notice>
         )}
 
@@ -1569,16 +1568,16 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             variant="status"
             icon={<Lock />}
             className="mb-4"
-            action={<Button size="sm" variant="outline" onClick={handleStartEditing}>Start editing</Button>}
+            action={<Button size="sm" variant="outline" onClick={handleStartEditing}>{labels.prodocEditor.startEditing}</Button>}
           >
-            Your editing session ended due to inactivity.
+            {labels.prodocEditor.lock.timedOut}
           </Notice>
         )}
 
         {/* Another session holds the lock */}
         {!statusReadOnly && selectedProdocId && lockPhase === "blocked" && lockHolder && (
           <Notice variant="status" icon={<Lock />} className="mb-4">
-            <b>{lockHolder.name}</b> currently has this document open.
+            <b>{lockHolder.name}</b> {labels.prodocEditor.lock.heldBy}
           </Notice>
         )}
 
@@ -1587,9 +1586,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           <Notice
             variant="success"
             className="mb-4"
-            action={<Button size="sm" variant="outline" onClick={handleStartEditing}>Start editing</Button>}
+            action={<Button size="sm" variant="outline" onClick={handleStartEditing}>{labels.prodocEditor.startEditing}</Button>}
           >
-            This document is now available.
+            {labels.prodocEditor.lock.available}
           </Notice>
         )}
 
@@ -1599,9 +1598,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             variant="status"
             icon={<AlertTriangle />}
             className="mb-4"
-            action={<Button size="sm" variant="outline" onClick={noteEdit}>Keep editing</Button>}
+            action={<Button size="sm" variant="outline" onClick={noteEdit}>{labels.prodocEditor.lock.keepEditing}</Button>}
           >
-            Your editing session will expire in 1 minute due to inactivity.
+            {labels.prodocEditor.lock.expiring}
           </Notice>
         )}
 
@@ -1613,7 +1612,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             (Partners see nothing here until a comment exists — ItemComments self-hides.) */}
         {selectedProdocId && !sectionLoading && selectedSection !== "review" && (
           <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-            {!isPartner && <span>Comment on this section:</span>}
+            {!isPartner && <span>{labels.prodocEditor.commentOnSection}</span>}
             <ItemComments section={selectedSection} itemId={null} />
           </div>
         )}
@@ -1661,19 +1660,19 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                 {loadingDocs || (isPartner && docs.length > 0)
                   ? labels.common.loading
                   : isPartner
-                    ? "No project document is available for your organization yet."
-                    : "Select a project to edit its project document."}
+                    ? labels.prodocEditor.noDocumentForPartner
+                    : labels.prodocEditor.selectProject}
               </p>
             </div>
           ) : loadingDocs ? (
             <div className="flex items-center gap-2 py-8 justify-center text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
-              <span className="text-sm">Loading project document…</span>
+              <span className="text-sm">{labels.prodocEditor.loadingDocument}</span>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
               <FileQuestion className="size-10 opacity-30" />
-              <p className="text-sm">Project document not found.</p>
+              <p className="text-sm">{labels.prodocEditor.notFound}</p>
             </div>
           )
 
@@ -1822,7 +1821,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <Textarea placeholder={labels.placeholders.riskDescription} value={newRiskDescription} onChange={(e) => { setNewRiskDescription(e.target.value); if (newRiskErrors.description) setNewRiskErrors((p) => ({ ...p, description: false })); }} className={cn("text-sm min-h-[60px] resize-y", newRiskErrors.description && "border-destructive focus-visible:ring-destructive")} />
                                   <MultiSelect optionKey="riskCategory" value={newRiskCategory} onChange={setNewRiskCategory} placeholder={labels.placeholders.riskCategories} />
                                   {(newRiskErrors.name || newRiskErrors.description || newRiskErrors.likelihood || newRiskErrors.impact) && (
-                                    <p className="text-xs text-destructive">Add a name, description, likelihood and impact to save this risk.</p>
+                                    <p className="text-xs text-destructive">{labels.prodocEditor.riskIncomplete}</p>
                                   )}
                                 </div>
                               </td>
@@ -1862,7 +1861,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                 {!showAddRiskRow && !readOnly && (
                   <div className="flex justify-end">
                     <Button type="button" variant="add" size="sm" onClick={() => setShowAddRiskRow(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
-                      <Plus className="size-4" />Add risk
+                      <Plus className="size-4" />{labels.prodocEditor.addRisk}
                     </Button>
                   </div>
                 )}
@@ -1889,7 +1888,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                     otherDocsWithData={otherDocsWithData}
                     standardToAdd={isPartner ? [] : library
                       .filter((lib) => lib.is_standard && !indicatorLines.some((l) => l.indicator_id === lib.id))
-                      .map((lib) => ({ id: lib.id, label: lib.name, hint: "Standard", is_standard: true }))}
+                      .map((lib) => ({ id: lib.id, label: lib.name, hint: labels.indicators.prodocTable.standardTag, is_standard: true }))}
                   />
                 )}
               </div>
@@ -1929,14 +1928,14 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                     submit={{
                       open: submitOpen,
                       allowed: isPartner,
-                      notAllowedNote: "Only the partner can submit the project document.",
+                      notAllowedNote: labels.prodocEditor.submitNotAllowed,
                       loading: submitLoading,
                       error: submitError,
                       onSubmit: handleSubmit,
                     }}
                     // Same page for admins (a mirror of the partner's view); only
                     // the feedback form can't be filled in by them.
-                    feedback={{ reportId: selectedDoc.id, documentLabel: `Project Document – ${selectedDoc.project_title}`, readOnly: !isPartner }}
+                    feedback={{ reportId: selectedDoc.id, documentLabel: `${labels.partnerProject.projectDocument} – ${selectedDoc.project_title}`, readOnly: !isPartner }}
                   />
                 ) : null}
               </div>

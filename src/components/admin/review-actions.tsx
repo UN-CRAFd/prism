@@ -60,7 +60,7 @@ export function ReviewActions({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to change status");
+        throw new Error(err.error || t.changeStatusFailed);
       }
       if (action === "approve") {
         if (printWindow) printWindow.location.href = printPath;
@@ -70,7 +70,7 @@ export function ReviewActions({
       }
     } catch (e) {
       printWindow?.close();
-      onError(e instanceof Error ? e.message : "Failed to change status");
+      onError(e instanceof Error ? e.message : t.changeStatusFailed);
     }
   }
 

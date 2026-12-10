@@ -1,4 +1,5 @@
 import { optionValues } from "@/lib/options";
+import labels from "@/lib/labels";
 
 // Transfers to implementing partners: the receiving organisation's "type" is a
 // free string chosen from an admin-editable list (Settings → Dropdown options),
@@ -17,7 +18,9 @@ export interface ActivityRef {
 // "Activity 3.1: Develop and implement…" — mirrors the reference spreadsheet.
 export function activityLabel(a: ActivityRef | null | undefined): string {
   if (!a) return "";
-  const num = a.activity_num ? `Activity ${a.activity_num}` : "Activity";
+  const num = a.activity_num
+    ? labels.transfers.activityLabel.replace("{num}", a.activity_num)
+    : labels.transfers.activityLabelNoNumber;
   return a.activity_text ? `${num}: ${a.activity_text}` : num;
 }
 

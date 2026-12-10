@@ -22,6 +22,7 @@ interface NarrativeQuestion {
 }
 
 export default function NarrativeQuestionsPage() {
+  const t = labels.adminPagesNarrativeQuestions;
   const confirm = useConfirm();
   const [questions, setQuestions] = useState<NarrativeQuestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,10 +43,10 @@ export default function NarrativeQuestionsPage() {
     setError(null);
     try {
       const res = await fetch("/api/standard-narratives");
-      if (!res.ok) throw new Error("Failed to load narrative questions");
+      if (!res.ok) throw new Error(labels.adminPagesNarrativeQuestions.loadFailed);
       setQuestions(await res.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesNarrativeQuestions.unknownError);
     } finally {
       setLoading(false);
     }
@@ -64,13 +65,13 @@ export default function NarrativeQuestionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label, description: draftDesc.trim() }),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to add question"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || t.addFailed); }
       const created: NarrativeQuestion = await res.json();
       setQuestions((prev) => [...prev, created]);
       setDraftLabel("");
       setDraftDesc("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t.unknownError);
     } finally {
       setAdding(false);
     }
@@ -94,30 +95,30 @@ export default function NarrativeQuestionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: editId, label, description: editDesc.trim() }),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to update question"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || t.updateFailed); }
       const updated: NarrativeQuestion = await res.json();
       setQuestions((prev) => prev.map((q) => q.id === updated.id ? updated : q));
       setEditId(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t.unknownError);
     } finally {
       setSavingEdit(false);
     }
   }
 
   async function handleDelete(q: NarrativeQuestion) {
-    if (!await confirm({ message: `Remove "${q.label}" from new projects going forward? Existing projects keep their copy.` })) return;
+    if (!await confirm({ message: t.deleteConfirm.replace("{label}", q.label) })) return;
     setError(null);
     const res = await fetch(`/api/standard-narratives?id=${q.id}`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || "Failed to delete question"); return; }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setError(err.error || t.deleteFailed); return; }
     setQuestions((prev) => prev.filter((x) => x.id !== q.id));
   }
 
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title="Narrative Questions"
-        description="Project-document narrative sections partners fill out. New projects snapshot this set at creation."
+        title={t.title}
+        description={t.description}
       />
 
       <div className="flex-1 overflow-auto px-8 py-6">
@@ -129,16 +130,16 @@ export default function NarrativeQuestionsPage() {
           <div>
             <section className="rounded-xl border bg-card flex flex-col">
               <div className="border-b px-5 py-3.5">
-                <h2 className="t-heading-sub">Narrative Sections</h2>
+                <h2 className="t-heading-sub">{t.sectionHeading}</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Seeds the narratives tab of each new project document. The description is shown under the section heading in the editor. {labels.narratives.adminChangeNote}
+                  {t.sectionIntro} {labels.narratives.adminChangeNote}
                 </p>
               </div>
 
               {questions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
                   <FileText className="size-7 opacity-30" />
-                  <p className="text-sm">No narrative questions yet.</p>
+                  <p className="text-sm">{t.empty}</p>
                 </div>
               ) : (
                 <ul className="divide-y">
@@ -151,21 +152,21 @@ export default function NarrativeQuestionsPage() {
                             value={editLabel}
                             onChange={(e) => setEditLabel(e.target.value)}
                             onKeyDown={(e) => { if (e.key === "Escape") setEditId(null); }}
-                            placeholder="Section title"
+                            placeholder={t.titlePlaceholder}
                             autoFocus
                           />
                           <Textarea
                             value={editDesc}
                             onChange={(e) => setEditDesc(e.target.value)}
-                            placeholder="Description (shown under the section heading in the editor)"
+                            placeholder={t.descriptionPlaceholder}
                             className="min-h-[70px] resize-y text-sm"
                           />
                           <div className="flex items-center gap-2">
                             <Button size="sm" onClick={handleEditSave} disabled={savingEdit || !editLabel.trim()}>
-                              {savingEdit ? <Loader2 className="size-4 animate-spin" /> : <><Check className="size-4 mr-1" />Save</>}
+                              {savingEdit ? <Loader2 className="size-4 animate-spin" /> : <><Check className="size-4 mr-1" />{t.save}</>}
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => setEditId(null)}>
-                              <X className="size-4 mr-1" />Cancel
+                              <X className="size-4 mr-1" />{labels.common.cancel}
                             </Button>
                           </div>
                         </div>
@@ -207,14 +208,14 @@ export default function NarrativeQuestionsPage() {
 
               <div className="border-t px-5 py-3 flex flex-col gap-2 mt-auto">
                 <Input
-                  placeholder="Add a narrative section."
+                  placeholder={t.addPlaceholder}
                   value={draftLabel}
                   onChange={(e) => setDraftLabel(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
                 />
                 <div className="flex gap-2">
                   <Textarea
-                    placeholder="Description (optional — shown under the section heading in the editor)"
+                    placeholder={t.addDescriptionPlaceholder}
                     value={draftDesc}
                     onChange={(e) => setDraftDesc(e.target.value)}
                     className="min-h-[38px] resize-y text-sm flex-1"
@@ -225,7 +226,7 @@ export default function NarrativeQuestionsPage() {
                     size="sm"
                     className="shrink-0 self-start"
                   >
-                    {adding ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4 mr-1" />Add</>}
+                    {adding ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4 mr-1" />{t.add}</>}
                   </Button>
                 </div>
               </div>

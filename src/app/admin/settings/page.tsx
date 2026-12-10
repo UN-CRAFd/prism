@@ -19,6 +19,7 @@ import {
 import { PASSWORD_RULES, passwordPolicyError } from "@/lib/password-policy";
 import { SETTINGS_FILTERS, entriesFor, parseFilter, type SettingsFilter } from "@/lib/settings-scope";
 import { cn } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 // One sticky filter (General · Project document · Annual report · Final report · Project update) picks what the
 // page shows. Each filter lists its blocks in a fixed order, only the ones that have content:
@@ -26,6 +27,7 @@ import { cn } from "@/lib/utils";
 // Which stored setting is shown where is defined in lib/settings-scope.ts.
 
 function AdminPasswordBlock() {
+  const t = labels.adminPagesSettings;
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,7 +49,7 @@ function AdminPasswordBlock() {
     setSuccess(false);
 
     if (newPassword !== confirmPassword) {
-      setError("New password and confirmation do not match.");
+      setError(t.passwordMismatchError);
       return;
     }
     if (policyError) {
@@ -64,7 +66,7 @@ function AdminPasswordBlock() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data?.error ?? "Failed to change password.");
+        setError(data?.error ?? t.passwordChangeFailed);
         return;
       }
       setSuccess(true);
@@ -72,7 +74,7 @@ function AdminPasswordBlock() {
       setNewPassword("");
       setConfirmPassword("");
     } catch {
-      setError("Network error. Please try again.");
+      setError(t.networkError);
     } finally {
       setSaving(false);
     }
@@ -81,14 +83,14 @@ function AdminPasswordBlock() {
   return (
     <CollapsibleCard
       id="password"
-      title="Change admin password"
+      title={t.passwordTitle}
       icon={<KeyRound className="size-5 text-muted-foreground shrink-0" />}
       chip={currentPassword || newPassword || confirmPassword ? <UnsavedChip /> : null}
     >
     <form onSubmit={handleSubmit} className="mt-3">
         <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1 min-w-[160px] flex-1">
-          <Label htmlFor="current-password" className="text-xs">Current</Label>
+          <Label htmlFor="current-password" className="text-xs">{t.passwordCurrent}</Label>
           <Input
             id="current-password"
             type="password"
@@ -98,7 +100,7 @@ function AdminPasswordBlock() {
           />
         </div>
         <div className="space-y-1 min-w-[160px] flex-1">
-          <Label htmlFor="new-password" className="text-xs">New</Label>
+          <Label htmlFor="new-password" className="text-xs">{t.passwordNew}</Label>
           <Input
             id="new-password"
             type="password"
@@ -108,7 +110,7 @@ function AdminPasswordBlock() {
           />
         </div>
         <div className="space-y-1 min-w-[160px] flex-1">
-          <Label htmlFor="confirm-password" className="text-xs">Confirm</Label>
+          <Label htmlFor="confirm-password" className="text-xs">{t.passwordConfirm}</Label>
           <Input
             id="confirm-password"
             type="password"
@@ -119,7 +121,7 @@ function AdminPasswordBlock() {
         </div>
         <Button type="submit" disabled={!canSubmit} className="shrink-0">
           {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
-          Change
+          {t.passwordChangeButton}
         </Button>
         {error && (
           <span className="flex items-center gap-1.5 text-sm text-red-700 basis-full">
@@ -128,11 +130,11 @@ function AdminPasswordBlock() {
         )}
         {success && (
           <span className="flex items-center gap-1.5 text-sm text-green-700 basis-full">
-            <CheckCircle2 className="size-4 shrink-0" />Password changed successfully.
+            <CheckCircle2 className="size-4 shrink-0" />{t.passwordChanged}
           </span>
         )}
         {!error && confirmPassword.length > 0 && confirmPassword !== newPassword && (
-          <span className="text-sm text-red-600 basis-full">Passwords do not match.</span>
+          <span className="text-sm text-red-600 basis-full">{t.passwordsDoNotMatch}</span>
         )}
         {/* Live checklist of the password rules (same as for partners). */}
         {newPassword.length > 0 && (
@@ -154,6 +156,7 @@ function AdminPasswordBlock() {
 }
 
 export default function AdminSettingsPage() {
+  const t = labels.adminPagesSettings;
   const confirm = useConfirm();
   const [filter, setFilter] = useState<SettingsFilter>("general");
   // Search pushed to another filter from "Also found in" (n changes on every click).
@@ -198,10 +201,10 @@ export default function AdminSettingsPage() {
   const goToFilter = useCallback(async (next: SettingsFilter, search?: string) => {
     if (next !== filter && dirtyBlocks.length > 0) {
       const ok = await confirm({
-        title: "Unsaved changes",
-        message: `You have unsaved changes in ${dirtyBlocks.map((b) => b.title).join(", ")}. They will be lost.`,
-        confirmLabel: "Discard and switch",
-        cancelLabel: "Keep editing",
+        title: t.unsavedTitle,
+        message: t.unsavedMessage.replace("{blocks}", dirtyBlocks.map((b) => b.title).join(", ")),
+        confirmLabel: t.unsavedDiscard,
+        cancelLabel: t.unsavedKeep,
         variant: "destructive",
         blockDismiss: true,
       });
@@ -214,7 +217,7 @@ export default function AdminSettingsPage() {
     params.set("tab", next);
     if (next !== "general") params.delete("open");
     window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
-  }, [filter, dirtyBlocks, confirm, seed?.n]);
+  }, [filter, dirtyBlocks, confirm, seed?.n, t]);
 
   const wording = useMemo(() => entriesFor(filter, { kind: "label", block: "wording" }), [filter]);
   const scales = useMemo(() => entriesFor(filter, { kind: "label", block: "dropdowns" }), [filter]);
@@ -232,9 +235,9 @@ export default function AdminSettingsPage() {
     <SettingsPageContext.Provider value={pageCtx}>
       <div className="flex flex-col min-h-full bg-background">
         <div className="bg-neutral-950 text-white px-8 h-32 flex flex-col justify-center">
-          <h1 className="t-title-banner">Settings</h1>
+          <h1 className="t-title-banner">{t.title}</h1>
           <p className="text-neutral-400 text-sm mt-2">
-            Manage the CRAF&apos;d Secretariat admin account
+            {t.description}
           </p>
         </div>
 
@@ -265,7 +268,7 @@ export default function AdminSettingsPage() {
         <div key={filter} className="flex-1 px-8 py-8 space-y-8">
           {(filter === "final" || filter === "update") && (
             <p className="text-sm text-muted-foreground">
-              Saved separately. Changes to Annual report don&apos;t apply here, except items marked &lsquo;Also changes&rsquo;.
+              {t.savedSeparately}
             </p>
           )}
 
@@ -273,14 +276,13 @@ export default function AdminSettingsPage() {
           {wording.length > 0 && (
             <SettingsBlock
               id="wording"
-              title="Wording"
+              title={t.wordingTitle}
               icon={<Tag className="size-5 text-muted-foreground shrink-0" />}
-              searchPlaceholder="Search labels by text or key."
+              searchPlaceholder={t.wordingSearchPlaceholder}
               description={
                 <p>
-                  Override the wording shown in the {filter === "general" ? "platform" : filterName.toLowerCase()} (field names,
-                  headings, instructions, placeholders). Changes apply from the next page load. Leave a field untouched to
-                  keep the default. Use <span className="font-medium">Reset</span> to restore a single default.
+                  {t.wordingDescBefore.replace("{scope}", filter === "general" ? t.wordingScopePlatform : filterName.toLowerCase())}{" "}
+                  <span className="font-medium">{t.wordingReset}</span>{" "}{t.wordingDescAfter}
                 </p>
               }
             >
@@ -292,14 +294,13 @@ export default function AdminSettingsPage() {
           {(lists.length > 0 || scales.length > 0) && (
             <SettingsBlock
               id="dropdowns"
-              title="Dropdowns"
+              title={t.dropdownsTitle}
               icon={<List className="size-5 text-muted-foreground shrink-0" />}
-              searchPlaceholder="Search dropdowns or option values."
+              searchPlaceholder={t.dropdownsSearchPlaceholder}
               description={
                 <p>
-                  Add, edit, reorder, or remove the choices in the dropdowns. Fixed scales can only be renamed. Changes
-                  apply from the next page load. Renaming an option does not change values already saved on existing
-                  records. Use <span className="font-medium">Reset to default</span> on a dropdown to restore its defaults.
+                  {t.dropdownsDescBefore}{" "}
+                  <span className="font-medium">{t.dropdownsResetToDefault}</span>{" "}{t.dropdownsDescAfter}
                 </p>
               }
             >
@@ -316,19 +317,18 @@ export default function AdminSettingsPage() {
           {hasLimits && (
             <SettingsBlock
               id="wordLimits"
-              title="Word limits"
+              title={t.wordLimitsTitle}
               icon={<Type className="size-5 text-muted-foreground shrink-0" />}
               hideModified
               description={
                 <>
                   <p>
                     {filter === "prodoc"
-                      ? "Set the maximum number of words for each free-text field in the project document. These limits are shared by all report types. Narrative questions added later default to 500 words."
-                      : `Set the maximum number of words for each free-text field in ${filterName.toLowerCase()}s.`}
+                      ? t.wordLimitsDescProdoc
+                      : t.wordLimitsDescReport.replace("{type}", filterName.toLowerCase())}
                   </p>
                   <p>
-                    <span className="font-medium">Note:</span> Lowering a limit does not change existing text. Over-limit
-                    text is flagged in the editor and must be shortened before the section counts as complete (and before submitting).
+                    <span className="font-medium">{t.note}</span>{" "}{t.wordLimitsNote}
                   </p>
                 </>
               }
@@ -341,17 +341,16 @@ export default function AdminSettingsPage() {
           {(filter === "annual" || filter === "final") && (
             <SettingsBlock
               id="sections"
-              title="Sections shown"
+              title={t.sectionsTitle}
               icon={<LayoutList className="size-5 text-muted-foreground shrink-0" />}
               hideModified
               description={
                 <>
                   <p>
-                    Choose which sections {filterName.toLowerCase()}s show (checked = shown). Overview is always shown.
+                    {t.sectionsDesc.replace("{type}", filterName.toLowerCase())}
                   </p>
                   <p>
-                    <span className="font-medium">Note:</span> Hiding a section removes it from the tabs, sidebar, progress,
-                    completion check and PDF for this report type. Data already entered is kept.
+                    <span className="font-medium">{t.note}</span>{" "}{t.sectionsNote}
                   </p>
                 </>
               }
@@ -360,13 +359,13 @@ export default function AdminSettingsPage() {
             </SettingsBlock>
           )}
           {filter === "update" && (
-            <CollapsibleCard id="sections" title="Sections shown" icon={<LayoutList className="size-5 text-muted-foreground shrink-0" />}>
+            <CollapsibleCard id="sections" title={t.sectionsTitle} icon={<LayoutList className="size-5 text-muted-foreground shrink-0" />}>
               <p className="text-sm text-muted-foreground">
-                Which pages a project update shows is set per update type on the{" "}
+                {t.updateSectionsBefore}{" "}
                 <Link href="/admin/project-updates" className="font-medium text-foreground underline underline-offset-2">
-                  Project updates
+                  {t.updateSectionsLink}
                 </Link>{" "}
-                page.
+                {t.updateSectionsAfter}
               </p>
             </CollapsibleCard>
           )}

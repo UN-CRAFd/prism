@@ -84,6 +84,29 @@ export async function resolvePartnerId(session: Session): Promise<number | null>
   return rows.length ? rows[0].id : null;
 }
 
+// Admin-only "preview as partner" (GET list routes only): `?as_partner=<partners.id>` makes the
+// route scope its results exactly as that partner's own login would. Instead of a second copy of
+// the filtering, the route simply runs its existing partner branch with the session returned here
+// (a partner-role Session for that partner). Returns null when the param is absent, a 403 when a
+// partner session sends it, a 404 when the partner does not exist.
+export async function resolveAsPartner(
+  session: Session,
+  searchParams: URLSearchParams
+): Promise<Session | NextResponse | null> {
+  const raw = searchParams.get("as_partner");
+  if (raw == null) return null;
+  if (session.role !== "admin") return forbidden();
+  const id = Number(raw);
+  const rows = Number.isInteger(id) && id > 0
+    ? await query<{ id: number; short_name: string }>(
+        `SELECT id, short_name FROM reporting_platform.partners WHERE id = $1`,
+        [id]
+      )
+    : [];
+  if (!rows.length) return NextResponse.json({ error: "Partner not found" }, { status: 404 });
+  return { role: "partner", org: rows[0].short_name, partner_id: rows[0].id, name: rows[0].short_name, exp: session.exp };
+}
+
 // Project ids where the caller is an EDITOR (implementing partner granted
 // access via project_editors) — used to widen list queries so those projects
 // and all their reports surface for the partner. Returns [] for admins / when

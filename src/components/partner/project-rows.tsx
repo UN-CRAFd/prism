@@ -17,7 +17,9 @@ function actionButtonLabel(status: string): string {
   return b.open;
 }
 
-export function ActionRow({ action }: { action: ProjectAction }) {
+// `preview` (admin "Preview as partner"): same layout and text, but plain content - not clickable,
+// no hover or pointer styles, not focusable.
+export function ActionRow({ action, preview = false }: { action: ProjectAction; preview?: boolean }) {
   const router = useRouter();
 
   let subtitle: string;
@@ -43,8 +45,13 @@ export function ActionRow({ action }: { action: ProjectAction }) {
     // A div, not a button: it holds a real button. The whole row is clickable; the
     // inner button keeps keyboard access and its click bubbles to the same handler.
     <div
-      onClick={() => router.push(action.href)}
-      className={cn("w-full flex items-center gap-3 px-4 py-3 text-left transition-colors cursor-pointer", action.overdue ? "bg-red-50 hover:bg-red-100" : "hover:bg-accent/60")}
+      onClick={preview ? undefined : () => router.push(action.href)}
+      className={cn(
+        "w-full flex items-center gap-3 px-4 py-3 text-left",
+        !preview && "transition-colors cursor-pointer",
+        action.overdue ? "bg-red-50" : undefined,
+        !preview && (action.overdue ? "hover:bg-red-100" : "hover:bg-accent/60")
+      )}
     >
       {/* Only overdue rows carry the red "!" icon. */}
       {action.overdue && <AlertCircle className="size-4 shrink-0 self-start mt-0.5 text-red-500" />}
@@ -62,7 +69,14 @@ export function ActionRow({ action }: { action: ProjectAction }) {
           </p>
         )}
       </div>
-      <Button type="button" size="sm" variant="add" className="shrink-0 min-w-[100px]">
+      <Button
+        type="button"
+        size="sm"
+        variant="add"
+        className={cn("shrink-0 min-w-[100px]", preview && "pointer-events-none")}
+        tabIndex={preview ? -1 : undefined}
+        aria-hidden={preview ? true : undefined}
+      >
         {actionButtonLabel(action.status)}
       </Button>
     </div>

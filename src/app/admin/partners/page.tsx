@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Plus, Building2, ExternalLink, Check, X, Copy, Link2 } from "lucide-react";
+import { Plus, Building2, ExternalLink, Check, X, Copy, Link2, Eye } from "lucide-react";
 import { ShareLinkDialog } from "@/components/ui/share-link-dialog";
 import {
   Dash, Field, ViewToggle, LoadingState, ErrorBanner, FormShell, RowActions, PageHeader, HoverActions,
@@ -456,6 +456,15 @@ export default function PartnersPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
+                      <Hint label="Preview as partner">
+                        <button aria-label="Preview as partner"
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); router.push(`/admin/partners/${p.id}/preview`); }}
+                          className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <Eye className="size-4" />
+                        </button>
+                      </Hint>
                       <Hint label="Copy setup link">
                         <button aria-label="Copy setup link"
                           type="button"
@@ -488,6 +497,15 @@ export default function PartnersPage() {
                       {p.locked && <div className="mt-1"><LockedBadge /></div>}
                     </div>
                     <div className="flex items-center gap-1">
+                      <Hint label="Preview as partner">
+                        <button aria-label="Preview as partner"
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); router.push(`/admin/partners/${p.id}/preview`); }}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-muted-foreground hover:text-foreground"
+                        >
+                          <Eye className="size-4" />
+                        </button>
+                      </Hint>
                       <Hint label="Copy setup link">
                         <button aria-label="Copy setup link"
                           type="button"

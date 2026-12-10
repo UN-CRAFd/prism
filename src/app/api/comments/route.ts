@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { requireSession, requireAdmin, guardReport, guardRow, editorProjectIds } from "@/lib/authz";
+import { requireSession, requireAdmin, guardReport, guardRow, editorProjectIds, resolveAsPartner } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { looksLikeHtml } from "@/lib/richtext";
@@ -130,8 +130,13 @@ async function withItemLabels<T extends CommentRow>(rows: T[]): Promise<(T & { i
 }
 
 export async function GET(req: NextRequest) {
-  const session = await requireSession();
-  if (session instanceof NextResponse) return session;
+  const realSession = await requireSession();
+  if (realSession instanceof NextResponse) return realSession;
+  // Admin "preview as partner" (?as_partner=<partner id>): everything below then runs as that
+  // partner's own login would, including the editable-documents-only visibility rule.
+  const asPartner = await resolveAsPartner(realSession, req.nextUrl.searchParams);
+  if (asPartner instanceof NextResponse) return asPartner;
+  const session = asPartner ?? realSession;
 
   const reportId = req.nextUrl.searchParams.get("reportId");
   const partnerShortName = req.nextUrl.searchParams.get("partnerShortName");

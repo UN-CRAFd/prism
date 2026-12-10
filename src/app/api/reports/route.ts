@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import pool, { query } from "@/lib/db";
-import { requireSession, requireAdmin, editorProjectIds } from "@/lib/authz";
+import { requireSession, requireAdmin, editorProjectIds, resolveAsPartner } from "@/lib/authz";
 import { loadOptionOverrides } from "@/lib/option-settings";
 import { optionValues } from "@/lib/options";
 import { logger } from "@/lib/logger";
@@ -92,12 +92,17 @@ export async function GET(request: Request) {
   const session = await requireSession();
   if (session instanceof NextResponse) return session;
 
+  // Admin "preview as partner": run the partner branch below with that partner's identity.
+  const asPartner = await resolveAsPartner(session, new URL(request.url).searchParams);
+  if (asPartner instanceof NextResponse) return asPartner;
+  const scope = asPartner ?? session;
+
   try {
     const { searchParams } = new URL(request.url);
     const dataType = searchParams.get("data_type");
 
     // Partners see only their own organization's reports; admins see all.
-    const scoped = session.role !== "admin";
+    const scoped = scope.role !== "admin";
     const conditions: string[] = [];
     const values: unknown[] = [];
     if (dataType) {
@@ -108,9 +113,9 @@ export async function GET(request: Request) {
     if (scoped) {
       // A partner sees reports their org owns PLUS all reports (any data_type)
       // for projects they were granted access to via project_editors.
-      values.push(session.org);
+      values.push(scope.org);
       const ownArm = `lower(p.short_name) = lower($${values.length})`;
-      const editorIds = await editorProjectIds(session);
+      const editorIds = await editorProjectIds(scope);
       if (editorIds.length) {
         values.push(editorIds);
         conditions.push(

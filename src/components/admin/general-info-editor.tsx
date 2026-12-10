@@ -19,7 +19,7 @@ import { useAutosave, type SaveState } from "@/components/autosave";
 import { isGrantSizeOutOfRange, MAX_GRANT_SIZE_USD } from "@/lib/grant-limits";
 import { numericAmount, clampDuration } from "@/lib/numeric-input";
 import { HEAD_BG, HEAD_COLOR, HEAD_TEXT } from "@/components/report-editor/matrix-table";
-import { cn, formatAmount } from "@/lib/utils";
+import { cn, formatAmount, spaceThousands } from "@/lib/utils";
 import { Plus, Trash2, Users, Loader2, FileText, Pencil, Check, X, Tags, Lock } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
 import labels from "@/lib/labels";
@@ -131,7 +131,7 @@ const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
 function parseAmount(s: string): number {
   const t = s.trim();
   if (!t) return NaN;
-  return parseFloat(t.replace(/,/g, ""));
+  return parseFloat(t.replace(/[,\s]/g, ""));
 }
 
 
@@ -766,7 +766,7 @@ export function GeneralInfoAdminEditor({
                 (the grid is items-end — the inputs must stay aligned). */}
             {grantInvalid && (
               <p className="absolute left-0 top-full mt-0.5 text-xs text-destructive whitespace-nowrap">
-                Max. {MAX_GRANT_SIZE_USD.toLocaleString("en-US")} USD
+                Max. {spaceThousands(MAX_GRANT_SIZE_USD.toLocaleString("en-US"))} USD
               </p>
             )}
           </div>

@@ -42,11 +42,18 @@ export function formatDate(date: string | Date): string {
   return `${day}/${month}/${year}`;
 }
 
+// Money amounts group thousands with a (non-breaking) space, not a comma:
+// 20000.12 → "20 000.12". Non-breaking so an amount never wraps mid-number.
+export const THOUSANDS_SEP = "\u00A0";
+export function spaceThousands(formatted: string): string {
+  return formatted.replace(/,/g, THOUSANDS_SEP);
+}
+
 export function formatAmount(v: number | string | null | undefined): string {
   if (v === null || v === undefined || v === "") return "—";
   const n = Number(v);
   if (!Number.isFinite(n)) return "—";
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return spaceThousands(n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 }
 
 export function formatUsd(v: number | string | null | undefined): string {

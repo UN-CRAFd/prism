@@ -97,7 +97,7 @@ interface ExpenditurePayload {
 }
 
 function parseAmount(s: string): number | null {
-  const cleaned = s.replace(/[, ]/g, "").trim();
+  const cleaned = s.replace(/[,\s]/g, "").trim();
   if (cleaned === "") return null;
   const n = Number(cleaned);
   return isNaN(n) ? null : n;
@@ -650,6 +650,8 @@ export function ExpenditurePartnerEditor({
     ? sumApprovedTotal
     : categories.reduce((a, c) => a + budgetRef(c.id), 0);
   const overspendShare = overspendBase > 0 ? (overspendTotal / overspendBase) * 100 : 0;
+  // Annual / final reports warn about the categories only past CRAF'd's 10% threshold.
+  const categoriesWarn = overspendTotal > 0.005 && overspendShare > 10;
   const overspendLevel: "none" | "crafd" | "steering" =
     !isUpdate || overspendShare <= 10 ? "none" : overspendShare > 20 ? "steering" : "crafd";
 
@@ -674,6 +676,8 @@ export function ExpenditurePartnerEditor({
   const iscShare = sumApprovedTotal > 0 ? (iscCounted / sumApprovedTotal) * 100 : null;
   const iscShareAllowed = indirectRate * 100;
   const pct = (v: number) => `${v.toFixed(1)}%`;
+  // A rate as people say it: "8%", or "8.3%" when it isn't whole.
+  const ratePct = (v: number) => `${Number(v.toFixed(1))}%`;
 
   // Columns each year spans: the report's three (approved / spent / difference)
   // or the approved budget alone, plus a planned-budget column where the year
@@ -1146,12 +1150,13 @@ export function ExpenditurePartnerEditor({
         </table>
       </div>
       {/* Annual / final reports: no summary boxes, but a warning box appears
-          under the table as soon as any category is overspent, or the indirect
-          support costs spent exceed the approved amount. Same measures as the update boxes above. */}
-      {!isUpdate && (overspendTotal > 0.005 || iscLeft < -0.005) && (
+          under the table once the categories are overspent by more than 10% of the
+          project costs (CRAF'd's threshold; the bracket shows the real share, e.g. 12.3%),
+          or the indirect support costs spent exceed the approved amount. Same measures as the update boxes above. */}
+      {!isUpdate && (categoriesWarn || iscLeft < -0.005) && (
         // One warning triangle per problem, so two overspends read as two.
         <div role="alert" className="shrink-0 space-y-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-          {overspendTotal > 0.005 && (
+          {categoriesWarn && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
               <span>Categories are overspent by ${formatAmount(overspendTotal)} ({pct(overspendShare)}). CRAF'd will be in contact.</span>
@@ -1160,7 +1165,12 @@ export function ExpenditurePartnerEditor({
           {iscLeft < -0.005 && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
-              <span>Indirect support costs are overspent by ${formatAmount(-iscLeft)}{iscCeiling > 0 && <> ({pct((-iscLeft / iscCeiling) * 100)})</>}. CRAF'd will be in contact.</span>
+              {/* The ISC as a share of what the categories spent ("8%"), against the rate allowed. */}
+              <span>
+                Indirect support costs are overspent by ${formatAmount(-iscLeft)}
+                {sumExpTotal > 0 && <>: they are {ratePct((iscTotal / sumExpTotal) * 100)} of spending, above the {ratePct(indirectRate * 100)} allowed</>}
+                . CRAF'd will be in contact.
+              </span>
             </p>
           )}
         </div>

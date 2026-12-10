@@ -31,7 +31,7 @@ interface OrgRow { id: number; name: string }
 function parseAmount(s: string): number {
   const t = s.trim();
   if (!t) return NaN;
-  return parseFloat(t.replace(/,/g, ""));
+  return parseFloat(t.replace(/[,\s]/g, ""));
 }
 
 const cellsSnapshot = (cells: CellForm[], count: number) =>

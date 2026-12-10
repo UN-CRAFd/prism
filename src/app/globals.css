@@ -658,6 +658,8 @@ h6:hover > .wiki-anchor,
     background: #fff !important;
     color: #000 !important;
     border-bottom: 2px solid var(--color-crafd-yellow);
+    /* Room before section 1, about the gap between later sections. */
+    margin-bottom: 1.75rem;
   }
   body.guide-print .guide-banner p {
     color: #4b5563 !important;

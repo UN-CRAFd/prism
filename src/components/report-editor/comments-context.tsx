@@ -423,8 +423,8 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                                 <Button size="sm" variant="outline" className="h-5 px-1.5 text-xs" onClick={() => setResolved(c.id, true)} disabled={readOnly}>
                                   Resolve
                                 </Button>
-                                <Hint label="Delete" disabled>
-                                  <button aria-label="Delete" type="button" onClick={() => remove(c.id)} disabled={readOnly} className="hover:text-destructive transition-colors disabled:opacity-40">
+                                <Hint label={readOnly ? undefined : "Delete"} disabled>
+                                  <button aria-label="Delete" type="button" onClick={() => remove(c.id)} disabled={readOnly} className="enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default">
                                     <Trash2 className="size-3.5" />
                                   </button>
                                 </Hint>

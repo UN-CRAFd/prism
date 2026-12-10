@@ -855,7 +855,7 @@ export function GeneralInfoAdminEditor({
           {participatingOrgs.map((o) => (
             <div key={o.id} className="flex items-center gap-2">
               <span className="flex-1 text-sm">{o.name}</span>
-              <button onClick={() => deleteOrg(o.id, "participating")} className="text-muted-foreground hover:text-destructive" aria-label="Remove"><Trash2 className="size-3.5" /></button>
+              <button onClick={() => deleteOrg(o.id, "participating")} className="text-muted-foreground enabled:hover:text-destructive disabled:cursor-default disabled:opacity-40" aria-label="Remove"><Trash2 className="size-3.5" /></button>
             </div>
           ))}
           {showAddParticipatingOrg ? (
@@ -880,7 +880,7 @@ export function GeneralInfoAdminEditor({
             <div className={participatingOrgs.length === 0 ? "flex items-center justify-between gap-2" : "flex justify-end"}>
               {participatingOrgs.length === 0 && <span className="text-xs italic text-muted-foreground">No project partners yet</span>}
               {!readOnly && (
-                <Button type="button" variant="add" size="sm" onClick={() => setShowAddParticipatingOrg(true)} className="gap-1">
+                <Button type="button" variant="add" size="sm" onClick={() => setShowAddParticipatingOrg(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
                   <Plus className="size-4" />Add project partner
                 </Button>
               )}
@@ -901,7 +901,7 @@ export function GeneralInfoAdminEditor({
           {implementingOrgs.map((o) => (
             <div key={o.id} className="flex items-center gap-2">
               <span className="flex-1 text-sm">{o.name}</span>
-              <button onClick={() => deleteOrg(o.id, "implementing")} className="text-muted-foreground hover:text-destructive" aria-label="Remove"><Trash2 className="size-3.5" /></button>
+              <button onClick={() => deleteOrg(o.id, "implementing")} className="text-muted-foreground enabled:hover:text-destructive disabled:cursor-default disabled:opacity-40" aria-label="Remove"><Trash2 className="size-3.5" /></button>
             </div>
           ))}
           {showAddImplementingOrg ? (
@@ -928,7 +928,7 @@ export function GeneralInfoAdminEditor({
             <div className={implementingOrgs.length === 0 ? "flex items-center justify-between gap-2" : "flex justify-end"}>
               {implementingOrgs.length === 0 && <span className="text-xs italic text-muted-foreground">No implementing organizations yet</span>}
               {!readOnly && (
-                <Button type="button" variant="add" size="sm" onClick={() => setShowAddImplementingOrg(true)} className="gap-1">
+                <Button type="button" variant="add" size="sm" onClick={() => setShowAddImplementingOrg(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
                   <Plus className="size-4" />Add implementing organization
                 </Button>
               )}
@@ -1127,7 +1127,7 @@ export function GeneralInfoAdminEditor({
                     </td>
                     <td className="px-4 py-3 align-middle">
                       <div className="flex items-center justify-end gap-3">
-                        <Hint label={editing ? "Done" : "Edit"}>
+                        <Hint label={editing ? "Done" : "Edit"} hideWhenReadOnly>
                           <button
                             onClick={async () => {
                               // Leave the row being edited only once it is complete and saved.
@@ -1140,20 +1140,20 @@ export function GeneralInfoAdminEditor({
                               setEditingContactId(c.id);
                             }}
                             className={cn(
-                              "transition-colors",
+                              "transition-colors disabled:cursor-default disabled:opacity-40",
                               editing
-                                ? "text-green-600 hover:text-green-700"
-                                : "text-muted-foreground hover:text-foreground"
+                                ? "text-green-600 enabled:hover:text-green-700"
+                                : "text-muted-foreground enabled:hover:text-foreground"
                             )}
                             aria-label={editing ? "Done editing contact" : "Edit contact"}
                           >
                             {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
                           </button>
                         </Hint>
-                        <Hint label="Remove">
+                        <Hint label="Remove" hideWhenReadOnly>
                           <button
                             onClick={() => unlinkContact(c.id)}
-                            className="text-muted-foreground hover:text-destructive transition-colors"
+                            className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:cursor-default disabled:opacity-40"
                             aria-label="Remove contact"
                           >
                             <Trash2 className="size-3.5" />
@@ -1268,7 +1268,7 @@ export function GeneralInfoAdminEditor({
         )}
         {!showAddContactRow && !readOnly && (
           <div className="flex justify-end">
-            <Button type="button" variant="add" size="sm" onClick={openAddContact} className="gap-1">
+            <Button type="button" variant="add" size="sm" onClick={openAddContact} className="gap-1 disabled:cursor-default disabled:opacity-40">
               <Plus className="size-4" />Add contact
             </Button>
           </div>

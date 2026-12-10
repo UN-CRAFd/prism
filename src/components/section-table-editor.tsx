@@ -146,7 +146,7 @@ function MultiLinkInput({
           )}
         </div>
       ))}
-      <button onClick={onAdd} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors pt-0.5">
+      <button onClick={onAdd} className="flex items-center gap-1 text-xs text-muted-foreground enabled:hover:text-foreground transition-colors pt-0.5 disabled:cursor-default disabled:opacity-40">
         <Plus className="size-3" /> Add link
       </button>
     </div>
@@ -259,7 +259,7 @@ function PhotoField({
             >
               <Download className="size-3" /> {p.download}
             </a>
-            <button type="button" onClick={remove} disabled={busy} className="text-xs text-muted-foreground hover:text-destructive inline-flex items-center gap-1 disabled:opacity-50">
+            <button type="button" onClick={remove} disabled={busy} className="text-xs text-muted-foreground enabled:hover:text-destructive inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-default">
               {busy ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />} {p.remove}
             </button>
           </div>
@@ -564,7 +564,7 @@ function TestimonialPhotosField({
                 <button
                   type="button"
                   onClick={() => removePhoto(photo.id)}
-                  className="text-xs text-muted-foreground hover:text-destructive inline-flex items-center gap-1"
+                  className="text-xs text-muted-foreground enabled:hover:text-destructive inline-flex items-center gap-1 disabled:cursor-default disabled:opacity-40"
                 >
                   <Trash2 className="size-3" /> {p.remove}
                 </button>
@@ -599,7 +599,7 @@ function TestimonialPhotosField({
               <Button
                 size="sm"
                 variant="add"
-                className="h-7 text-xs shrink-0 gap-1"
+                className="h-7 text-xs shrink-0 gap-1 [fieldset:disabled_&]:opacity-40 [fieldset:disabled_&]:cursor-default"
                 onClick={addLinkPhoto}
                 disabled={addBusy || !addLink.trim()}
               >
@@ -1090,7 +1090,7 @@ export function SectionTableEditor({
                     <ItemComments section={commentSection} itemId={row.id} />
                   )}
                   {rows.length > minRows && (
-                    <button onClick={() => deleteRow(i)} className="text-muted-foreground hover:text-destructive transition-colors" aria-label="Delete row">
+                    <button onClick={() => deleteRow(i)} className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:cursor-default disabled:opacity-40" aria-label="Delete row">
                       <Trash2 className="size-4" />
                     </button>
                   )}
@@ -1126,7 +1126,7 @@ export function SectionTableEditor({
         (The "nothing to report" checkbox lives inside the empty table.) */}
     {canAdd && (
       <div className="flex items-center justify-end gap-3">
-        <Button onClick={addRow} variant="add" size="sm" className="gap-1">
+        <Button onClick={addRow} variant="add" size="sm" className="gap-1 disabled:cursor-default disabled:opacity-40">
           <Plus className="size-4" />{addLabel}
         </Button>
       </div>

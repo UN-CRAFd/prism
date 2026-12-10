@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./tooltip";
 import { cn } from "@/lib/utils";
+import { useReadOnly } from "@/components/ui/read-only-context";
 
 /**
  * Hover hint using the app tooltip — use instead of the native `title` attribute.
@@ -15,6 +16,8 @@ import { cn } from "@/lib/utils";
  *   don't fire pointer events, so the child is wrapped in <span className="inline-flex">
  *   which receives the hover instead.
  * - The child must accept a ref and props (a DOM element or a forwardRef component).
+ * - `hideWhenReadOnly`: for row action buttons (edit / delete / add). In a view-only document
+ *   (inside <ReadOnlyProvider readOnly>) the button is inert, so it gets no tooltip.
  * - A tooltip does not name a control: icon-only buttons still need an aria-label.
  */
 export function Hint({
@@ -22,6 +25,7 @@ export function Hint({
   side,
   multiline,
   disabled,
+  hideWhenReadOnly,
   className,
   children,
 }: {
@@ -29,10 +33,13 @@ export function Hint({
   side?: "top" | "right" | "bottom" | "left";
   multiline?: boolean;
   disabled?: boolean;
+  hideWhenReadOnly?: boolean;
   className?: string;
   children: React.ReactElement;
 }) {
+  const readOnly = useReadOnly();
   if (label === undefined || label === null || label === false || label === "") return children;
+  if (hideWhenReadOnly && readOnly) return children;
   return (
     <Tooltip>
       <TooltipTrigger asChild>

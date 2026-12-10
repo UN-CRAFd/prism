@@ -180,7 +180,7 @@ export function SdgTargetsEditor({
             </SelectContent>
           </Select>
 
-          <Button variant="add" onClick={addTarget} disabled={!pickTarget} size="sm" className="shrink-0">
+          <Button variant="add" onClick={addTarget} disabled={!pickTarget} size="sm" className="shrink-0 [fieldset:disabled_&]:opacity-40 [fieldset:disabled_&]:cursor-default">
             <Plus className="size-4 mr-1" />{labels.adminEditor.add}
           </Button>
         </div>
@@ -247,7 +247,7 @@ export function SdgTargetsEditor({
                       {!readOnly && (
                         <button
                           onClick={() => removeTarget(s.target_code)}
-                          className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                          className="text-muted-foreground enabled:hover:text-destructive transition-colors shrink-0 disabled:cursor-default disabled:opacity-40"
                         >
                           <Trash2 className="size-3.5" />
                         </button>

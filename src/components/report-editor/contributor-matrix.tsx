@@ -626,7 +626,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
   };
   const addRow = (
     <div className="flex shrink-0 items-center justify-end gap-3">
-      <Button variant="add" onClick={handleAdd} disabled={adding} size="sm" className="gap-1">
+      <Button variant="add" onClick={handleAdd} disabled={adding} size="sm" className="gap-1 [fieldset:disabled_&]:opacity-40 [fieldset:disabled_&]:cursor-default">
         {adding ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4" />{config.labels.addEntry}</>}
       </Button>
     </div>
@@ -769,7 +769,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                     })}
 
                     <td className="px-2 py-2 border-l border-t text-center">
-                      <button onClick={() => onDelete(row)} disabled={deleting === row.entityId} className="text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40" aria-label={config.deleteAriaLabel}>
+                      <button onClick={() => onDelete(row)} disabled={deleting === row.entityId} className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default" aria-label={config.deleteAriaLabel}>
                         {deleting === row.entityId ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                       </button>
                     </td>

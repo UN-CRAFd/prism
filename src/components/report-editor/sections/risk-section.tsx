@@ -615,7 +615,7 @@ export function RiskSection({
           while the draft row is open (one draft at a time). */}
       {!showAddRow && (
         <div className="flex justify-end">
-          <Button type="button" variant="add" size="sm" onClick={() => setShowAddRow(true)} className="gap-1">
+          <Button type="button" variant="add" size="sm" onClick={() => setShowAddRow(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
             <Plus className="size-4" />Add risk
           </Button>
         </div>

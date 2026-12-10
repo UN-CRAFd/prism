@@ -390,7 +390,7 @@ export function TrancheScheduleEditor({
         </div>
         {/* Below the table, right-aligned — like the other Add buttons. */}
         <div className="flex justify-end">
-          <Button onClick={addTrancheColumn} size="sm" variant="add" className="gap-1">
+          <Button onClick={addTrancheColumn} size="sm" variant="add" className="gap-1 disabled:cursor-default disabled:opacity-40">
             <Plus className="size-4" />Add more tranches
           </Button>
         </div>

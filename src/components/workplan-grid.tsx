@@ -1512,12 +1512,12 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
     // Each add button wears the colour of the level it adds (matching its band),
     // a shade darker on hover.
     const tone = {
-      outcome: "border-crafd-yellow-600 bg-[#F9E1AD] hover:border-crafd-yellow-700 hover:bg-crafd-yellow-400",
-      output: "border-crafd-yellow-400 bg-[#FDF7EA] hover:border-crafd-yellow-500 hover:bg-crafd-yellow-200",
-      activity: "border-crafd-grey-200 bg-white hover:border-crafd-yellow-400 hover:bg-crafd-yellow-50",
+      outcome: "border-crafd-yellow-600 bg-[#F9E1AD] enabled:hover:border-crafd-yellow-700 enabled:hover:bg-crafd-yellow-400",
+      output: "border-crafd-yellow-400 bg-[#FDF7EA] enabled:hover:border-crafd-yellow-500 enabled:hover:bg-crafd-yellow-200",
+      activity: "border-crafd-grey-200 bg-white enabled:hover:border-crafd-yellow-400 enabled:hover:bg-crafd-yellow-50",
     }[level];
     const button = (
-      <Button type="button" variant="add" size="sm" onClick={onAdd} disabled={readOnly} className={cn("gap-1", tone)}>
+      <Button type="button" variant="add" size="sm" onClick={onAdd} disabled={readOnly} className={cn("gap-1 disabled:cursor-default disabled:opacity-40", tone)}>
         <Plus className="size-4" />{label}
       </Button>
     );
@@ -1605,7 +1605,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                       action={
                         <button
                           onClick={() => deleteCluster(cluster.clusterId)}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:cursor-default disabled:opacity-40"
                           aria-label="Delete outcome"
                         >
                           <Trash2 className="size-3.5" />
@@ -1638,7 +1638,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                       action={
                         <button
                           onClick={() => deleteObjective(sec.sectionId)}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:cursor-default disabled:opacity-40"
                           aria-label="Delete output"
                         >
                           <Trash2 className="size-3.5" />
@@ -1755,7 +1755,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                       <td rowSpan={partnerMode ? 2 : 1} className="px-2 py-2 align-middle text-center border-l">
                         <button
                           onClick={() => deleteActivity(row.key)}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:cursor-default disabled:opacity-40"
                           aria-label="Delete activity"
                         >
                           <Trash2 className="size-3.5" />

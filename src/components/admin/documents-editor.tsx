@@ -317,7 +317,7 @@ export function DocumentsEditor({
                       <button
                         onClick={() => handleDelete(doc)}
                         disabled={deletingId === doc.id}
-                        className="text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
+                        className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default"
                         aria-label={d.delete}
                       >
                         {deletingId === doc.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}

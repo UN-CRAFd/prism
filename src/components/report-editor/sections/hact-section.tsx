@@ -306,21 +306,21 @@ export function HactSection({
                             </button>
                           </Hint>
                         ) : (
-                          <Hint label="Edit recommendation">
+                          <Hint label="Edit recommendation" hideWhenReadOnly>
                             <button aria-label="Edit recommendation"
                               type="button"
                               onClick={() => setEditingId(r.id)}
-                              className="rounded p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                              className="rounded p-1.5 text-muted-foreground enabled:hover:text-foreground enabled:hover:bg-muted transition-colors disabled:cursor-default disabled:opacity-40"
                             >
                               <Pencil className="size-3.5" />
                             </button>
                           </Hint>
                         )}
-                        <Hint label="Delete recommendation">
+                        <Hint label="Delete recommendation" hideWhenReadOnly>
                           <button aria-label="Delete recommendation"
                             type="button"
                             onClick={() => deleteRow(r, i + 1)}
-                            className="rounded p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            className="rounded p-1.5 text-muted-foreground enabled:hover:text-destructive enabled:hover:bg-destructive/10 transition-colors disabled:cursor-default disabled:opacity-40"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -337,7 +337,7 @@ export function HactSection({
 
       {canEditAll && !loading && (
         <div className="flex justify-end">
-          <Button size="sm" variant="add" onClick={addRow} disabled={adding} className="gap-1">
+          <Button size="sm" variant="add" onClick={addRow} disabled={adding} className="gap-1 [fieldset:disabled_&]:opacity-40 [fieldset:disabled_&]:cursor-default">
             <Plus className="size-4" />Add recommendation
           </Button>
         </div>

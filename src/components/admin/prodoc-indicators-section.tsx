@@ -490,8 +490,8 @@ export function ProdocIndicatorsSection({
                         const blocked = blockers.length > 0;
                         return (
                         <div className="flex items-center justify-end">
-                          <Hint label={blocked ? `Has data in ${blockers.join(", ")} — clear it first to remove.` : "Remove indicator"} disabled>
-                            <button disabled={readOnly || blocked || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className={"text-muted-foreground hover:text-destructive disabled:opacity-40 " + (blocked ? "disabled:cursor-not-allowed hover:text-muted-foreground" : "")} aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
+                          <Hint label={blocked ? `Has data in ${blockers.join(", ")} — clear it first to remove.` : "Remove indicator"} disabled hideWhenReadOnly>
+                            <button disabled={readOnly || blocked || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className={"text-muted-foreground enabled:hover:text-destructive disabled:opacity-40 " + (blocked ? "disabled:cursor-not-allowed enabled:hover:text-muted-foreground" : "disabled:cursor-default")} aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
                           </Hint>
                         </div>
                         );
@@ -506,11 +506,11 @@ export function ProdocIndicatorsSection({
                         </div>
                       ) : (
                         <div className="flex items-center justify-end gap-2">
-                          <Hint label="Edit indicator" disabled>
-                            <button disabled={readOnly} onClick={() => startEdit(line)} className="text-muted-foreground hover:text-foreground disabled:opacity-40" aria-label={`Edit indicator ${line.indicator_name}`}><Pencil className="size-3.5" /></button>
+                          <Hint label="Edit indicator" disabled hideWhenReadOnly>
+                            <button disabled={readOnly} onClick={() => startEdit(line)} className="text-muted-foreground enabled:hover:text-foreground disabled:opacity-40 disabled:cursor-default" aria-label={`Edit indicator ${line.indicator_name}`}><Pencil className="size-3.5" /></button>
                           </Hint>
-                          <Hint label="Remove indicator" disabled>
-                            <button disabled={readOnly || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className="text-muted-foreground hover:text-destructive disabled:opacity-40" aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
+                          <Hint label="Remove indicator" disabled hideWhenReadOnly>
+                            <button disabled={readOnly || deletingId === line.id} onClick={async () => { setDeletingId(line.id); try { await onDelete(line.id); } finally { setDeletingId(null); } }} className="text-muted-foreground enabled:hover:text-destructive disabled:opacity-40 disabled:cursor-default" aria-label={`Remove indicator ${line.indicator_name}`}>{deletingId === line.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}</button>
                           </Hint>
                         </div>
                       )}
@@ -635,13 +635,13 @@ export function ProdocIndicatorsSection({
                   <Button type="button" variant="outline" size="sm" onClick={() => setPickingStandard(false)}>{labels.common.cancel}</Button>
                 </>
               ) : (
-                <Button type="button" variant="add" size="sm" onClick={() => setPickingStandard(true)} disabled={readOnly} className="gap-1">
+                <Button type="button" variant="add" size="sm" onClick={() => setPickingStandard(true)} disabled={readOnly} className="gap-1 disabled:cursor-default disabled:opacity-40">
                   <Plus className="size-4" />
                   Add standard indicator
                 </Button>
               )
             )}
-            <Button type="button" variant="add" size="sm" onClick={() => openCreate("")} className="gap-1 shrink-0">
+            <Button type="button" variant="add" size="sm" onClick={() => openCreate("")} className="gap-1 shrink-0 disabled:cursor-default disabled:opacity-40">
               <Plus className="size-4" />
               Add indicator
             </Button>

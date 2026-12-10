@@ -193,7 +193,7 @@ export function SignaturesEditor({
                   <button
                     onClick={() => removeContactSignatory(c)}
                     disabled={deletingContactId === c.id}
-                    className="shrink-0 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
+                    className="shrink-0 text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default"
                     aria-label={s.remove}
                   >
                     {deletingContactId === c.id
@@ -235,7 +235,7 @@ export function SignaturesEditor({
                     <button
                       onClick={() => deleteStandalone(item)}
                       disabled={deletingId === item.id}
-                      className="shrink-0 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40"
+                      className="shrink-0 text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default"
                       aria-label={s.remove}
                     >
                       {deletingId === item.id

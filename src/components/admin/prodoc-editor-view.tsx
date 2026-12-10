@@ -1776,10 +1776,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   </td>
                                   <td className="px-4 py-3 align-top">
                                     <div className="flex h-8 items-center justify-start gap-2">
-                                      <button onClick={() => { setEditingRiskId(risk.id); setEditingRiskName(risk.risk_name); setEditingRiskDescription(risk.risk_description ?? ""); setEditingRiskCategory(risk.risk_category ?? []); setEditingRiskApprovedMitigation(risk.approved_mitigation ?? ""); setEditRiskErrors({ name: false, description: false }); }} className="text-muted-foreground hover:text-foreground transition-colors">
+                                      <button onClick={() => { setEditingRiskId(risk.id); setEditingRiskName(risk.risk_name); setEditingRiskDescription(risk.risk_description ?? ""); setEditingRiskCategory(risk.risk_category ?? []); setEditingRiskApprovedMitigation(risk.approved_mitigation ?? ""); setEditRiskErrors({ name: false, description: false }); }} className="text-muted-foreground enabled:hover:text-foreground transition-colors disabled:cursor-default disabled:opacity-40">
                                         <Pencil className="size-3.5" />
                                       </button>
-                                      <button onClick={() => handleRiskDelete(risk.id)} disabled={deletingRiskId === risk.id} className="text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40">
+                                      <button onClick={() => handleRiskDelete(risk.id)} disabled={deletingRiskId === risk.id} className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default">
                                         {deletingRiskId === risk.id ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                                       </button>
                                     </div>
@@ -1860,7 +1860,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                 )}
                 {!showAddRiskRow && !readOnly && (
                   <div className="flex justify-end">
-                    <Button type="button" variant="add" size="sm" onClick={() => setShowAddRiskRow(true)} className="gap-1">
+                    <Button type="button" variant="add" size="sm" onClick={() => setShowAddRiskRow(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
                       <Plus className="size-4" />Add risk
                     </Button>
                   </div>

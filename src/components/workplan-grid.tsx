@@ -469,9 +469,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  // Folded outcomes (by number) and outputs (by outcome number + output key).
+  // Folded outcomes, by number.
   const [collapsedOutcomes, setCollapsedOutcomes] = useState<Record<string, boolean>>({});
-  const [collapsedOutputs, setCollapsedOutputs] = useState<Record<string, boolean>>({});
 
   useEffect(() => { onSaveStateChange?.(saveState); }, [saveState, onSaveStateChange]);
 
@@ -748,12 +747,10 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               // Spanning cells close the output off themselves when split (the
               // second row only holds the label + quarters).
               const closeSpan = lastInOutput && split ? "border-b" : undefined;
-              // Folding: an outcome hides its outputs and activities, an output
-              // its activities.
+              // Folding: an outcome hides its outputs and activities (outputs
+              // don't fold on reports).
               const outcomeKey = String(outcomeOrdinal);
-              const outputKey = `${outcomeOrdinal}|${objKey}`;
               const outcomeCollapsed = !!collapsedOutcomes[outcomeKey];
-              const outputCollapsed = !!collapsedOutputs[outputKey];
 
               const activityCell = (
                 <td rowSpan={rowSpan} className={cn("pr-3 py-2 align-top border-r", closeSpan)} style={textPad(2)}>
@@ -778,8 +775,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               return (
                 <Fragment key={a.id}>
                   {showOutcome && (
-                    <tr className={BAND_ROW_TOP}>
-                      <td className="pr-3 py-2 text-sm font-normal text-crafd-grey-900" style={{ ...textPad(0), backgroundColor: RAMP_REPORT.outcome }}>
+                    <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_REPORT.outcome }}>
+                      <td className="pr-3 py-2 text-sm font-normal text-crafd-grey-900" style={textPad(0)}>
                         <div className="flex items-start gap-2">
                           <CollapseToggle collapsed={outcomeCollapsed} label="outcome" className="mt-0.5" onToggle={() => setCollapsedOutcomes((p) => ({ ...p, [outcomeKey]: !p[outcomeKey] }))} />
                           <p className="flex-1 leading-snug"><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{outcomeOrdinal}. Outcome:</span>{a.outcome}</p>
@@ -789,10 +786,12 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     </tr>
                   )}
                   {showObjective && !outcomeCollapsed && (
-                    <tr className={BAND_ROW_TOP}>
-                      <td className="pr-3 py-1.5 text-sm font-normal text-crafd-grey-900" style={{ ...textPad(1), backgroundColor: RAMP_REPORT.output }}>
+                    <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_REPORT.output }}>
+                      <td className="pr-3 py-1.5 text-sm font-normal text-crafd-grey-900" style={textPad(1)}>
                         <div className="flex items-start gap-2">
-                          <CollapseToggle collapsed={outputCollapsed} label="output" className="mt-0.5" onToggle={() => setCollapsedOutputs((p) => ({ ...p, [outputKey]: !p[outputKey] }))} />
+                          {/* No folding on outputs here (only outcomes fold): a blank slot
+                              the arrow's width keeps the text in line with the other levels. */}
+                          <span aria-hidden className="w-4 shrink-0" />
                           <p className="flex-1 leading-snug">
                             {a.objective_num && (
                               <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{a.objective_num}. Output:</span>
@@ -805,7 +804,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     </tr>
                   )}
 
-                  {!outcomeCollapsed && !outputCollapsed && (<>
+                  {!outcomeCollapsed && (<>
 
                   {/* Row 1: activity and progress (spanning) + the last submitted
                       timeline, greyed, then the explanation (spanning). */}
@@ -1582,8 +1581,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
               {clusters.map((cluster, ci) => (
                 <Fragment key={cluster.clusterId}>
                   {/* Outcome cluster header — top level of the hierarchy */}
-                  <tr className={BAND_ROW_TOP}>
-                    <td colSpan={leadCols} className="text-crafd-grey-900 pr-3 py-2.5" style={{ ...textPad(0), backgroundColor: RAMP_PRODOC.outcome }}>
+                  <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_PRODOC.outcome }}>
+                    <td colSpan={leadCols} className="text-crafd-grey-900 pr-3 py-2.5" style={textPad(0)}>
                       <div className="flex items-start gap-2">
                         <CollapseToggle collapsed={!!collapsedClusters[cluster.clusterId]} label="outcome" className="pt-2" onToggle={() => setCollapsedClusters((p) => ({ ...p, [cluster.clusterId]: !p[cluster.clusterId] }))} />
                         <span className="pt-2.5 text-xs font-bold uppercase tracking-wide text-crafd-grey-900 shrink-0">{ci + 1}. Outcome{!partnerMode && <RequiredMark />}</span>
@@ -1616,8 +1615,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                   </tr>
                   {!collapsedClusters[cluster.clusterId] && cluster.sections.map((sec) => (
                     <Fragment key={sec.sectionId}>
-                  <tr className={BAND_ROW_TOP}>
-                    <td colSpan={leadCols} className="py-2 pr-3" style={{ ...textPad(1), backgroundColor: RAMP_PRODOC.output }}>
+                  <tr className={BAND_ROW_TOP} style={{ backgroundColor: RAMP_PRODOC.output }}>
+                    <td colSpan={leadCols} className="py-2 pr-3" style={textPad(1)}>
                       <div className="flex items-start gap-2">
                         <CollapseToggle collapsed={!!collapsedSections[sec.sectionId]} label="output" className="pt-2" onToggle={() => setCollapsedSections((p) => ({ ...p, [sec.sectionId]: !p[sec.sectionId] }))} />
                         <span className="pt-2.5 text-xs font-semibold uppercase tracking-wide text-crafd-grey-900 shrink-0">{sec.objective_num}. Output{!partnerMode && <RequiredMark className="text-crafd-yellow-900" />}</span>

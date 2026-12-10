@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireSession, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
-import { workplanTypeCodeSql, WORKPLAN_STATUS_NOT_COMPLETED } from "@/lib/workplan";
+import { workplanTypeCodeSql, workplanExplanationToShow, WORKPLAN_STATUS_NOT_COMPLETED } from "@/lib/workplan";
 import { countsTowardProgress } from "@/lib/report-sections";
 import { getWordLimits } from "@/lib/word-limits";
 import { wordCount } from "@/lib/word-count";
@@ -361,15 +361,21 @@ export async function GET(req: NextRequest) {
       listOver("results", { context: "results.context", data_driven_decision: "results.data_driven_decision", resulting_impact: "results.resulting_impact" }),
       listOver("lessons_learned", { lesson_learned: "lessons_learned.lesson_learned", adjustment_informed: "lessons_learned.adjustment_informed" }),
       listOver("external_coverage", { description: "external_coverage.description", reach_indicator: "external_coverage.reach_indicator" }),
-      // The report's own work plan window (same match as the Workplan rule above).
-      overIn(
-        `SELECT e.comment
+      // The report's own work plan window (same match as the Workplan rule above). Only an
+      // explanation the form shows counts: a leftover comment behind a status that doesn't
+      // ask for one is hidden from the user, so it can't put the report over the limit.
+      query<Row>(
+        `SELECT e.status, e.comment
            FROM reporting_platform.workplan_entries e
            JOIN reporting_platform.workplan_updates wu ON wu.id = e.update_id AND wu.project_id = $1
            JOIN reporting_platform.reports r ON r.id = $2
           WHERE wu.year = r.year AND wu.type_code = ${workplanTypeCodeSql("r")}`,
-        [projectId, reportId],
-        { comment: "workplan_entries.comment" }
+        [projectId, reportId]
+      ).then((rows) =>
+        rowsOver(
+          rows.map((r) => ({ comment: workplanExplanationToShow(r.status as string | null, r.comment as string | null) })),
+          { comment: "workplan_entries.comment" }
+        )
       ),
       // The Budget description is only typed on project updates; on a report it shows
       // the project document's text, locked, so an old per-report comment never counts.

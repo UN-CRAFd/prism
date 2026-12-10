@@ -4,6 +4,7 @@ import { zipSync, strToU8 } from "fflate";
 import { requireAdmin } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { toPlainText } from "@/lib/richtext";
+import { workplanExplanationToShow } from "@/lib/workplan";
 
 // ── CSV helpers ────────────────────────────────────────────────────────────
 
@@ -495,7 +496,11 @@ export async function GET(req: NextRequest) {
         if (section === "workplan" && !wantReport) continue;
         const cfg = EXPORTS[section];
         const [sql, params] = buildQuery(cfg.sql, dataTypes, projectIds);
-        const rows = (await query(sql, params)) as Record<string, unknown>[];
+        let rows = (await query(sql, params)) as Record<string, unknown>[];
+        // An explanation left over from an earlier status is not exported (stored data is untouched).
+        if (section === "workplan") {
+          rows = rows.map((r) => ({ ...r, comment: workplanExplanationToShow(r.status as string | null, r.comment as string | null) }));
+        }
         writeGrouped(files, "reports/", section, cfg.headers, rows);
       }
     }

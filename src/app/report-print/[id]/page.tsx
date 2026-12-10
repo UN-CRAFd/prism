@@ -8,7 +8,7 @@ import { likelihoodLabel, impactLabel, mitigationRequired } from "@/lib/risk";
 import { statusLabel } from "@/lib/indicators";
 import { documentTitle } from "@/lib/project-updates";
 import labels from "@/lib/labels";
-import { quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear } from "@/lib/workplan";
+import { quarterRange, quartersAfter, quarterFromDate, groupQuartersByYear, workplanExplanationToShow } from "@/lib/workplan";
 import { reportVariant } from "@/lib/report-variant";
 import { useReportVariant } from "@/lib/use-report-variant";
 import { hiddenSectionsFor } from "@/lib/report-sections";
@@ -985,7 +985,7 @@ export default function ReportPrintPage() {
                                   </td>
                                 ))}
                                 <td style={{ ...TD_STYLE, borderLeft: `1px solid ${LINE}`, fontSize: 10, color: "#374151" }}>
-                                  {upd?.comment || "—"}
+                                  {workplanExplanationToShow(upd?.status, upd?.comment) || "—"}
                                 </td>
                               </tr>
                             );
@@ -1021,11 +1021,11 @@ export default function ReportPrintPage() {
                                 {a.implementing_agent.replace(/ \| /g, ", ")}
                               </div>
                             )}
-                            {upd && (upd.status || upd.comment) && (
+                            {upd && (upd.status || workplanExplanationToShow(upd.status, upd.comment)) && (
                               <div style={{ fontSize: 10.5, color: MUTED, marginTop: 2 }}>
                                 {upd.status || ""}
-                                {upd.status && upd.comment ? " · " : ""}
-                                {upd.comment || ""}
+                                {upd.status && workplanExplanationToShow(upd.status, upd.comment) ? " · " : ""}
+                                {workplanExplanationToShow(upd.status, upd.comment) || ""}
                               </div>
                             )}
                           </div>

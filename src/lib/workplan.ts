@@ -38,6 +38,13 @@ export function workplanStatusNeedsExplanation(status: string | null | undefined
   return workplanStatusNeedsDetail(status) || status === WORKPLAN_STATUS_NOT_COMPLETED;
 }
 
+// The explanation to DISPLAY for an activity: the stored comment only while the status asks for
+// one. Switching a status (e.g. "Not completed" -> "Completed") hides the field but keeps the old
+// text in the database, so read-only views, print and exports go through this.
+export function workplanExplanationToShow(status: string | null | undefined, comment: string | null | undefined): string | null {
+  return workplanStatusNeedsExplanation(status) && comment ? comment : null;
+}
+
 // One-line meaning shown beside the status name in the progress dropdown.
 export function workplanStatusDescription(status: string): string {
   if (status === WORKPLAN_STATUS_COMPLETED) return "Activity fully carried out.";

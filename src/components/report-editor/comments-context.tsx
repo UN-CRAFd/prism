@@ -79,6 +79,8 @@ interface CommentsContextValue {
   enabled: boolean;
   readOnly: boolean;
   role: string;
+  /** False while the document is with CRAF'd or finished: partners then see no comments at all. */
+  editable: boolean;
   reportId: number | null;
   commentsFor: (section: string, itemId: number | null) => ItemComment[];
   add: (section: string, itemId: number | null, body: string, parentId?: number | null) => Promise<void>;
@@ -92,6 +94,7 @@ const CommentsContext = createContext<CommentsContextValue>({
   enabled: false,
   readOnly: false,
   role: "admin",
+  editable: true,
   reportId: null,
   commentsFor: () => [],
   add: async () => {},
@@ -112,12 +115,14 @@ export function CommentsProvider({
   enabled,
   readOnly = false,
   role = "admin",
+  editable = true,
   children,
 }: {
   reportId: number | null;
   enabled: boolean;
   readOnly?: boolean;
   role?: string;
+  editable?: boolean;
   children: ReactNode;
 }) {
   const confirm = useConfirm();
@@ -189,7 +194,7 @@ export function CommentsProvider({
   }, [confirm]);
 
   return (
-    <CommentsContext.Provider value={{ enabled, readOnly, role, reportId, commentsFor, add, setResolved, setAddressed, updateBody, remove }}>
+    <CommentsContext.Provider value={{ enabled, readOnly, role, editable, reportId, commentsFor, add, setResolved, setAddressed, updateBody, remove }}>
       {children}
     </CommentsContext.Provider>
   );
@@ -200,7 +205,7 @@ export function CommentsProvider({
 // `readOnly` makes controls non-interactive; `role` decides which controls appear.
 // `itemId` null attaches to the section.
 export function ItemComments({ section, itemId }: { section: string; itemId?: number | null }) {
-  const { enabled, readOnly, role, commentsFor, add, setResolved, setAddressed, updateBody, remove } = useComments();
+  const { enabled, readOnly, role, editable, commentsFor, add, setResolved, setAddressed, updateBody, remove } = useComments();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -270,7 +275,8 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
     };
   }, [open]);
 
-  if (!enabled) return null;
+  // Partners see no comments (and no marker) while the document is with CRAF'd or finished.
+  if (!enabled || (role === "partner" && !editable)) return null;
 
   const list = commentsFor(section, itemId ?? null);
   // Replies are threaded beneath their parent; they don't count as top-level comments.

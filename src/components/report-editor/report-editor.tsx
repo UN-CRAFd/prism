@@ -936,7 +936,7 @@ export function ReportEditor({
     user?.organization?.toLowerCase() === selectedReport?.partner_short_name?.toLowerCase();
 
   return (
-    <CommentsProvider reportId={reportId} enabled={reportId != null} readOnly={mode !== "admin"} role={mode === "admin" ? "admin" : "partner"}>
+    <CommentsProvider reportId={reportId} enabled={reportId != null} readOnly={mode !== "admin"} role={mode === "admin" ? "admin" : "partner"} editable={mode === "admin" || !statusReadOnly}>
     <div className="flex flex-col h-full bg-background">
 
       {/* Top bar */}

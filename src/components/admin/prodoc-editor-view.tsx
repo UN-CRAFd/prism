@@ -1468,6 +1468,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       enabled={!!selectedProdocId}
       readOnly={isPartner}
       role={isPartner ? "partner" : "admin"}
+      editable={!isPartner || !statusReadOnly}
     >
     <div className="flex flex-col h-full">
 

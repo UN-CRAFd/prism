@@ -7,6 +7,7 @@ import { STATUS_PARTNER_REVIEW } from "@/lib/report-status";
 import { cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import type { ProjectAction } from "@/lib/partner-projects";
+import { dueTone, DUE_TONE_TEXT } from "@/lib/due-tone";
 
 // The row's button: Continue (to complete), Revise (back with the partner for changes).
 function actionButtonLabel(status: string): string {
@@ -28,15 +29,10 @@ export function ActionRow({ action }: { action: ProjectAction }) {
   } else if (!action.dueDateFormatted) {
     subtitle = "No due date set";
     subtitleClass = "text-muted-foreground";
-  } else if (action.overdue) {
-    subtitle = `Overdue · due ${action.dueDateFormatted}`;
-    subtitleClass = "text-red-600";
-  } else if (action.dueSoon) {
-    subtitle = `Due ${action.dueDateFormatted}`;
-    subtitleClass = "text-crafd-yellow-900";
   } else {
-    subtitle = `Due ${action.dueDateFormatted}`;
-    subtitleClass = "text-muted-foreground";
+    const tone = action.dueIso ? dueTone(action.dueIso) : "later";
+    subtitle = tone === "overdue" ? `Overdue · due ${action.dueDateFormatted}` : `Due ${action.dueDateFormatted}`;
+    subtitleClass = DUE_TONE_TEXT[tone];
   }
 
   // The title follows the button: "Revise …" in Partner Review, "Complete …" when Open.

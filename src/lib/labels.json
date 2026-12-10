@@ -349,7 +349,7 @@
     "feedbackText": "Tell us what worked and what could be easier. Your feedback goes to the CRAF'd team.",
     "feedbackButton": "Give feedback",
     "toComplete": "{count} to complete",
-    "overBudget": "over budget"
+    "overBudget": "Over budget"
   },
   "authorization": {
     "heading": "Authorization",

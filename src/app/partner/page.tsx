@@ -11,6 +11,7 @@ import type { FeedbackComment, PartnerProject, UpdateDoc } from "@/lib/partner-p
 import type { Report } from "@/lib/types";
 import { HorizontalTimeline } from "@/components/partner/horizontal-timeline";
 import { ActionRow } from "@/components/partner/project-rows";
+import { dueTone, DUE_TONE_TEXT } from "@/lib/due-tone";
 import { isFinalStatus } from "@/lib/report-status";
 
 export default function PartnerHomePage() {
@@ -176,10 +177,9 @@ function ProjectBox({
   const grant = project.grant_size_usd != null && project.grant_size_usd !== "" && Number.isFinite(Number(project.grant_size_usd))
     ? `USD ${Number(project.grant_size_usd).toLocaleString("en-US", { maximumFractionDigits: 2 })}`
     : "—";
-  // Next deadline: red with an "Overdue" line once past, dark yellow within 14 days.
-  const dueDate = project.nextDeadlineIso ? new Date(project.nextDeadlineIso) : null;
-  const deadlineOverdue = dueDate != null && dueDate < new Date();
-  const deadlineSoon = dueDate != null && !deadlineOverdue && dueDate <= new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  // Next deadline: coloured by how far away it is (see lib/due-tone.ts), with an "Overdue" line once past.
+  const deadlineTone = project.nextDeadlineIso ? dueTone(project.nextDeadlineIso) : null;
+  const deadlineOverdue = deadlineTone === "overdue";
   const tiles: { label: string; value: string; sub?: string; valueClass?: string; subClass?: string }[] = [
     // "Requested" until the project document is approved, "Grant" after.
     { label: isFinalStatus(project.prodoc.status) ? h.tiles.grant : h.tiles.requested, value: grant },
@@ -192,7 +192,7 @@ function ProjectBox({
     {
       label: h.tiles.nextDeadline,
       value: project.nextDeadline ?? "—",
-      valueClass: deadlineOverdue ? "text-red-600" : deadlineSoon ? "text-crafd-yellow-900" : undefined,
+      valueClass: deadlineTone ? DUE_TONE_TEXT[deadlineTone] : undefined,
       sub: deadlineOverdue ? h.overdue : undefined,
       subClass: "text-red-600",
     },

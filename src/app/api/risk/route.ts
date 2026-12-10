@@ -112,7 +112,21 @@ export async function GET(req: NextRequest) {
                 CASE WHEN rm.source_risk_id IS NULL THEN NULL
                      ELSE COALESCE(pl.v, pdb.likelihood) END AS previous_likelihood,
                 CASE WHEN rm.source_risk_id IS NULL THEN NULL
-                     ELSE COALESCE(pi.v, pdb.impact) END     AS previous_impact
+                     ELSE COALESCE(pi.v, pdb.impact) END     AS previous_impact,
+                -- history: this risk in every EARLIER report of the project (matched by
+                -- origin_risk_id), oldest first — the "Former reports" year columns.
+                COALESCE((
+                  SELECT json_agg(json_build_object(
+                           'year', r3.year,
+                           'likelihood', rm3.updated_likelihood,
+                           'impact', rm3.updated_impact,
+                           'status', rm3.risk_status
+                         ) ORDER BY r3.year, r3.id)
+                    FROM reporting_platform.risk_management rm3
+                    JOIN reporting_platform.reports r3 ON r3.id = rm3.report_id AND r3.data_type = 'report'
+                   WHERE r3.project_id = cur.project_id AND r3.year < cur.year
+                     AND rm3.origin_risk_id = rm.origin_risk_id
+                ), '[]'::json) AS history
            FROM reporting_platform.risk_management rm ${ORIGIN_JOIN}
            JOIN reporting_platform.reports cur ON cur.id = rm.report_id
            LEFT JOIN LATERAL (

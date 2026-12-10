@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { usePastYears, PastYearChips } from "@/components/report-editor/past-year-chips";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { cn } from "@/lib/utils";
@@ -38,18 +39,23 @@ function RiskLevelBadge({ likelihood, impact }: { likelihood: number | null; imp
 //   changed   → likelihood, impact and mitigation editable, all required
 //   happened  → likelihood empty; impact + mitigation editable and required
 //
-// Final reports (isFinal) ask no update, only: #(48) | Risk(440) | Did this risk
-// occur?(170) | Mitigation | Actions. Yes is stored as risk_status 'happened' and opens
-// the (required) mitigation: what they did about it; No is stored as 'unchanged' (the
-// server carries the previous likelihood / impact forward for the history). Risks
-// added in a final report are risks that occurred: no likelihood / impact, a mitigation.
+// Final reports (isFinal) use the same layout without the updated Likelihood column and
+// without a fixed "Last report" pair: "Former reports" year chips (like the budget's)
+// pick which earlier reports are shown, each as read-only Likelihood + Impact columns:
+//   #(48) | Risk(280) | [chosen former years, 160 each] |
+//   During the project, this risk…(170) + Impact(100) + [Level] + Mitigation(rest) | Actions
+// Mitigation takes the spare width, so the gaps around Impact stay even.
+// "occurred" is stored as risk_status 'happened' and, like 'happened' on an annual report,
+// opens the impact and the mitigation (both required); "did not occur" is stored as
+// 'unchanged' (the server carries the previous likelihood / impact forward for the
+// history). Risks added in a final report are risks that occurred: impact + mitigation.
 
 export interface RiskSectionProps {
   risks: Risk[];
   riskStates: Record<number, RiskState>;
   reportYear: number;
   isAdmin: boolean;
-  /** Final report: "Did this risk occur?" + mitigation instead of an updated assessment. */
+  /** Final report: "During the project, this risk… occurred / did not occur", no updated likelihood. */
   isFinal?: boolean;
 
   newRiskName: string;
@@ -66,8 +72,8 @@ export interface RiskSectionProps {
 }
 
 const BASE_MIN_W = 1168;   // min-width of the table (incl. the 160px "Last report" group and the 170px status column)
-const FINAL_RISK_W = 440;  // final reports: the Risk column gets more room (mitigation is short)
-const FINAL_MIN_W = 960;   // # + risk + occurred + mitigation (final reports)
+const LIKELIHOOD_W = 100;  // the updated Likelihood column (not on final reports)
+const PAST_GROUP_W = 160;  // one former report's Likelihood + Impact (final reports, when shown)
 
 // Read-only badges for the "Last report" columns. The wrapping cell already has
 // opacity-60, so the colours show as suitably muted without further changes.
@@ -142,13 +148,13 @@ export function RiskSection({
   useEffect(() => () => { if (freshTimer.current) clearTimeout(freshTimer.current); }, []);
 
   async function saveNewRisk() {
-    // A final report records no likelihood / impact for a new risk (it occurred).
-    if (!newRiskName.trim() || !newRiskDescription.trim() || (!isFinal && (newLikelihood == null || newImpact == null))) {
+    // A final report records no likelihood for a new risk (it occurred), only its impact.
+    if (!newRiskName.trim() || !newRiskDescription.trim() || newImpact == null || (!isFinal && newLikelihood == null)) {
       setAddTried(true);
       return;
     }
     idsBeforeAddRef.current = new Set(risks.map((r) => r.id));
-    const added = await handleRiskAdd(isFinal ? undefined : { updated_likelihood: newLikelihood, updated_impact: newImpact });
+    const added = await handleRiskAdd({ updated_likelihood: isFinal ? null : newLikelihood, updated_impact: newImpact });
     if (!added) idsBeforeAddRef.current = null;
     if (added) {
       setShowAddRow(false);
@@ -171,9 +177,23 @@ export function RiskSection({
   // The Actions column only exists when there is something to act on: a
   // risk added in this report (carried-over risks can't be edited or deleted).
   const hasNewRisk = risks.some((r) => r.source_risk_id === null);
-  const minWidth = (isFinal ? FINAL_MIN_W : BASE_MIN_W) - (hasNewRisk ? 0 : 80);
-  // Columns after "Risk" (for the draft row's spanning cell).
-  const assessmentCols = isFinal ? 2 : 2 + (isAdmin ? 5 : 4);
+
+  // "Former reports" chips (final reports): every earlier report year any risk
+  // appears in. Each chip shown adds that year's Likelihood + Impact, read-only.
+  const historyYears = useMemo(
+    () => (isFinal ? [...new Set(risks.flatMap((r) => (r.history ?? []).map((h) => h.year))), reportYear] : []),
+    [isFinal, risks, reportYear],
+  );
+  const { pastYears, shownYears, toggleYear } = usePastYears(historyYears, isFinal ? reportYear : null, "risk");
+  const shownPast = pastYears.filter((y) => shownYears.has(y));
+  const histFor = (risk: Risk, year: number) => (risk.history ?? []).find((h) => h.year === year);
+
+  const showLikelihood = !isFinal;
+  // A final report drops the updated Likelihood and the fixed "Last report" pair (160).
+  const minWidth = BASE_MIN_W - (showLikelihood ? 0 : LIKELIHOOD_W) - (isFinal ? 160 : 0) + shownPast.length * PAST_GROUP_W - (hasNewRisk ? 0 : 80);
+  // Draft row: the form spans Risk, the former years, Last report, the status and
+  // the assessment (Likelihood, Impact); on an admin report it stops before Risk level.
+  const formCols = 1 + 2 * shownPast.length + (isFinal ? 0 : 2) + 1 + (showLikelihood ? 1 : 0) + 1;
 
   // "Since the last report, this risk…": picking a response resets the current-year
   // assessment. 'changed' / 'happened' start from empty likelihood, impact and
@@ -208,6 +228,8 @@ export function RiskSection({
 
   return (
     <div className="space-y-4">
+      {/* Former reports (final reports): same year chips as the budget's. */}
+      {isFinal && <PastYearChips pastYears={pastYears} shownYears={shownYears} onToggle={toggleYear} />}
       {risks.length === 0 && !showAddRow ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
           {labels.partnerEditor.emptyRisks}
@@ -221,21 +243,21 @@ export function RiskSection({
                 <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: 48, minWidth: 48 }}>
                   {labels.risk.columns.number}
                 </th>
-                <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: isFinal ? FINAL_RISK_W : 280, minWidth: isFinal ? FINAL_RISK_W : 280 }}>
+                <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: 280, minWidth: 280 }}>
                   {labels.risk.columns.risk}<RequiredMark />
                 </th>
 
-                {isFinal ? (
-                  <>
-                    <th rowSpan={2} className={cn("text-left px-2 py-2 border-l border-b align-bottom", HEAD_COLOR, CURRENT_YEAR_HEAD)} style={{ width: 170, minWidth: 170 }}>
-                      {labels.risk.occurred}<RequiredMark className="text-crafd-yellow-900" />
-                    </th>
-                    <th rowSpan={2} className={cn("text-left px-2 py-2 border-b align-bottom", HEAD_COLOR, CURRENT_YEAR_HEAD)}>
-                      {labels.risk.columns.mitigation}<RequiredMark className="text-crafd-yellow-900" />
-                    </th>
-                  </>
-                ) : (<>
-                {/* Last report: latest previous likelihood + impact (read-only) */}
+                {/* Former reports (final reports, when their chip is on): read-only
+                    likelihood + impact as that report recorded them. */}
+                {shownPast.map((y) => (
+                  <th key={y} colSpan={2} className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, HEAD_BG)} style={{ width: PAST_GROUP_W, minWidth: PAST_GROUP_W }}>
+                    {y}
+                  </th>
+                ))}
+
+                {/* Last report (annual reports): latest previous likelihood + impact (read-only).
+                    A final report has no fixed column: the chips pick the earlier reports. */}
+                {!isFinal && (
                 <th
                   colSpan={2}
                   className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, HEAD_BG)}
@@ -243,13 +265,14 @@ export function RiskSection({
                 >
                   {labels.risk.lastReport}
                 </th>
+                )}
 
-                {/* Current-year group: Status + Likelihood + Impact + [Risk Level (admin)] + Mitigation */}
+                {/* Current-year group: Status + [Likelihood] + Impact + [Risk Level (admin)] + Mitigation */}
                 {isAdmin ? (
                   <>
                     {/* Risk level is a header cell covering both header rows, so the year
                         group is split around it (Status / Likelihood / Impact, then Mitigation). */}
-                    <th colSpan={3} className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)}>
+                    <th colSpan={showLikelihood ? 3 : 2} className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)}>
                       {reportYear}
                     </th>
                     <th rowSpan={2} className={cn("px-2 py-1.5 text-left border-l border-b align-bottom", HEAD_COLOR, CURRENT_YEAR_HEAD)} style={{ width: 100, minWidth: 100 }}>
@@ -258,24 +281,31 @@ export function RiskSection({
                     <th className={cn("px-2 py-2 border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)} />
                   </>
                 ) : (
-                  <th colSpan={4} className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)}>
+                  <th colSpan={showLikelihood ? 4 : 3} className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, CURRENT_YEAR_HEAD)}>
                     {reportYear}
                   </th>
                 )}
-                </>)}
 
                 {hasNewRisk && <th rowSpan={2} className={cn("border-b", HEAD_BG)} style={{ width: 80, minWidth: 80 }} />}
               </tr>
 
-              {/* Row 2: sub-column labels (none in a final report) */}
-              {!isFinal && <tr>
+              {/* Row 2: sub-column labels */}
+              <tr>
+                {shownPast.map((y) => (
+                  <Fragment key={y}>
+                    <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>Likelihood</th>
+                    <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>Impact</th>
+                  </Fragment>
+                ))}
+                {!isFinal && (<>
                 <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>Likelihood</th>
                 <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>Impact</th>
-                <th className={cn(curSubHead, "border-l")} style={{ width: 170, minWidth: 170 }}>{labels.risk.columns.status}<RequiredMark className="text-crafd-yellow-900" /></th>
-                <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Likelihood<RequiredMark className="text-crafd-yellow-900" /></th>
+                </>)}
+                <th className={cn(curSubHead, "border-l")} style={{ width: 170, minWidth: 170 }}>{isFinal ? labels.risk.occurred : labels.risk.columns.status}<RequiredMark className="text-crafd-yellow-900" /></th>
+                {showLikelihood && <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Likelihood<RequiredMark className="text-crafd-yellow-900" /></th>}
                 <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>Impact<RequiredMark className="text-crafd-yellow-900" /></th>
-                <th className={curSubHead} style={{ width: 230, minWidth: 230 }}>Mitigation<RequiredMark className="text-crafd-yellow-900" /></th>
-              </tr>}
+                <th className={curSubHead} style={isFinal ? { minWidth: 230 } : { width: 230, minWidth: 230 }}>Mitigation<RequiredMark className="text-crafd-yellow-900" /></th>
+              </tr>
             </thead>
 
             <tbody className="divide-y">
@@ -359,45 +389,23 @@ export function RiskSection({
                       )}
                     </td>
 
-                    {isFinal ? (
-                      <>
-                        {/* Did this risk occur? New risks were added because they occurred. */}
-                        <td className="px-3 py-3 border-t border-l">
-                          {isNew ? (
-                            <span className="flex h-8 items-center text-sm text-muted-foreground">{labels.risk.occurredYes}</span>
-                          ) : (
-                            <Select
-                              value={state.risk_status === "happened" ? "yes" : state.risk_status === "unchanged" ? "no" : ""}
-                              onValueChange={(v) => setRiskStatus(risk.id, v === "yes" ? "happened" : "unchanged")}
-                            >
-                              <SelectTrigger className="w-full h-8 px-2 gap-1.5">
-                                {state.risk_status === "happened" || state.risk_status === "unchanged"
-                                  ? <span className="text-sm">{state.risk_status === "happened" ? labels.risk.occurredYes : labels.risk.occurredNo}</span>
-                                  : <span className="text-muted-foreground text-sm px-1">{labels.risk.occurredPlaceholder}</span>}
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="yes">{labels.risk.occurredYes}</SelectItem>
-                                <SelectItem value="no">{labels.risk.occurredNo}</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </td>
-                        {/* Mitigation: what they did about it (only when it occurred) */}
-                        <td className="px-3 py-3 border-t">
-                          {(isNew || state.risk_status === "happened") && (
-                            <>
-                              <Textarea
-                                value={state.updated_mitigation}
-                                onChange={(e) => updateRisk(risk.id, { updated_mitigation: e.target.value })}
-                                placeholder={labels.risk.occurredMitigationPlaceholder}
-                                className="text-sm min-h-[80px] resize-y w-full"
-                              />
-                              <WordCounter value={state.updated_mitigation} limitKey="risk_management.updated_mitigation" />
-                            </>
-                          )}
-                        </td>
-                      </>
-                    ) : (<>
+                    {/* Former reports (final reports, when shown): what that report recorded — greyed, read-only */}
+                    {shownPast.map((y) => {
+                      const h = isNew ? undefined : histFor(risk, y);
+                      return (
+                        <Fragment key={y}>
+                          <td className="px-3 py-3 border-t border-l bg-neutral-50 opacity-60">
+                            <HistLikelihood v={h?.likelihood} />
+                          </td>
+                          <td className="px-3 py-3 border-t bg-neutral-50 opacity-60">
+                            <HistImpact v={h?.impact} />
+                          </td>
+                        </Fragment>
+                      );
+                    })}
+
+                    {/* Annual reports only — a final report picks its earlier reports with the chips. */}
+                    {!isFinal && (<>
                     {/* Last report: latest previous likelihood / impact — greyed, read-only; "—" for new risks */}
                     <td className="px-3 py-3 border-t border-l bg-neutral-50 opacity-60">
                       <HistLikelihood v={isNew ? null : risk.previous_likelihood} />
@@ -405,11 +413,31 @@ export function RiskSection({
                     <td className="px-3 py-3 border-t bg-neutral-50 opacity-60">
                       <HistImpact v={isNew ? null : risk.previous_impact} />
                     </td>
+                    </>)}
 
-                    {/* Since the last report, this risk… (carried-over risks only) */}
+                    {/* Annual: "Since the last report, this risk…"; final: "During the
+                        project, this risk… occurred / did not occur" (carried-over risks
+                        only; a risk added in a final report occurred). */}
                     <td className="px-3 py-3 border-t border-l">
                       {isNew ? (
-                        <span className="text-muted-foreground text-sm">—</span>
+                        isFinal
+                          ? <span className="flex h-8 items-center text-sm text-muted-foreground">{labels.risk.occurredYes}</span>
+                          : <span className="text-muted-foreground text-sm">—</span>
+                      ) : isFinal ? (
+                        <Select
+                          value={state.risk_status === "happened" || state.risk_status === "unchanged" ? state.risk_status : ""}
+                          onValueChange={(v) => setRiskStatus(risk.id, v as RiskStatus)}
+                        >
+                          <SelectTrigger className="w-full h-8 px-2 gap-1.5">
+                            {state.risk_status === "happened" || state.risk_status === "unchanged"
+                              ? <span className="text-sm truncate">{state.risk_status === "happened" ? labels.risk.occurredYes : labels.risk.occurredNo}</span>
+                              : <span className="text-muted-foreground text-sm px-1">{labels.risk.occurredPlaceholder}</span>}
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="happened">{labels.risk.occurredYes}</SelectItem>
+                            <SelectItem value="unchanged">{labels.risk.occurredNo}</SelectItem>
+                          </SelectContent>
+                        </Select>
                       ) : (
                         <Select value={state.risk_status ?? ""} onValueChange={(v) => setRiskStatus(risk.id, v as RiskStatus)}>
                           <SelectTrigger className="w-full h-8 px-2 gap-1.5">
@@ -426,17 +454,19 @@ export function RiskSection({
                       )}
                     </td>
 
-                    {/* Updated likelihood (empty unless editable) */}
-                    <td className="px-3 py-3 border-t">
-                      {editLikelihood && (
-                        <ScaleSelect
-                          kind="likelihood"
-                          value={state.updated_likelihood}
-                          placeholder={labels.risk.selectLikelihood}
-                          onValueChange={(v) => updateRisk(risk.id, { updated_likelihood: v })}
-                        />
-                      )}
-                    </td>
+                    {/* Updated likelihood (empty unless editable; not on final reports) */}
+                    {showLikelihood && (
+                      <td className="px-3 py-3 border-t">
+                        {editLikelihood && (
+                          <ScaleSelect
+                            kind="likelihood"
+                            value={state.updated_likelihood}
+                            placeholder={labels.risk.selectLikelihood}
+                            onValueChange={(v) => updateRisk(risk.id, { updated_likelihood: v })}
+                          />
+                        )}
+                      </td>
+                    )}
 
                     {/* Updated impact (empty unless editable) */}
                     <td className="px-3 py-3 border-t">
@@ -450,15 +480,17 @@ export function RiskSection({
                       )}
                     </td>
 
-                    {/* Risk level (admin only): new risks as before; carried-over only once both are set */}
+                    {/* Risk level (admin only): new risks as before (on a final report a new
+                        risk occurred, so it is rated like "occurred"); carried-over only once
+                        both are set */}
                     {isAdmin && (
                       <td className="px-3 py-3 border-t">
                         <div className="flex h-8 items-center">
-                          {isNew
+                          {isNew && !isFinal
                             ? <RiskLevelBadge likelihood={state.updated_likelihood} impact={state.updated_impact} />
                             : (() => {
                                 const { likelihood, impact } = reportRiskLevelInputs(
-                                  state.risk_status, state.updated_likelihood, state.updated_impact,
+                                  isNew ? "happened" : state.risk_status, state.updated_likelihood, state.updated_impact,
                                   risk.previous_likelihood ?? null, risk.previous_impact ?? null,
                                 );
                                 return likelihood != null && impact != null
@@ -476,14 +508,13 @@ export function RiskSection({
                           <Textarea
                             value={state.updated_mitigation}
                             onChange={(e) => updateRisk(risk.id, { updated_mitigation: e.target.value })}
-                            placeholder={answeredHappened ? labels.risk.happenedMitigationPlaceholder : answeredChanged ? labels.risk.changedMitigationPlaceholder : labels.risk.newMitigationPlaceholder}
+                            placeholder={isFinal ? labels.risk.occurredMitigationPlaceholder : answeredHappened ? labels.risk.happenedMitigationPlaceholder : answeredChanged ? labels.risk.changedMitigationPlaceholder : labels.risk.newMitigationPlaceholder}
                             className="text-sm min-h-[80px] resize-y w-full"
                           />
                           <WordCounter value={state.updated_mitigation} limitKey="risk_management.updated_mitigation" />
                         </>
                       )}
                     </td>
-                    </>)}
 
                     {/* Actions — pencil + trash for new risks only */}
                     {hasNewRisk && (
@@ -521,10 +552,10 @@ export function RiskSection({
                     <span className="flex h-8 items-center text-sm tabular-nums text-crafd-grey-600">{risks.length + 1}.</span>
                   </td>
                   {/* One full-width form cell spanning every column after the row number
-                      (risk + last report + status +
+                      (risk + former reports + last report + status +
                       updated-assessment + actions), so it always reaches the right edge. */}
                   {/* Admin report: the form stops before the Risk level column. */}
-                  <td colSpan={isAdmin && !isFinal ? 6 : 1 + assessmentCols + (hasNewRisk ? 1 : 0)} className="px-3 py-3 border-t border-l">
+                  <td colSpan={isAdmin ? formCols : formCols + 1 + (hasNewRisk ? 1 : 0)} className="px-3 py-3 border-t border-l">
                     {/* w-0 + min-w-full: fills the cell exactly but adds nothing to the
                         table's column sizing, so the form can never push past the table. */}
                     <div className="w-0 min-w-full space-y-2">
@@ -547,16 +578,14 @@ export function RiskSection({
                           <div className="w-64 max-w-full">
                             <MultiSelect optionKey="riskCategory" value={newRiskCategory} onChange={setNewRiskCategory} placeholder={labels.placeholders.riskCategories} />
                           </div>
-                          {!isFinal && (
-                            <>
-                              <div className={cn(addTried && newLikelihood == null && "rounded-md ring-1 ring-destructive")}>
-                                <ScaleSelect kind="likelihood" value={newLikelihood} onValueChange={setNewLikelihood} placeholder={labels.risk.selectLikelihood} />
-                              </div>
-                              <div className={cn(addTried && newImpact == null && "rounded-md ring-1 ring-destructive")}>
-                                <ScaleSelect kind="impact" value={newImpact} onValueChange={setNewImpact} placeholder={labels.risk.selectImpact} />
-                              </div>
-                            </>
+                          {showLikelihood && (
+                            <div className={cn(addTried && newLikelihood == null && "rounded-md ring-1 ring-destructive")}>
+                              <ScaleSelect kind="likelihood" value={newLikelihood} onValueChange={setNewLikelihood} placeholder={labels.risk.selectLikelihood} />
+                            </div>
                           )}
+                          <div className={cn(addTried && newImpact == null && "rounded-md ring-1 ring-destructive")}>
+                            <ScaleSelect kind="impact" value={newImpact} onValueChange={setNewImpact} placeholder={labels.risk.selectImpact} />
+                          </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <Button size="sm" variant="outline" onClick={saveNewRisk} disabled={addingRisk}>
@@ -567,7 +596,7 @@ export function RiskSection({
                       </div>
                     </div>
                   </td>
-                  {isAdmin && !isFinal && (
+                  {isAdmin && (
                     <>
                       <td className="border-t" />
                       <td colSpan={1 + (hasNewRisk ? 1 : 0)} className="border-t" />

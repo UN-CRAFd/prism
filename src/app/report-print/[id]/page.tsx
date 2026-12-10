@@ -1210,16 +1210,18 @@ export default function ReportPrintPage() {
         {/* ── Risk ── */}
         <Section num={secNum("risk")} title={labels.sections.risk} error={sectionErrors["risk"]} hide={isHidden("risk")}>
           {risks && risks.length > 0 && isFinalReport ? (
-            // Final report: no updated assessment, only whether the risk occurred and,
-            // if it did, what was done about it (risk_status 'happened' = yes,
-            // 'unchanged' = no; risks added in the final report occurred).
+            // Final report: no updated likelihood. Whether the risk occurred during the
+            // project and, if it did, its impact and what was done about it
+            // (risk_status 'happened' = occurred, 'unchanged' = did not occur; risks
+            // added in the final report occurred).
             <table style={TABLE_STYLE}>
               <thead>
                 <tr>
                   <Th align="right" width="5%">#</Th>
-                  <Th align="left" width="30%">Risk</Th>
-                  <Th align="left" width="12%">{labels.risk.occurredShort}</Th>
-                  <Th align="left" width="53%">{labels.risk.columns.mitigation}</Th>
+                  <Th align="left" width="28%">Risk</Th>
+                  <Th align="left" width="13%">{labels.risk.occurredShort}</Th>
+                  <Th align="left" width="12%">Updated impact</Th>
+                  <Th align="left" width="42%">{labels.risk.columns.mitigation}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -1246,6 +1248,7 @@ export default function ReportPrintPage() {
                         )}
                       </Td>
                       <Td>{!answered ? "—" : occurred ? labels.risk.occurredYes : labels.risk.occurredNo}</Td>
+                      <Td>{(occurred && impactLabel(r.updated_impact)) || "—"}</Td>
                       <Td>{(occurred && r.updated_mitigation) || "—"}</Td>
                     </tr>
                   );

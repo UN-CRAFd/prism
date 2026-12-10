@@ -49,6 +49,13 @@ export const EMPTY_OVERVIEW: OverviewData = {
 
 export type RiskStatus = "unchanged" | "changed" | "happened";
 
+export interface RiskHistoryEntry {
+  year: number;
+  likelihood: number | null;
+  impact: number | null;
+  status: RiskStatus | null;
+}
+
 export interface Risk {
   id: number;
   report_id: number;
@@ -67,6 +74,8 @@ export interface Risk {
   /** Carried-over risks: the latest previous assessment (computed by GET /api/risk); null for new risks. */
   previous_likelihood?: number | null;
   previous_impact?: number | null;
+  /** This risk in every earlier report of the project, oldest first (GET /api/risk). */
+  history?: RiskHistoryEntry[];
   source_risk_id: number | null;
   origin_risk_id: number | null;
   origin_year: number | null;

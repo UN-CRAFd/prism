@@ -23,9 +23,13 @@ function sectionLabelFor(section: string): string | undefined {
 
 // The prodoc editor relabels a couple of sections vs the report editor, so a
 // prodoc comment's badge matches what the partner sees in that editor.
-const PRODOC_SECTION_LABEL: Record<string, string> = {
-  expenditure: "Budget",
-};
+// (Same label as the prodoc editor's Budget tab, see lib/prodoc-sections.ts.)
+function prodocSectionLabel(section: string): string | undefined {
+  const map: Record<string, string> = {
+    expenditure: labels.sections.expenditure,
+  };
+  return map[section];
+}
 
 // Shared context strip shown below a comment's text on both the admin and partner
 // sides: report/project-document · project · section · item, each as a badge.
@@ -54,10 +58,12 @@ export function CommentContextBadges({
   const isProdoc = dataType === "prodoc";
   const rt = reportType ?? "annual";
   const reportLabel = isProdoc
-    ? "Project Document"
-    : `${rt.charAt(0).toUpperCase()}${rt.slice(1)} Report ${year}`;
+    ? labels.adminUiComments.prodocBadge
+    : labels.adminUiComments.reportBadge
+        .replace("{type}", `${rt.charAt(0).toUpperCase()}${rt.slice(1)}`)
+        .replace("{year}", String(year));
   const sectionLabel =
-    (isProdoc && PRODOC_SECTION_LABEL[section]) || sectionLabelFor(section) || section;
+    (isProdoc && prodocSectionLabel(section)) || sectionLabelFor(section) || section;
 
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>

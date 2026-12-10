@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { formatDate, shortName } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
+import labels from "@/lib/labels";
 
 export interface GanttProject {
   id: number;
@@ -96,12 +97,13 @@ export function ProjectGantt({ projects, reports = [] }: { projects: GanttProjec
     return { dated, years, partners, rangeStart, span };
   }, [projects]);
 
+  const t = labels.prodocGantt;
   const skipped = projects.length - (model?.dated.length ?? 0);
 
   if (!model) {
     return (
       <div className="rounded-lg border border-dashed py-16 text-center text-sm text-muted-foreground">
-        No projects have both a start date and a duration set, so there is nothing to chart yet.
+        {t.empty}
       </div>
     );
   }
@@ -172,7 +174,7 @@ export function ProjectGantt({ projects, reports = [] }: { projects: GanttProjec
                 style={{ left: `${todayPct}%` }}
                 className="absolute top-0 bottom-0 z-20 border-l-2 border-red-500"
               >
-                <span className="absolute top-0 left-1 text-xs font-semibold text-red-500">today</span>
+                <span className="absolute top-0 left-1 text-xs font-semibold text-red-500">{t.today}</span>
               </div>
             )}
 
@@ -182,13 +184,13 @@ export function ProjectGantt({ projects, reports = [] }: { projects: GanttProjec
               const width = pct(d.end.getTime()) - left;
               return (
                 <div key={d.id} className="h-9 relative">
-                  <Hint label={`${d.short_name || d.project_title}\n${shortName(d.partner_short_name)}\n${formatDate(d.start)} – ${formatDate(d.end)} · ${d.project_duration_months} months`} multiline>
+                  <Hint label={`${d.short_name || d.project_title}\n${shortName(d.partner_short_name)}\n${t.barRange.replace("{start}", formatDate(d.start)).replace("{end}", formatDate(d.end)).replace("{months}", String(d.project_duration_months))}`} multiline>
                     <div
                       style={{ left: `${left}%`, width: `${width}%`, backgroundColor: colorFor(d.partner_short_name) }}
                       className="absolute top-1.5 h-6 rounded-md flex items-center px-2 overflow-hidden z-10 shadow-sm ring-1 ring-black/5"
                     >
                       <span className="truncate text-xs font-semibold text-white/95">
-                        {d.project_duration_months} mo
+                        {t.barMonths.replace("{n}", String(d.project_duration_months))}
                       </span>
                     </div>
                   </Hint>
@@ -198,7 +200,7 @@ export function ProjectGantt({ projects, reports = [] }: { projects: GanttProjec
                     const rp = pct(reportDate(r).getTime());
                     if (rp < left || rp > left + width) return null;
                     return (
-                      <Hint key={r.id} label={`${r.report_type ?? "annual"} report ${r.year}${r.report_submission_date ? ` · due ${formatDate(r.report_submission_date)}` : ""}`}>
+                      <Hint key={r.id} label={`${t.reportMarker.replace("{type}", r.report_type ?? "annual").replace("{year}", String(r.year))}${r.report_submission_date ? t.reportDue.replace("{date}", formatDate(r.report_submission_date)) : ""}`}>
                         <div
                           style={{ left: `${rp}%` }}
                           className="absolute top-1.5 h-6 w-0.5 -translate-x-1/2 bg-white/90 z-30"
@@ -222,13 +224,13 @@ export function ProjectGantt({ projects, reports = [] }: { projects: GanttProjec
           ))}
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="inline-block h-3 w-0.5 bg-neutral-500" />
-            report
+            {t.legendReport}
           </span>
         </div>
 
         {skipped > 0 && (
           <p className="mt-2 text-xs text-muted-foreground">
-            {skipped} project{skipped > 1 ? "s" : ""} without a start date or duration {skipped > 1 ? "are" : "is"} not shown.
+            {(skipped > 1 ? t.skippedMany : t.skippedOne).replace("{count}", String(skipped))}
           </p>
         )}
       </div>

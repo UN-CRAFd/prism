@@ -9,6 +9,7 @@ import { toDisplayHtml, richTextLength } from "@/lib/richtext";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Hint } from "@/components/ui/hint";
+import labels from "@/lib/labels";
 
 // Comment bodies are rich text limited to bold, italic, underline and links. They
 // are shown through the same sanitised rendering narratives use (toDisplayHtml +
@@ -188,7 +189,7 @@ export function CommentsProvider({
   }, []);
 
   const remove = useCallback(async (id: number) => {
-    if (!await confirm({ message: "Delete this comment?" })) return;
+    if (!await confirm({ message: labels.reportUiComments.deleteConfirm })) return;
     const res = await fetch(`/api/comments?id=${id}`, { method: "DELETE" });
     if (res.ok) setComments((prev) => prev.filter((c) => c.id !== id));
   }, [confirm]);
@@ -294,6 +295,11 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
   // create one, so an empty "add" trigger would be meaningless.
   if (readOnly && mainList.length === 0) return null;
 
+  const lc = labels.reportUiComments;
+  const triggerLabel = mainList.length
+    ? (mainList.length > 1 ? lc.countMany : lc.countOne).replace("{count}", String(mainList.length))
+    : lc.addComment;
+
   async function submit() {
     const body = draft.trim();
     if (isBlank(body)) return;
@@ -329,8 +335,8 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
 
   return (
     <span className="relative inline-flex align-middle">
-      <Hint label={mainList.length ? `${mainList.length} comment${mainList.length > 1 ? "s" : ""}` : "Add a comment"}>
-        <button aria-label={mainList.length ? `${mainList.length} comment${mainList.length > 1 ? "s" : ""}` : "Add a comment"}
+      <Hint label={triggerLabel}>
+        <button aria-label={triggerLabel}
           ref={btnRef}
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -372,11 +378,11 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
               onPointerUp={() => { dragRef.current = null; }}
               onPointerCancel={() => { dragRef.current = null; }}
             >
-              <span className="text-xs font-medium text-muted-foreground">Comments</span>
+              <span className="text-xs font-medium text-muted-foreground">{lc.title}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2">
               {mainList.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-2 text-center">No comments yet.</p>
+                <p className="text-xs text-muted-foreground py-2 text-center">{lc.empty}</p>
               ) : (
                 mainList.map((c) => {
                   const replies = allReplies.filter((r) => r.parent_id === c.id);
@@ -394,10 +400,10 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                           />
                           <div className="flex items-center justify-between">
                             <button type="button" className="text-xs text-muted-foreground hover:text-foreground transition-colors" onClick={() => setEditingId(null)}>
-                              Cancel
+                              {lc.cancel}
                             </button>
                             <Button size="sm" className="h-6 text-xs" onClick={() => saveEdit(c.id)} disabled={editBusy || isBlank(editDraft)}>
-                              {editBusy ? <Loader2 className="size-3 animate-spin" /> : "Save"}
+                              {editBusy ? <Loader2 className="size-3 animate-spin" /> : lc.save}
                             </Button>
                           </div>
                         </div>
@@ -407,29 +413,29 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                           <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
                             <span>
                               {formatDate(c.created_at)}
-                              {c.partner_addressed && ` · addressed by ${c.partner_long_name ?? c.partner_short_name ?? "partner"}`}
+                              {c.partner_addressed && ` · ${lc.addressedBy.replace("{name}", c.partner_long_name ?? c.partner_short_name ?? lc.partnerFallback)}`}
                             </span>
                             {role === "partner" ? (
                               c.partner_addressed ? (
                                 <Button size="sm" variant="outline" className="h-5 px-1.5 gap-1 text-xs" onClick={() => setAddressed(c.id, false)}>
-                                  <RotateCcw className="size-3" /> Undo
+                                  <RotateCcw className="size-3" /> {lc.undo}
                                 </Button>
                               ) : (
                                 <Button size="sm" className="h-5 px-1.5 gap-1 text-xs" onClick={() => setAddressed(c.id, true)}>
-                                  <Check className="size-3" /> Mark as addressed
+                                  <Check className="size-3" /> {lc.markAddressed}
                                 </Button>
                               )
                             ) : (
                               <span className="flex items-center gap-1.5">
                                 {c.author_role === "admin" && (
                                   <button type="button" onClick={() => { setEditingId(c.id); setEditDraft(c.body); }} disabled={readOnly} className="hover:text-foreground transition-colors disabled:opacity-40">
-                                    Edit
+                                    {lc.edit}
                                   </button>
                                 )}
                                 <Button size="sm" variant="outline" className="h-5 px-1.5 text-xs" onClick={() => setResolved(c.id, true)} disabled={readOnly}>
-                                  Resolve
+                                  {lc.resolve}
                                 </Button>
-                                <Hint label={readOnly ? undefined : "Delete"} disabled>
+                                <Hint label={readOnly ? undefined : lc.delete} disabled>
                                   <button aria-label="Delete" type="button" onClick={() => remove(c.id)} disabled={readOnly} className="enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default">
                                     <Trash2 className="size-3.5" />
                                   </button>
@@ -456,10 +462,10 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                                   />
                                   <div className="flex items-center justify-between">
                                     <button type="button" className="text-xs text-muted-foreground hover:text-foreground transition-colors" onClick={() => setEditingId(null)}>
-                                      Cancel
+                                      {lc.cancel}
                                     </button>
                                     <Button size="sm" className="h-6 text-xs" onClick={() => saveEdit(r.id)} disabled={editBusy || isBlank(editDraft)}>
-                                      {editBusy ? <Loader2 className="size-3 animate-spin" /> : "Save"}
+                                      {editBusy ? <Loader2 className="size-3 animate-spin" /> : lc.save}
                                     </Button>
                                   </div>
                                 </div>
@@ -467,13 +473,13 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                                 <>
                                   <CommentBody html={r.body} className="text-xs" />
                                   <div className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground">
-                                    <span>{r.author_role === "admin" ? "CRAF'd" : (r.author ?? "Partner")} · {formatDate(r.created_at)}</span>
+                                    <span>{r.author_role === "admin" ? lc.authorCrafd : (r.author ?? lc.authorPartner)} · {formatDate(r.created_at)}</span>
                                     {((role === "partner" && r.author_role === "partner") || (role === "admin" && r.author_role === "admin" && !readOnly)) && (
                                       <span className="flex items-center gap-1.5">
                                         <button type="button" className="hover:text-foreground transition-colors disabled:opacity-40" onClick={() => { setEditingId(r.id); setEditDraft(r.body); }}>
-                                          Edit
+                                          {lc.edit}
                                         </button>
-                                        <Hint label="Delete">
+                                        <Hint label={lc.delete}>
                                           <button aria-label="Delete" type="button" onClick={() => remove(r.id)} className="hover:text-destructive transition-colors">
                                             <Trash2 className="size-3" />
                                           </button>
@@ -494,7 +500,7 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                             <RichTextEditor
                               value={replyDraft}
                               onChange={setReplyDraft}
-                              placeholder="Write a reply."
+                              placeholder={lc.replyPlaceholder}
                               tools={COMMENT_TOOLS}
                               autoFocus
                               onSubmit={() => submitReply(c.id)}
@@ -506,10 +512,10 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                                 className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                                 onClick={() => { setOpenReplyId(null); setReplyDraft(""); }}
                               >
-                                Cancel
+                                {lc.cancel}
                               </button>
                               <Button size="sm" className="h-6 text-xs" onClick={() => submitReply(c.id)} disabled={replyBusy || isBlank(replyDraft)}>
-                                {replyBusy ? <Loader2 className="size-3 animate-spin" /> : "Reply"}
+                                {replyBusy ? <Loader2 className="size-3 animate-spin" /> : lc.reply}
                               </Button>
                             </div>
                           </div>
@@ -519,7 +525,7 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                             className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => { setOpenReplyId(c.id); setReplyDraft(""); }}
                           >
-                            Reply
+                            {lc.reply}
                           </button>
                         )}
                       </div>
@@ -534,7 +540,7 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                     onClick={() => setArchivedOpen((o) => !o)}
                     className="w-full text-left text-xs text-muted-foreground hover:text-foreground transition-colors px-0.5 py-0.5"
                   >
-                    {archivedOpen ? "▾" : "▸"} Resolved ({archivedList.length})
+                    {archivedOpen ? "▾" : "▸"} {lc.resolvedCount.replace("{count}", String(archivedList.length))}
                   </button>
                   {archivedOpen && (
                     <div className="mt-1.5 space-y-1.5">
@@ -544,7 +550,7 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                           <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
                             <span>{formatDate(c.created_at)}</span>
                             <Button size="sm" variant="outline" className="h-5 px-1.5 gap-1 text-xs" onClick={() => setResolved(c.id, false)} disabled={readOnly}>
-                              <RotateCcw className="size-3" /> Reopen
+                              <RotateCcw className="size-3" /> {lc.reopen}
                             </Button>
                           </div>
                         </div>
@@ -559,20 +565,20 @@ export function ItemComments({ section, itemId }: { section: string; itemId?: nu
                 <RichTextEditor
                   value={draft}
                   onChange={setDraft}
-                  placeholder="Add a comment."
+                  placeholder={lc.addPlaceholder}
                   tools={COMMENT_TOOLS}
                   onSubmit={submit}
                   className="text-xs [--rte-min-height:56px]"
                 />
                 <div className="flex justify-end">
                   <Button size="sm" className="h-7 text-xs" onClick={submit} disabled={busy || isBlank(draft)}>
-                    {busy ? <Loader2 className="size-3.5 animate-spin" /> : "Comment"}
+                    {busy ? <Loader2 className="size-3.5 animate-spin" /> : lc.submit}
                   </Button>
                 </div>
               </div>
             )}
             {/* Resize handle (bottom-right corner) */}
-            <Hint label="Resize">
+            <Hint label={lc.resize}>
               <div aria-label="Resize"
                 className="absolute bottom-0 right-0 size-3 cursor-se-resize touch-none"
                 aria-hidden

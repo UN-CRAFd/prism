@@ -14,9 +14,9 @@ export function WikiShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="guide-root flex flex-col min-h-full bg-background">
       <div className="guide-banner sticky top-0 z-10 bg-neutral-950 text-white px-8 h-32 flex flex-col justify-center">
-        <h1 className="t-title-banner">Guide</h1>
+        <h1 className="t-title-banner">{labels.wiki.title}</h1>
         <p className="text-neutral-400 text-sm mt-2">
-          How to use the PRISM reporting platform
+          {labels.wiki.subtitle}
         </p>
         <button
           type="button"

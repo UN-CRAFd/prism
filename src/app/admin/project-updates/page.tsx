@@ -43,6 +43,7 @@ import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable } from "@/lib/report-status";
 import { reportStatusLabel } from "@/lib/status-label";
 import { Tag } from "@/components/ui/tag";
+import labels from "@/lib/labels";
 
 type UpdateRow = ReportRow & { unlocked_sections?: string[] };
 
@@ -54,7 +55,7 @@ const NO_TYPE = "__none__";
 // with the full name on hover. An update created before the matrix existed has
 // no types to show and simply reads "Update".
 function typeBadges(r: UpdateRow): { text: string; title?: string }[] {
-  if (!r.update_types?.length) return [{ text: "Update" }];
+  if (!r.update_types?.length) return [{ text: labels.adminPagesProjectUpdates.updateBadge }];
   return r.update_types.map((t) => ({ text: updateTypeShort(t), title: updateTypeLabel(t) }));
 }
 
@@ -95,6 +96,7 @@ function yearSortKey(r: UpdateRow): string {
 }
 
 export default function ProjectUpdatesPage() {
+  const t = labels.adminPagesProjectUpdates;
   const router = useRouter();
   const searchParams = useSearchParams();
   const [reports, setReports] = useState<UpdateRow[]>([]);
@@ -132,16 +134,16 @@ export default function ProjectUpdatesPage() {
         fetch("/api/reports?data_type=update"),
         fetch("/api/projects"),
       ]);
-      if (!rRes.ok) throw new Error("Failed to load project updates");
-      if (!pRes.ok) throw new Error("Failed to load projects");
+      if (!rRes.ok) throw new Error(t.loadFailed);
+      if (!pRes.ok) throw new Error(t.loadProjectsFailed);
       setReports(await rRes.json());
       setProjects(await pRes.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t.unknownError);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -174,9 +176,9 @@ export default function ProjectUpdatesPage() {
     const present = new Set(reports.flatMap((r) => r.update_types ?? []));
     const opts = UPDATE_TYPES.filter((t) => present.has(t.value))
       .map((t) => ({ value: t.value, label: `${t.short} · ${t.label}`, short: t.short }));
-    if (reports.some((r) => !r.update_types?.length)) opts.push({ value: NO_TYPE, label: "Update (no type)", short: "Update" });
+    if (reports.some((r) => !r.update_types?.length)) opts.push({ value: NO_TYPE, label: t.noTypeOption, short: t.updateBadge });
     return opts;
-  }, [reports]);
+  }, [reports, t]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -231,7 +233,7 @@ export default function ProjectUpdatesPage() {
   const [pendingDelete, setPendingDelete] = useState<{ row: UpdateRow; title: string } | null>(null);
 
   function handleDelete(r: UpdateRow) {
-    setPendingDelete({ row: r, title: `Delete project update: ${r.year}, ${shortName(r.partner_short_name)}?` });
+    setPendingDelete({ row: r, title: t.deleteTitle.replace("{year}", String(r.year)).replace("{partner}", shortName(r.partner_short_name)) });
   }
 
   async function applyDelete({ actorName, reason }: { actorName: string; reason: string }) {
@@ -244,7 +246,7 @@ export default function ProjectUpdatesPage() {
       body: JSON.stringify({ actor_name: actorName, reason: reason || null }),
     });
     if (res.ok) loadData();
-    else setError("Failed to delete project update");
+    else setError(t.deleteFailed);
   }
 
   // This page lists and creates; the editing happens in the editor, exactly as
@@ -263,22 +265,22 @@ export default function ProjectUpdatesPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Project Updates" description="Create and manage mid-year project updates">
+      <PageHeader title={t.title} description={t.description}>
         {!showForm && (
           <Button size="sm" onClick={() => setShowForm(true)}>
-            <Plus className="size-3.5" /> New project update
+            <Plus className="size-3.5" /> {t.newButton}
           </Button>
         )}
       </PageHeader>
 
       <FilterBar>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search updates." className="max-w-[200px]" />
+        <SearchInput value={search} onChange={setSearch} placeholder={t.searchPlaceholder} className="max-w-[200px]" />
         <FilterSelect
           icon={FolderKanban}
-          label="Project"
+          label={t.filterProject}
           value={filterProject}
           onChange={setFilterProject}
-          allLabel="All projects"
+          allLabel={t.allProjects}
           width={220}
           options={projects.map((p) => ({
             value: String(p.id),
@@ -287,19 +289,19 @@ export default function ProjectUpdatesPage() {
         />
         <FilterSelect
           icon={Building2}
-          label="Partner"
+          label={t.filterPartner}
           value={filterPartner}
           onChange={setFilterPartner}
-          allLabel="All partners"
+          allLabel={t.allPartners}
           width={130}
           options={partnerNames.map((n) => ({ value: n, label: shortName(n) }))}
         />
         <FilterMultiSelect
           icon={Tags}
-          label="Type"
+          label={t.filterType}
           value={filterTypes}
           onChange={setFilterTypes}
-          allLabel="All types"
+          allLabel={t.allTypes}
           width={150}
           options={typeOptions}
           match={typeMatch}
@@ -307,19 +309,19 @@ export default function ProjectUpdatesPage() {
         />
         <FilterSelect
           icon={CircleDot}
-          label="Workflow"
+          label={t.filterWorkflow}
           value={filterStatus}
           onChange={setFilterStatus}
-          allLabel="All workflows"
+          allLabel={t.allWorkflows}
           width={190}
           options={STATUS_ORDER.map((s) => ({ value: s, label: reportStatusLabel(s) }))}
         />
         <FilterSelect
           icon={CalendarDays}
-          label="Year"
+          label={t.filterYear}
           value={filterYear}
           onChange={setFilterYear}
-          allLabel="All years"
+          allLabel={t.allYears}
           width={110}
           options={years.map((y) => ({ value: String(y), label: String(y) }))}
         />
@@ -340,7 +342,7 @@ export default function ProjectUpdatesPage() {
           projects={projects}
           dataType="update"
           onRefresh={loadData}
-          title="New project update"
+          title={t.newButton}
           // Unfiltered: the form matches on project + year itself, and filters
           // here must not hide a clash the database would still reject.
           existing={reports}
@@ -348,29 +350,29 @@ export default function ProjectUpdatesPage() {
 
         {loading ? (
           <div className="flex items-center justify-center py-20 text-muted-foreground gap-2">
-            <Loader2 className="size-4 animate-spin" /> Loading...
+            <Loader2 className="size-4 animate-spin" /> {t.loading}
           </div>
         ) : reports.length === 0 ? (
           <div className="rounded-lg border border-dashed py-16 text-center text-sm text-muted-foreground">
-            No project updates yet. Create one above to get started.
+            {t.empty}
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-lg border border-dashed py-16 text-center text-sm text-muted-foreground">
-            No project updates match the current filters.
+            {t.emptyFiltered}
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10 min-w-10 max-w-10 text-right">#</TableHead>
-                <SortableHead label="Partner" column="partner" {...sortProps} />
-                <SortableHead label="Type" column="type" {...sortProps} />
-                <SortableHead label="Year" column="year" {...sortProps} />
-                <SortableHead label="Project" column="project" {...sortProps} />
-                <SortableHead label="Workflow" column="status" {...sortProps} />
-                <SortableHead label="Progress" column="progress" {...sortProps} />
-                <SortableHead label="Due date" column="due" {...sortProps} />
-                <SortableHead label="Last edited" column="last_edited" {...sortProps} />
+                <SortableHead label={t.colPartner} column="partner" {...sortProps} />
+                <SortableHead label={t.colType} column="type" {...sortProps} />
+                <SortableHead label={t.colYear} column="year" {...sortProps} />
+                <SortableHead label={t.colProject} column="project" {...sortProps} />
+                <SortableHead label={t.colWorkflow} column="status" {...sortProps} />
+                <SortableHead label={t.colProgress} column="progress" {...sortProps} />
+                <SortableHead label={t.colDue} column="due" {...sortProps} />
+                <SortableHead label={t.colLastEdited} column="last_edited" {...sortProps} />
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -406,8 +408,8 @@ export default function ProjectUpdatesPage() {
                     <TooltipTrigger asChild>
                       <TableCell className="max-w-[260px] truncate text-sm">
                         {r.archived && (
-                          <Hint label="The project is archived">
-                            <Badge variant="outline" className="mr-1.5 text-xs font-normal">Archived</Badge>
+                          <Hint label={t.archivedHint}>
+                            <Badge variant="outline" className="mr-1.5 text-xs font-normal">{t.archivedBadge}</Badge>
                           </Hint>
                         )}
                         {r.project_title}
@@ -441,11 +443,11 @@ export default function ProjectUpdatesPage() {
       <StatusChangeDialog
         open={pendingDelete !== null}
         title={pendingDelete?.title ?? ""}
-        confirmLabel="Delete"
+        confirmLabel={t.deleteConfirm}
         destructive
         deleteItemType="project update"
         requireName
-        reasonPlaceholder="Why is this being deleted? (optional)"
+        reasonPlaceholder={t.deleteReasonPlaceholder}
         fromStatus={reportStatusLabel(pendingDelete?.row.status)}
         toStatus="Deleted"
         onCancel={() => setPendingDelete(null)}

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ConfirmDialogUI } from "@/components/ui/confirm-dialog";
+import labels from "@/lib/labels";
 
 // Session inactivity logout. Deliberately separate from LOCK_TIMEOUT_MS in
 // src/app/api/prodoc-lock/route.ts and src/components/admin/prodoc-editor-view.tsx
@@ -69,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("crafd-user", JSON.stringify(data.user));
       return { ok: true };
     } catch {
-      return { ok: false, error: "Network error. Please try again." };
+      return { ok: false, error: labels.systemAuth.networkError };
     }
   }, []);
 
@@ -162,9 +163,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createPortal(
           <ConfirmDialogUI
             options={{
-              title: "Session expiring",
-              message: "Your session will expire in 1 minute due to inactivity.",
-              confirmLabel: "Stay signed in",
+              title: labels.systemAuth.sessionExpiringTitle,
+              message: labels.systemAuth.sessionExpiringMessage,
+              confirmLabel: labels.systemAuth.staySignedIn,
               acknowledgement: true,
               blockDismiss: true,
             }}

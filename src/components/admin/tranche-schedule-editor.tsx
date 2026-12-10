@@ -90,7 +90,7 @@ export function TrancheScheduleEditor({
           fetch(`/api/project-organizations?project_id=${projectId}`),
           fetch(`/api/project-tranche-cells?project_id=${projectId}`),
         ]);
-        if (!projRes.ok || !porgsRes.ok || !cellsRes.ok) throw new Error("Failed to load data");
+        if (!projRes.ok || !porgsRes.ok || !cellsRes.ok) throw new Error(g.tranches.loadFailed);
         if (cancelled) return;
 
         const proj = await projRes.json();
@@ -116,7 +116,7 @@ export function TrancheScheduleEditor({
         setTrancheCount(loadedCount);
         savedCellsRef.current = cellsSnapshot(loadedCells, loadedCount);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -220,7 +220,7 @@ export function TrancheScheduleEditor({
 
   const removeTrancheColumn = async (tn: number) => {
     const hasData = getTrancheTotal(tn) > 0;
-    if (hasData && !await confirm({ message: `Remove tranche ${tn}? The amounts entered for it will be deleted and the remaining tranches renumbered.` })) return;
+    if (hasData && !await confirm({ message: g.tranches.removeConfirm.replace("{n}", String(tn)) })) return;
     setTrancheCells((prev) =>
       prev
         .filter((c) => c.tranche_number !== tn)
@@ -257,7 +257,7 @@ export function TrancheScheduleEditor({
 
       {participatingOrgs.length === 0 ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-          Add project partners in General Information first.
+          {g.tranches.noPartners}
         </div>
       ) : (
         <>
@@ -266,10 +266,10 @@ export function TrancheScheduleEditor({
             <thead>
               <tr className={cn("border-b", HEAD_BG)}>
                 <th className={cn("text-left px-4 py-2 whitespace-nowrap w-44", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>
-                  Organization
+                  {g.tranches.columns.organization}
                 </th>
                 <th className={cn("text-right px-4 py-2 whitespace-nowrap w-32", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>
-                  Amount total (USD)
+                  {g.tranches.columns.amountTotal}
                 </th>
                 {Array.from({ length: trancheCount }, (_, i) => {
                   const tn = i + 1;
@@ -337,7 +337,7 @@ export function TrancheScheduleEditor({
                                   setCell(org.id, tn, { amount: String(parsed) });
                                 }
                               }}
-                              placeholder="0.00"
+                              placeholder={g.tranches.amountPlaceholder}
                               className="h-8 text-sm text-right tabular-nums w-full"
                               aria-label={`Tranche ${tn} amount for ${org.name}`}
                               disabled={readOnly}
@@ -391,7 +391,7 @@ export function TrancheScheduleEditor({
         {/* Below the table, right-aligned — like the other Add buttons. */}
         <div className="flex justify-end">
           <Button onClick={addTrancheColumn} size="sm" variant="add" className="gap-1 disabled:cursor-default disabled:opacity-40">
-            <Plus className="size-4" />Add more tranches
+            <Plus className="size-4" />{g.tranches.addMore}
           </Button>
         </div>
         </>

@@ -85,49 +85,50 @@ type AdminNavItem = {
   also?: string[];
 };
 
-const adminNavGroups: { heading?: string; items: AdminNavItem[] }[] = [
+// A function so the labels are read at render time (admin overrides).
+const adminNavGroups = (): { heading?: string; items: AdminNavItem[] }[] => [
   // Directly under Home, no heading.
   {
     items: [
-      { href: "/admin/dashboards", label: "Dashboards", icon: BarChart3 },
+      { href: "/admin/dashboards", label: labels.sidebar.admin.dashboards, icon: BarChart3 },
     ],
   },
   {
-    heading: "Portfolio",
+    heading: labels.sidebar.admin.headingPortfolio,
     items: [
-      { href: "/admin/projects", label: "Project Documents", icon: FolderKanban, also: ["/admin/prodoc-editor"] },
-      { href: "/admin/reports", label: "Project Reports", icon: ClipboardList, also: ["/admin/report-editor"] },
-      { href: "/admin/project-updates", label: "Project Updates", icon: FilePen, also: ["/admin/project-update-editor"] },
-      { href: "/admin/comments", label: "Comments", icon: MessageSquare },
-      { href: "/admin/partner-feedback", label: "Partner Feedback", icon: Sparkles },
-      { href: "/admin/hact-recommendations", label: "HACT Recommendations", icon: ShieldCheck },
+      { href: "/admin/projects", label: labels.sidebar.admin.projectDocuments, icon: FolderKanban, also: ["/admin/prodoc-editor"] },
+      { href: "/admin/reports", label: labels.sidebar.admin.projectReports, icon: ClipboardList, also: ["/admin/report-editor"] },
+      { href: "/admin/project-updates", label: labels.sidebar.admin.projectUpdates, icon: FilePen, also: ["/admin/project-update-editor"] },
+      { href: "/admin/comments", label: labels.sidebar.admin.comments, icon: MessageSquare },
+      { href: "/admin/partner-feedback", label: labels.sidebar.admin.partnerFeedback, icon: Sparkles },
+      { href: "/admin/hact-recommendations", label: labels.sidebar.admin.hactRecommendations, icon: ShieldCheck },
     ],
   },
   // What partners fill in — changed a few times a year.
   {
-    heading: "Setup",
+    heading: labels.sidebar.admin.headingSetup,
     items: [
-      { href: "/admin/partners", label: "Partners", icon: Building2 },
-      { href: "/admin/contacts", label: "Contacts", icon: Contact },
-      { href: "/admin/indicators", label: "Indicators", icon: Target },
-      { href: "/admin/survey-questions", label: "Survey Questions", icon: ListChecks },
-      { href: "/admin/narrative-questions", label: "Narrative Questions", icon: FileText },
-      { href: "/admin/guide", label: "Partner Guide", icon: BookOpen },
+      { href: "/admin/partners", label: labels.sidebar.admin.partners, icon: Building2 },
+      { href: "/admin/contacts", label: labels.sidebar.admin.contacts, icon: Contact },
+      { href: "/admin/indicators", label: labels.sidebar.admin.indicators, icon: Target },
+      { href: "/admin/survey-questions", label: labels.sidebar.admin.surveyQuestions, icon: ListChecks },
+      { href: "/admin/narrative-questions", label: labels.sidebar.admin.narrativeQuestions, icon: FileText },
+      { href: "/admin/guide", label: labels.sidebar.admin.partnerGuide, icon: BookOpen },
     ],
   },
   {
-    heading: "Data",
+    heading: labels.sidebar.admin.headingData,
     items: [
-      { href: "/admin/data", label: "Full Data", icon: Database },
-      { href: "/admin/upload", label: "Upload / Download", icon: UploadCloud },
-      { href: "/admin/version-log", label: "Version Log", icon: History },
+      { href: "/admin/data", label: labels.sidebar.admin.fullData, icon: Database },
+      { href: "/admin/upload", label: labels.sidebar.admin.uploadDownload, icon: UploadCloud },
+      { href: "/admin/version-log", label: labels.sidebar.admin.versionLog, icon: History },
     ],
   },
   {
-    heading: "System",
+    heading: labels.sidebar.admin.headingSystem,
     items: [
-      { href: "/admin/security", label: "Security", icon: ShieldAlert },
-      { href: "/admin/settings", label: "Settings", icon: Settings },
+      { href: "/admin/security", label: labels.sidebar.admin.security, icon: ShieldAlert },
+      { href: "/admin/settings", label: labels.sidebar.admin.settings, icon: Settings },
     ],
   },
 ];
@@ -426,16 +427,18 @@ export function AppSidebar() {
   const feedbackDoc: { id: number; label: string } | null = !isPartner
     ? null
     : openProdocRow
-      ? { id: openProdocRow.id, label: `Project Document – ${openProdocRow.project_title}` }
+      ? { id: openProdocRow.id, label: labels.sidebar.partner.feedbackProdoc.replace("{title}", openProdocRow.project_title) }
       : activeReportRow
         ? {
             id: activeReportRow.id,
-            label: `${activeReportRow.year} ${activeReportRow.report_type === "final" ? "Final" : "Annual"} Report – ${activeReportRow.project_title}`,
+            label: (activeReportRow.report_type === "final" ? labels.sidebar.partner.feedbackFinalReport : labels.sidebar.partner.feedbackAnnualReport)
+              .replace("{year}", String(activeReportRow.year))
+              .replace("{title}", activeReportRow.project_title),
           }
         : activeUpdateId != null
           ? (() => {
               const u = updates.find((x) => x.id === activeUpdateId);
-              return u ? { id: u.id, label: `Project Update ${u.year} – ${u.project_title}` } : null;
+              return u ? { id: u.id, label: labels.sidebar.partner.feedbackUpdate.replace("{year}", String(u.year)).replace("{title}", u.project_title) } : null;
             })()
           : null;
   const matchingProdoc = activeReportRow
@@ -646,7 +649,7 @@ export function AppSidebar() {
           priority
         />
         {/* Collapse button: top right of the sidebar header while open. */}
-        <Hint label="Collapse sidebar">
+        <Hint label={labels.sidebar.collapse}>
           <Button
             variant="ghost"
             size="icon"
@@ -668,7 +671,7 @@ export function AppSidebar() {
           {[
             {
               href: "/partner",
-              label: "Home",
+              label: labels.sidebar.partner.home,
               icon: Home,
               isActive: (p: string) => p === "/partner",
             },
@@ -678,7 +681,7 @@ export function AppSidebar() {
             ...(hasProdocs !== false
               ? [{
                   href: "/partner/prodoc-editor",
-                  label: "Project Document",
+                  label: labels.sidebar.partner.projectDocument,
                   icon: FileStack,
                   isActive: (p: string) => p.startsWith("/partner/prodoc-editor"),
                 }]
@@ -686,7 +689,7 @@ export function AppSidebar() {
             ...(hasReports !== false
               ? [{
                   href: "/partner/report-editor",
-                  label: "Project Report",
+                  label: labels.sidebar.partner.projectReport,
                   icon: FileText,
                   isActive: (p: string) => p.startsWith("/partner/report-editor"),
                 }]
@@ -694,20 +697,20 @@ export function AppSidebar() {
             ...(hasUpdates !== false
               ? [{
                   href: "/partner/project-updates",
-                  label: "Project Update",
+                  label: labels.sidebar.partner.projectUpdate,
                   icon: FilePen,
                   isActive: (p: string) => p.startsWith("/partner/project-updates"),
                 }]
               : []),
             {
               href: "/partner/contacts",
-              label: "Project Contacts",
+              label: labels.sidebar.partner.projectContacts,
               icon: Contact,
               isActive: (p: string) => p.startsWith("/partner/contacts"),
             },
             {
               href: "/partner/wiki",
-              label: "Guide",
+              label: labels.sidebar.partner.guide,
               icon: BookOpen,
               isActive: (p: string) => p.startsWith("/partner/wiki"),
             },
@@ -845,14 +848,14 @@ export function AppSidebar() {
                           id: r.id,
                           slug: reportSlug(r),
                           year: r.year,
-                          primary: `${r.report_type ?? "annual"} Report ${r.year}`,
+                          primary: labels.sidebar.partner.reportItem.replace("{type}", r.report_type ?? "annual").replace("{year}", String(r.year)),
                           secondary: r.project_short_name || r.project_title,
                           isActive: !!report && reportSlug(r) === report.project && String(r.year) === report.year,
                         }))
                       // Synthetic placeholder from the URL while the list loads;
                       // it is the only row, so any stable key will do.
                       : report
-                      ? [{ id: -1, slug: report.project, year: Number(report.year), primary: `Report ${report.year}`, secondary: report.project, isActive: true }]
+                      ? [{ id: -1, slug: report.project, year: Number(report.year), primary: labels.sidebar.reportFallback.replace("{year}", String(report.year)), secondary: report.project, isActive: true }]
                       : []);
 
                   if (items.length === 0) return null;
@@ -973,10 +976,10 @@ export function AppSidebar() {
             )}
           >
             <Home className="size-4" />
-            Home
+            {labels.sidebar.admin.home}
           </Link>
 
-          {adminNavGroups.map((group, gi) => (
+          {adminNavGroups().map((group, gi) => (
           <div key={group.heading ?? `group-${gi}`} className={cn(gi > 0 && "mt-8")}>
           {group.heading && (
             <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1046,7 +1049,7 @@ export function AppSidebar() {
                           </p>
                         </NameTip>
                       )}
-                      {openRow(adminActiveReport ? documentTitle(adminActiveReport) : `Report ${openAdminReport.year}`)}
+                      {openRow(adminActiveReport ? documentTitle(adminActiveReport) : labels.sidebar.reportFallback.replace("{year}", String(openAdminReport.year)))}
                     </div>
                   );
                 })()}
@@ -1060,7 +1063,7 @@ export function AppSidebar() {
                     return (
                       <div className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-2">
                         <span className={cn("flex items-center rounded-md px-3 py-1.5 text-sm font-medium", NAV_PARENT_ACTIVE)}>
-                          {`Project Update ${openAdminUpdate.year}`}
+                          {labels.sidebar.admin.updateFallback.replace("{year}", String(openAdminUpdate.year))}
                         </span>
                       </div>
                     );
@@ -1160,7 +1163,7 @@ export function AppSidebar() {
             onClick={() => setFeedbackOpen(true)}
             className="mb-3 flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm text-crafd-grey-600 transition-colors hover:bg-accent hover:text-crafd-grey-900 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <Sparkles className="size-4 shrink-0" />Give feedback
+            <Sparkles className="size-4 shrink-0" />{labels.sidebar.partner.giveFeedback}
           </button>
         )}
         <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
@@ -1180,7 +1183,7 @@ export function AppSidebar() {
           )}
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">
-              {mounted && user?.role ? (user.role === "admin" ? (shortName(user.organization) || "CRAF'd") : shortName(user.organization)) : ""}
+              {mounted && user?.role ? (user.role === "admin" ? (shortName(user.organization) || labels.sidebar.admin.orgFallback) : shortName(user.organization)) : ""}
             </p>
             <p className="text-xs text-muted-foreground capitalize">
               {mounted && user?.role ? user.role : ""}
@@ -1212,7 +1215,7 @@ export function AppSidebar() {
         page title); the button sits at the top of that rail. */}
     {!isOpen && (
       <div className="absolute left-3 top-3 z-30">
-        <Hint label="Expand sidebar">
+        <Hint label={labels.sidebar.expand}>
           <Button
             variant="ghost"
             size="icon"

@@ -27,11 +27,11 @@ export default function ReportEditorPage() {
     async function load() {
       try {
         const res = await fetch("/api/reports?data_type=report");
-        if (!res.ok) throw new Error("Failed to load reports");
+        if (!res.ok) throw new Error(labels.dashboard.loadFailed);
         const all: Report[] = await res.json();
         setReports(all);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Unknown error");
+        setError(e instanceof Error ? e.message : labels.dashboard.unknownError);
       } finally {
         setLoading(false);
       }

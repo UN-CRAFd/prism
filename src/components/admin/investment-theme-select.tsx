@@ -13,6 +13,7 @@ import { optionItems, type OptionItem } from "@/lib/options";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useReadOnly } from "@/components/ui/read-only-context";
 import { Hint } from "@/components/ui/hint";
+import labels from "@/lib/labels";
 
 // Admin-only Investment Theme picker. Like SearchableSelect, but typing a name
 // that doesn't exist offers "Add …", which saves it as a new theme for ALL
@@ -22,7 +23,7 @@ import { Hint } from "@/components/ui/hint";
 export function InvestmentThemeSelect({
   value,
   onChange,
-  placeholder = "Select a theme",
+  placeholder,
   disabled,
   className,
 }: {
@@ -32,6 +33,7 @@ export function InvestmentThemeSelect({
   disabled?: boolean;
   className?: string;
 }) {
+  const t = labels.generalInfo.investmentThemeSelect;
   const readOnly = useReadOnly();
   const isDisabled = disabled || readOnly;
   const confirm = useConfirm();
@@ -69,12 +71,12 @@ export function InvestmentThemeSelect({
         body: JSON.stringify({ name: trimmed }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to add theme");
+      if (!res.ok) throw new Error(data.error || t.addFailed);
       setItems(data.items);
       onChange(data.value);
       setOpen(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to add theme");
+      setError(e instanceof Error ? e.message : t.addFailed);
     } finally { setBusy(false); }
   }
 
@@ -82,14 +84,14 @@ export function InvestmentThemeSelect({
     // Close the menu first so the confirm dialog can take focus.
     setOpen(false);
     const ok = await confirm({
-      message: `Delete the theme "${it.label}"? It will no longer be available for any project. Projects that already use it keep their value.`,
-      confirmLabel: "Delete",
+      message: t.deleteConfirm.replace("{name}", it.label),
+      confirmLabel: t.deleteConfirmButton,
     });
     if (!ok) return;
     setError(null);
     const res = await fetch(`/api/admin/settings/investment-themes?value=${encodeURIComponent(it.value)}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { setError(data.error || "Failed to delete theme"); return; }
+    if (!res.ok) { setError(data.error || t.deleteFailed); return; }
     setItems(data.items);
   }
 
@@ -107,7 +109,7 @@ export function InvestmentThemeSelect({
             )}
           >
             <span className={cn("flex-1 min-w-0 truncate text-left", !value && "text-muted-foreground")}>
-              {value ? value + (known ? "" : " (deleted)") : placeholder}
+              {value ? value + (known ? "" : t.deletedSuffix) : (placeholder ?? t.placeholder)}
             </span>
             <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
@@ -122,7 +124,7 @@ export function InvestmentThemeSelect({
                   if (e.key === "Enter" && showAddRow) { e.preventDefault(); addTheme(); }
                 }}
                 maxLength={100}
-                placeholder="Search or type a new theme."
+                placeholder={t.searchPlaceholder}
                 className="w-full rounded-sm bg-transparent px-2 py-1 text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
@@ -132,7 +134,7 @@ export function InvestmentThemeSelect({
                   <DropdownMenuItem className="flex-1 min-w-0" onSelect={() => onChange(it.value)}>
                     <span className="truncate">{it.label}</span>
                   </DropdownMenuItem>
-                  <Hint label="Delete theme">
+                  <Hint label={t.deleteHint}>
                     <button
                       type="button"
                       onClick={() => deleteTheme(it)}
@@ -147,17 +149,17 @@ export function InvestmentThemeSelect({
               {showAddRow && (
                 <DropdownMenuItem onSelect={(e) => { e.preventDefault(); addTheme(); }} disabled={busy}>
                   <Plus className="size-3.5" />
-                  Add <span className="font-medium">&ldquo;{trimmed}&rdquo;</span> as a new theme
+                  {t.addBefore} <span className="font-medium">&ldquo;{trimmed}&rdquo;</span> {t.addAfter}
                 </DropdownMenuItem>
               )}
               {filtered.length === 0 && !showAddRow && (
-                <div className="px-2 py-1.5 text-xs text-muted-foreground">No themes</div>
+                <div className="px-2 py-1.5 text-xs text-muted-foreground">{t.empty}</div>
               )}
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
         {value && !isDisabled && (
-          <Hint label="Clear">
+          <Hint label={t.clearHint}>
             <button
               type="button"
               onClick={() => onChange("")}

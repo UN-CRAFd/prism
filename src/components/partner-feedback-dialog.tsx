@@ -126,11 +126,11 @@ export function PartnerFeedbackForm({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Failed to send feedback");
+        throw new Error(data?.error || labels.reviewPage.feedbackForm.sendFailed);
       }
       setSent(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to send feedback");
+      setError(e instanceof Error ? e.message : labels.reviewPage.feedbackForm.sendFailed);
     } finally {
       setSending(false);
     }
@@ -141,6 +141,7 @@ export function PartnerFeedbackForm({
   }
 
   const rows = 2;
+  const f = labels.reviewPage.feedbackForm;
   const id = (k: string) => `feedback-${inline ? "inline-" : ""}${k}`;
 
   if (sent) {
@@ -148,12 +149,12 @@ export function PartnerFeedbackForm({
       <div className="space-y-3">
         <div className="flex items-start gap-2.5">
           <CheckCircle2 className="size-5 shrink-0 mt-0.5 text-green-600" />
-          <p className="text-sm font-medium">Thank you — your feedback has been sent to CRAF&apos;d.</p>
+          <p className="text-sm font-medium">{f.thankYou}</p>
         </div>
         <div className="flex justify-end">
           {inline
-            ? <Button variant="outline" size="sm" onClick={reset}>Send more feedback</Button>
-            : <Button variant="outline" size="sm" onClick={onCancel}>Close</Button>}
+            ? <Button variant="outline" size="sm" onClick={reset}>{f.sendMore}</Button>
+            : <Button variant="outline" size="sm" onClick={onCancel}>{f.close}</Button>}
         </div>
       </div>
     );
@@ -163,14 +164,14 @@ export function PartnerFeedbackForm({
     <fieldset disabled={disabled} className={inline ? "space-y-4" : "space-y-5"}>
       {!inline && (
         <div className="space-y-1">
-          <h2 className="text-base font-semibold">Help us improve PRISM</h2>
-          <p className="text-sm text-muted-foreground">Only the first question is required.</p>
+          <h2 className="text-base font-semibold">{f.title}</h2>
+          <p className="text-sm text-muted-foreground">{f.requiredNote}</p>
         </div>
       )}
 
       <div className="space-y-1">
-        <p id={id("ease-label")} className="text-sm font-medium">How easy was the platform to use?<RequiredMark /></p>
-        <RatingControl value={ease} onChange={setEase} lowLabel="Very difficult" highLabel="Very easy" labelledBy={id("ease-label")} />
+        <p id={id("ease-label")} className="text-sm font-medium">{f.easeQuestion}<RequiredMark /></p>
+        <RatingControl value={ease} onChange={setEase} lowLabel={f.easeLow} highLabel={f.easeHigh} labelledBy={id("ease-label")} />
       </div>
       <div className="space-y-1">
         <p id={id("cmp-label")} className="text-sm font-medium">{labels.reviewPage.feedbackComparisonQuestion}</p>
@@ -184,34 +185,34 @@ export function PartnerFeedbackForm({
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor={id("easy")}>What worked well?</Label>
-        <p id={id("easy-hint")} className="text-xs text-muted-foreground">For example, features or steps that were clear and easy to use.</p>
+        <Label htmlFor={id("easy")}>{f.easyQuestion}</Label>
+        <p id={id("easy-hint")} className="text-xs text-muted-foreground">{f.easyHint}</p>
         <Textarea id={id("easy")} aria-describedby={id("easy-hint")} rows={rows} className={BOX} value={easy} maxLength={2000} onChange={(e) => setEasy(e.target.value)} />
         {wordCount(easy) > MAX_WORDS && <FeedbackWordCount value={easy} />}
       </div>
       <div className="space-y-1">
-        <Label htmlFor={id("hard")}>What was difficult or unclear?</Label>
-        <p id={id("hard-hint")} className="text-xs text-muted-foreground">For example, steps that took longer than expected or instructions that were unclear.</p>
+        <Label htmlFor={id("hard")}>{f.hardQuestion}</Label>
+        <p id={id("hard-hint")} className="text-xs text-muted-foreground">{f.hardHint}</p>
         <Textarea id={id("hard")} aria-describedby={id("hard-hint")} rows={rows} className={BOX} value={hard} maxLength={2000} onChange={(e) => setHard(e.target.value)} />
         {wordCount(hard) > MAX_WORDS && <FeedbackWordCount value={hard} />}
       </div>
       <div className="space-y-1">
-        <Label htmlFor={id("suggest")}>What would you improve?</Label>
-        <p id={id("suggest-hint")} className="text-xs text-muted-foreground">Any changes or additions that would make reporting easier.</p>
+        <Label htmlFor={id("suggest")}>{f.suggestQuestion}</Label>
+        <p id={id("suggest-hint")} className="text-xs text-muted-foreground">{f.suggestHint}</p>
         <Textarea id={id("suggest")} aria-describedby={id("suggest-hint")} rows={rows} className={BOX} value={suggest} maxLength={2000} onChange={(e) => setSuggest(e.target.value)} />
         {wordCount(suggest) > MAX_WORDS && <FeedbackWordCount value={suggest} />}
       </div>
       <div className="space-y-1">
-        <p id={id("sat-label")} className="text-sm font-medium">Overall, how satisfied are you with the platform?</p>
-        <RatingControl value={satisfaction} onChange={setSatisfaction} lowLabel="Very dissatisfied" highLabel="Very satisfied" labelledBy={id("sat-label")} />
+        <p id={id("sat-label")} className="text-sm font-medium">{f.satisfactionQuestion}</p>
+        <RatingControl value={satisfaction} onChange={setSatisfaction} lowLabel={f.satisfactionLow} highLabel={f.satisfactionHigh} labelledBy={id("sat-label")} />
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex justify-end gap-2 pt-2">
-        {onCancel && <Button variant="outline" size="sm" onClick={onCancel} disabled={sending}>Cancel</Button>}
+        {onCancel && <Button variant="outline" size="sm" onClick={onCancel} disabled={sending}>{f.cancel}</Button>}
         <Button size="sm" onClick={send} disabled={!canSend}>
-          {sending ? "Sending…" : "Send"}
+          {sending ? f.sending : f.send}
         </Button>
       </div>
     </fieldset>

@@ -22,7 +22,7 @@ export function Badge({ colors, children }: { colors: { bg: string; text: string
 }
 
 function AssessmentBadge({ value }: { value: number }) {
-  return <Badge colors={ASSESSMENT_COLORS[value] ?? FALLBACK_COLORS}>{value === 0 ? "N/A" : value}</Badge>;
+  return <Badge colors={ASSESSMENT_COLORS[value] ?? FALLBACK_COLORS}>{value === 0 ? labels.assessment.notApplicableBadge : value}</Badge>;
 }
 
 function LikelihoodBadge({ value }: { value: number }) {

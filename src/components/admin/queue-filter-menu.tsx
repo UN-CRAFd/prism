@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
+import labels from "@/lib/labels";
 
 export type QueueSort = "oldest" | "newest";
 
-const SORTS: { value: QueueSort; label: string }[] = [
-  { value: "oldest", label: "Oldest submitted first" },
-  { value: "newest", label: "Newest submitted first" },
+// A function so the labels are read at render time (admin overrides).
+const sorts = (): { value: QueueSort; label: string }[] => [
+  { value: "oldest", label: labels.adminUiQueue.sortOldest },
+  { value: "newest", label: labels.adminUiQueue.sortNewest },
 ];
 
 // One icon button that opens a popover with the Action queue's filter and sort:
@@ -56,7 +58,7 @@ export function QueueFilterMenu({
 
   return (
     <div ref={ref} className="relative">
-      <Hint label="Filter and sort">
+      <Hint label={labels.adminUiQueue.filterAndSort}>
         <button
           type="button"
           aria-label="Filter and sort"
@@ -79,14 +81,14 @@ export function QueueFilterMenu({
       {open && (
         <div role="dialog" aria-label="Filter and sort" className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-crafd-grey-200 bg-white shadow-md">
           <div className="flex items-center justify-between px-3 pt-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-600">Organization</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-600">{labels.adminUiQueue.organization}</span>
             {activeCount > 0 && (
               <button
                 type="button"
                 onClick={() => { onOrgsChange([]); onSortChange("oldest"); }}
                 className="text-sm text-crafd-grey-800 hover:underline cursor-pointer"
               >
-                Clear
+                {labels.adminUiQueue.clear}
               </button>
             )}
           </div>
@@ -95,13 +97,13 @@ export function QueueFilterMenu({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search organizations"
+              placeholder={labels.adminUiQueue.searchOrganizations}
               className="h-8 w-full rounded border border-crafd-grey-200 px-2 text-sm outline-none focus:border-crafd-grey-400"
             />
           </div>
-          <p className="px-3 pb-1 text-xs text-crafd-grey-600">{orgs.length === 0 ? "All organizations" : `${orgs.length} selected`}</p>
+          <p className="px-3 pb-1 text-xs text-crafd-grey-600">{orgs.length === 0 ? labels.adminUiQueue.allOrganizations : labels.adminUiQueue.nSelected.replace("{count}", String(orgs.length))}</p>
           <ul role="listbox" aria-multiselectable className="max-h-52 overflow-y-auto pb-1">
-            {shown.length === 0 && <li className="px-3 py-2 text-sm text-crafd-grey-600">No matches</li>}
+            {shown.length === 0 && <li className="px-3 py-2 text-sm text-crafd-grey-600">{labels.adminUiQueue.noMatches}</li>}
             {shown.map((o) => {
               const on = orgs.includes(o);
               return (
@@ -126,9 +128,9 @@ export function QueueFilterMenu({
             })}
           </ul>
           <div className="border-t border-crafd-grey-100 px-3 pb-2 pt-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-600">Sort</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-600">{labels.adminUiQueue.sort}</span>
             <div role="radiogroup" aria-label="Sort" className="mt-1">
-              {SORTS.map((s) => {
+              {sorts().map((s) => {
                 const on = sort === s.value;
                 return (
                   <button

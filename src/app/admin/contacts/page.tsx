@@ -63,10 +63,10 @@ interface PartnerContact {
   partner_long_name: string | null;
 }
 
-const CONTACT_ERROR_MSG = "Fill in all fields to save this contact.";
 const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
 
 export default function ContactsPage() {
+  const t = labels.adminPagesContacts;
   const [contacts, setContacts] = useState<PartnerContact[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -108,17 +108,17 @@ export default function ContactsPage() {
         fetch("/api/projects"),
         fetch("/api/project-contacts"),
       ]);
-      if (!cRes.ok || !pRes.ok || !prRes.ok || !lRes.ok) throw new Error("Failed to fetch data");
+      if (!cRes.ok || !pRes.ok || !prRes.ok || !lRes.ok) throw new Error(t.fetchFailed);
       setContacts(await cRes.json());
       setPartners(await pRes.json());
       setProjects(await prRes.json());
       setLinks(await lRes.json());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : t.unknownError);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -138,7 +138,7 @@ export default function ContactsPage() {
 
   async function handleSubmit() {
     if (!partnerId || !name.trim() || !organization.trim() || !jobTitle.trim() || !email.trim()) {
-      setShowErrors(true); setFormError(CONTACT_ERROR_MSG); return;
+      setShowErrors(true); setFormError(t.fillAllFields); return;
     }
     setSaving(true); setFormError(null);
     try {
@@ -150,18 +150,18 @@ export default function ContactsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to save"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || t.saveFailed); }
       resetForm(); load();
-    } catch (e) { setFormError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : t.unknownError); }
     finally { setSaving(false); }
   }
 
   const confirm = useConfirm();
 
   async function handleDelete(id: number) {
-    if (!await confirm({ message: "Delete this contact?" })) return;
+    if (!await confirm({ message: t.deleteConfirm })) return;
     const res = await fetch(`/api/partner-contacts?id=${id}`, { method: "DELETE" });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to delete"); return; }
+    if (!res.ok) { const err = await res.json(); alert(err.error || t.deleteFailed); return; }
     load();
   }
 
@@ -174,10 +174,10 @@ export default function ContactsPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: projectId, contact_id: editId }),
       });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to link project"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || t.linkFailed); }
       const created: ProjectLink = await res.json();
       setLinks((prev) => [...prev, created]);
-    } catch (e) { setFormError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : t.unknownError); }
     finally { setAddingLink(false); }
   }
 
@@ -187,13 +187,13 @@ export default function ContactsPage() {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...patch }),
     });
-    if (!res.ok) { const err = await res.json().catch(() => ({})); setFormError(err.error || "Failed to update link"); }
+    if (!res.ok) { const err = await res.json().catch(() => ({})); setFormError(err.error || t.updateLinkFailed); }
   }
 
   async function removeProjectLink(id: number) {
-    if (!await confirm({ message: "Delete this contact?" })) return;
+    if (!await confirm({ message: t.deleteConfirm })) return;
     const res = await fetch(`/api/project-contacts?id=${id}`, { method: "DELETE" });
-    if (!res.ok) { setFormError("Failed to remove link"); return; }
+    if (!res.ok) { setFormError(t.removeLinkFailed); return; }
     setLinks((prev) => prev.filter((l) => l.id !== id));
   }
 
@@ -229,16 +229,16 @@ export default function ContactsPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Contacts" description="Manage people working at partner organizations">
+      <PageHeader title={t.title} description={t.description}>
         {!showForm && (
           <Button size="sm" onClick={() => { resetForm(); setShowForm(true); }} disabled={partners.length === 0}>
-            <Plus className="size-3.5" /> Add contact
+            <Plus className="size-3.5" /> {t.addButton}
           </Button>
         )}
       </PageHeader>
 
       <FilterBar>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search contacts by name, organization, job title, email, or partner." />
+        <SearchInput value={search} onChange={setSearch} placeholder={t.searchPlaceholder} />
       </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6">
@@ -246,7 +246,7 @@ export default function ContactsPage() {
 
         {showForm && (
           <FormShell
-            title={editId ? "Edit contact" : "New contact"}
+            title={editId ? t.editTitle : t.newTitle}
             onClose={resetForm}
             error={formError}
             saving={saving}
@@ -255,9 +255,9 @@ export default function ContactsPage() {
             onSubmit={handleSubmit}
           >
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Field label="Partner" required>
+              <Field label={t.fieldPartner} required>
                 <Select value={partnerId} onValueChange={setPartnerId} disabled={!!editId}>
-                  <SelectTrigger className={cn("w-full", showErrors && !partnerId && ERR_INPUT)}><SelectValue placeholder="Select partner." /></SelectTrigger>
+                  <SelectTrigger className={cn("w-full", showErrors && !partnerId && ERR_INPUT)}><SelectValue placeholder={t.selectPartner} /></SelectTrigger>
                   <SelectContent>
                     {partners.map((p) => (
                       <SelectItem key={p.id} value={String(p.id)}>
@@ -267,39 +267,39 @@ export default function ContactsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Name" required>
+              <Field label={t.fieldName} required>
                 <Input value={name} className={cn(showErrors && !name.trim() && ERR_INPUT)} onChange={(e) => setName(e.target.value)} placeholder={labels.common.placeholders.fullName} />
               </Field>
-              <Field label="Organization" required>
-                <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder="e.g. UN OCHA" />
+              <Field label={t.fieldOrganization} required>
+                <Input value={organization} className={cn(showErrors && !organization.trim() && ERR_INPUT)} onChange={(e) => setOrganization(e.target.value)} placeholder={t.organizationPlaceholder} />
               </Field>
-              <Field label="Job title" required>
-                <Input value={jobTitle} className={cn(showErrors && !jobTitle.trim() && ERR_INPUT)} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Project Lead" />
+              <Field label={t.fieldJobTitle} required>
+                <Input value={jobTitle} className={cn(showErrors && !jobTitle.trim() && ERR_INPUT)} onChange={(e) => setJobTitle(e.target.value)} placeholder={t.jobTitlePlaceholder} />
               </Field>
-              <Field label="Email" required>
-                <Input value={email} className={cn(showErrors && !email.trim() && ERR_INPUT)} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.org" type="email" />
+              <Field label={t.fieldEmail} required>
+                <Input value={email} className={cn(showErrors && !email.trim() && ERR_INPUT)} onChange={(e) => setEmail(e.target.value)} placeholder={t.emailPlaceholder} type="email" />
               </Field>
             </div>
 
             {editId != null && (
               <div className="mt-6 border-t pt-5 space-y-3">
-                <h4 className="t-heading-sub">Linked projects</h4>
+                <h4 className="t-heading-sub">{t.linkedProjects}</h4>
                 <div className="max-w-xl">
                   <Combobox
                     items={projectComboItems}
-                    placeholder="Link a project."
+                    placeholder={t.linkProjectPlaceholder}
                     onSelect={(it) => addProjectLink(it.id)}
                     busy={addingLink}
                   />
                 </div>
                 {editLinks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Not linked to any projects yet.</p>
+                  <p className="text-sm text-muted-foreground">{t.noLinkedProjects}</p>
                 ) : (
                   <div className="rounded-lg border overflow-hidden">
                     <Table className="table-fixed">
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Project</TableHead>
+                          <TableHead>{t.colProject}</TableHead>
                           <TableHead className="w-[40%]">{g.columns.roles}</TableHead>
                           <TableHead className="w-12" />
                         </TableRow>
@@ -313,7 +313,7 @@ export default function ContactsPage() {
                                 staticItems={CONTACT_ROLES}
                                 value={l.roles?.split("|").filter(Boolean) ?? []}
                                 onChange={(v) => patchProjectLink(l.id, { roles: v.length ? v.join("|") : null })}
-                                placeholder="No roles"
+                                placeholder={t.noRoles}
                                 triggerDisplay="text"
                                 wrapText
                                 className="h-auto min-h-8 py-1 text-left text-sm"
@@ -345,24 +345,24 @@ export default function ContactsPage() {
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Contact className="size-8 opacity-30" />
             <p className="text-sm">
-              {partners.length === 0 ? "Add a partner first, then create contacts." : "No contacts yet."}
+              {partners.length === 0 ? t.emptyNoPartners : t.empty}
             </p>
           </div>
         ) : groups.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Contact className="size-8 opacity-30" />
-            <p className="text-sm">No contacts match your search.</p>
+            <p className="text-sm">{t.emptySearch}</p>
           </div>
         ) : (
           <div className="rounded-lg border overflow-hidden">
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[16%]">Name</TableHead>
-                  <TableHead className="w-[18%]">Organization</TableHead>
-                  <TableHead className="w-[16%]">Job title</TableHead>
-                  <TableHead className="w-[18%]">Email</TableHead>
-                  <TableHead className="w-[24%]">Projects</TableHead>
+                  <TableHead className="w-[16%]">{t.colName}</TableHead>
+                  <TableHead className="w-[18%]">{t.colOrganization}</TableHead>
+                  <TableHead className="w-[16%]">{t.colJobTitle}</TableHead>
+                  <TableHead className="w-[18%]">{t.colEmail}</TableHead>
+                  <TableHead className="w-[24%]">{t.colProjects}</TableHead>
                   <TableHead className="w-[8%]" />
                 </TableRow>
               </TableHeader>
@@ -382,7 +382,7 @@ export default function ContactsPage() {
                               ? <ChevronRight className="size-4 text-muted-foreground shrink-0" />
                               : <ChevronDown className="size-4 text-muted-foreground shrink-0" />}
                             <span className="text-sm font-bold">{g.label}</span>
-                            <span className="text-xs text-muted-foreground">{g.rows.length} {g.rows.length === 1 ? "contact" : "contacts"}</span>
+                            <span className="text-xs text-muted-foreground">{g.rows.length} {g.rows.length === 1 ? t.contactOne : t.contactOther}</span>
                           </button>
                         </TableCell>
                       </TableRow>

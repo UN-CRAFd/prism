@@ -7,8 +7,10 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import labels from "@/lib/labels";
 
 export default function LoginPage() {
+  const L = labels.systemLogin;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -38,7 +40,7 @@ export default function LoginPage() {
       }
     } else {
       // The server says how many attempts are left, or that the account is locked.
-      setError(result.error ?? "Invalid username or password");
+      setError(result.error ?? L.invalidCredentials);
     }
   }
 
@@ -66,53 +68,61 @@ export default function LoginPage() {
 
         <div className="flex flex-1 flex-col justify-center">
           <h1 className="text-2xl text-crafd-yellow mb-0">
-            <span className="font-bold">PRISM</span>{" "}
-            <span className="font-normal font-roboto text-xl">Administration Platform</span>
+            <span className="font-bold">{L.titleBold}</span>{" "}
+            <span className="font-normal font-roboto text-xl">{L.titleRest}</span>
           </h1>
           <p className="text-white text-sm mb-0">
-            <span className="font-bold">P</span>roject{" "}
-            <span className="font-bold">R</span>eporting,{" "}
-            <span className="font-bold">I</span>nformation{" "}
-            <span className="font-bold">S</span>haring{" "}
-            &{" "}
-            <span className="font-bold">M</span>anagement
+            {/* Spells out the acronym: each word's first letter is bold. */}
+            {L.acronym.split(" ").map((word: string, i: number) => (
+              <span key={i}>
+                {i > 0 && " "}
+                {/^\p{L}/u.test(word) ? (
+                  <>
+                    <span className="font-bold">{word.charAt(0)}</span>
+                    {word.slice(1)}
+                  </>
+                ) : (
+                  word
+                )}
+              </span>
+            ))}
           </p>
 
           <p className="text-sm text-neutral-400 mt-16 mb-8">
-            <span className="font-semibold text-white">Sign in with your credentials to continue.</span>{" "}
-            If you don&apos;t have an account, please contact the CRAF&apos;d Secretariat.
+            <span className="font-semibold text-white">{L.introBold}</span>{" "}
+            {L.introRest}
           </p>
 
           {signedOutNote && (
             <p className="text-sm text-crafd-yellow mb-6" role="status">
-              You have been signed out because the password for this account was changed. Please sign in with the new password.
+              {L.signedOutPassword}
             </p>
           )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="username" className="text-white text-sm">
-                Username
+                {L.username}
               </Label>
               <Input
                 id="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter your username."
+                placeholder={L.usernamePlaceholder}
                 className="border-transparent bg-white text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-crafd-yellow"
                 autoFocus
               />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password" className="text-white text-sm">
-                Password
+                {L.password}
               </Label>
               <Input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password."
+                placeholder={L.passwordPlaceholder}
                 className="border-transparent bg-white text-neutral-900 placeholder:text-neutral-400 focus-visible:ring-crafd-yellow"
               />
               <div className="flex justify-end">
@@ -122,14 +132,14 @@ export default function LoginPage() {
                   aria-expanded={showReset}
                   className="text-xs text-neutral-300 hover:underline"
                 >
-                  Forgot password
+                  {L.forgotPassword}
                 </button>
               </div>
               {showReset && (
                 <p className="text-sm text-neutral-200" role="status">
-                  Please contact your CRAF&apos;d focal point or email{" "}
-                  <a href="mailto:crafd@un.org" className="underline hover:text-white">crafd@un.org</a>.
-                  They will send you a new login link.
+                  {L.resetBefore}{" "}
+                  <a href="mailto:crafd@un.org" className="underline hover:text-white">crafd@un.org</a>
+                  {L.resetAfter}
                 </p>
               )}
             </div>
@@ -140,7 +150,7 @@ export default function LoginPage() {
               type="submit"
               className="mt-2 bg-crafd-yellow text-black font-semibold hover:bg-crafd-yellow/90"
             >
-              Sign in
+              {L.signIn}
             </Button>
           </form>
         </div>

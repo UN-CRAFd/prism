@@ -75,6 +75,28 @@ export const VARIANT_ONLY_LABEL_KEYS: Record<string, ReportVariant[]> = {
   "sections.hact": ["update"],
   "tabInstructions.justification": ["update"],
   "tabInstructions.hact": ["update"],
+  // Project updates only: the expenditure forecast / requested-budget layout.
+  "expenditure.saveEstimatedFailed": ["update"],
+  "expenditure.summary": ["update"],
+  "expenditure.forecastsUnavailable": ["update"],
+  "expenditure.columns.expenditureUsdToDate": ["update"],
+  "expenditure.columns.toDateSuffix": ["update"],
+  "expenditure.columns.extensionSuffix": ["update"],
+  "expenditure.columns.differenceToApproved": ["update"],
+  "expenditure.columns.newRequestedTotal": ["update"],
+  "expenditure.columns.newRequestedTotalHint": ["update"],
+  "expenditure.columns.estimatedAnnualExpenditure": ["update"],
+  "expenditure.columns.annualExpenditureToDate": ["update"],
+  "expenditure.hints": ["update"],
+  "overviewFields.fillingOut": ["update"],
+  "overviewFields.combinedNoteMany": ["update"],
+  "overviewFields.combinedNoteOne": ["update"],
+  "placeholders.justificationApplying": ["update"],
+  "placeholders.justificationGeneral": ["update"],
+  // Annual and final reports only: the over-spending warning under the expenditure table.
+  "expenditure.warnings": ["annual", "final"],
+  // Final reports only: the optional indicator comment.
+  "indicators.optionalCommentPlaceholder": ["final"],
 };
 
 // ── Project document (ProDoc) ───────────────────────────────────────────────
@@ -85,6 +107,7 @@ export const VARIANT_ONLY_LABEL_KEYS: Record<string, ReportVariant[]> = {
 /** Label groups only the project document uses (not part of the report-form groups). */
 export const PRODOC_ONLY_LABEL_GROUPS: readonly string[] = [
   "generalInfo", "narratives", "signatures", "documents", "prodocList",
+  "prodocEditor", "prodocSdg", "workplanGrid", "expenditureGrid", "printProdoc", "reportUiShared",
 ];
 
 /** Keys INSIDE report-form groups (below) that only the project document uses; hidden on the report tabs. */
@@ -100,6 +123,7 @@ const PRODOC_ONLY_LABEL_KEYS = [
   "risk.columns.impact", "risk.columns.actions",
   "indicators.columns.baselineValue", "indicators.columns.baselineYear",
   "indicators.columns.targetValue", "indicators.columns.targetYear", "indicators.tagHelp",
+  "indicators.columns.indicatorName", "indicators.columns.linkedResults", "indicators.prodocTable",
 ];
 
 /** Keys inside report-form groups used by BOTH the project document and the report forms. */
@@ -112,6 +136,8 @@ const SHARED_LABEL_KEYS = [
   "placeholders.indicatorName", "placeholders.indicatorDescription", "placeholders.meansOfVerification",
   "expenditure", "fundingSummary",
   "workplanHelp.heading", "workplanHelp.outcome", "workplanHelp.output", "workplanHelp.activity",
+  "workplanHelp.outcomeTerm", "workplanHelp.outputTerm", "workplanHelp.activityTerm", "workplanHelp.quarterHeader", "workplanHelp.unknownError",
+  "reportUiComments", "printCommon",
 ];
 
 /** Shared keys inside the project-document-only groups (the report forms read them too). One main set:
@@ -160,6 +186,10 @@ export const LABEL_VARIANT_GROUPS = [
   "complementary",
   "placeholders",
   "partnerEditor",
+  "reportUi",
+  "reportUiComments",
+  "printReport",
+  "printCommon",
 ] as const;
 
 /** Dropdown groups (options.json) used inside the report form, kept per

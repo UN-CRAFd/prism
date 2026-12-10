@@ -53,14 +53,14 @@ export function GuideEditor() {
     setError(null);
     try {
       const res = await fetch("/api/wiki-sections");
-      if (!res.ok) throw new Error("Failed to load guide sections");
+      if (!res.ok) throw new Error(labels.guideEditor.loadFailed);
       const rows: Section[] = await res.json();
       setSections(rows);
       const snap: Record<number, Saved> = {};
       for (const s of rows) snap[s.id] = { title: s.title, body_html: s.body_html };
       savedRef.current = snap;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.guideEditor.unknownError);
     } finally {
       setLoading(false);
     }
@@ -79,7 +79,7 @@ export function GuideEditor() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: s.id, title: s.title, body_html: s.body_html }),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      if (!res.ok) throw new Error(labels.guideEditor.saveFailed);
       const updated: Section = await res.json();
       savedRef.current[s.id] = { title: updated.title, body_html: updated.body_html };
     }
@@ -92,7 +92,7 @@ export function GuideEditor() {
     form.append("file", file);
     const res = await fetch("/api/wiki-images", { method: "POST", body: form });
     const data = await res.json().catch(() => ({})) as { url?: string; error?: string };
-    if (!res.ok) throw new Error(data.error || "Upload failed");
+    if (!res.ok) throw new Error(data.error || labels.guideEditor.uploadFailed);
     return data.url!;
   }, []);
 
@@ -113,9 +113,9 @@ export function GuideEditor() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...patch }),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      if (!res.ok) throw new Error(labels.guideEditor.saveFailed);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.guideEditor.unknownError);
     }
   }, []);
 
@@ -135,7 +135,7 @@ export function GuideEditor() {
     await Promise.all([
       fetch("/api/wiki-sections", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: a.id, sort_order: b.sort_order }) }),
       fetch("/api/wiki-sections", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: b.id, sort_order: a.sort_order }) }),
-    ]).catch(() => setError("Failed to reorder"));
+    ]).catch(() => setError(labels.guideEditor.reorderFailed));
   };
 
   const handleAdd = async () => {
@@ -149,13 +149,13 @@ export function GuideEditor() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, icon: DEFAULT_WIKI_ICON }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || "Failed to add section"); }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || labels.guideEditor.addFailed); }
       const created: Section = await res.json();
       setSections((prev) => [...prev, created]);
       savedRef.current[created.id] = { title: created.title, body_html: created.body_html };
       setDraftTitle("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.guideEditor.unknownError);
     } finally {
       setAdding(false);
     }
@@ -166,11 +166,11 @@ export function GuideEditor() {
     setError(null);
     try {
       const res = await fetch(`/api/wiki-sections?id=${s.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete section");
+      if (!res.ok) throw new Error(labels.guideEditor.deleteFailed);
       setSections((prev) => prev.filter((x) => x.id !== s.id));
       delete savedRef.current[s.id];
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.guideEditor.unknownError);
     }
   };
 
@@ -298,7 +298,7 @@ export function GuideEditor() {
                   len >= MAX_CHARS ? "text-crafd-grey-800 font-medium" : "text-muted-foreground"
                 )}
               >
-                {len.toLocaleString()}/{MAX_CHARS.toLocaleString()} characters
+                {labels.guideEditor.charCount.replace("{count}", len.toLocaleString()).replace("{max}", MAX_CHARS.toLocaleString())}
               </div>
             </div>
           </div>
@@ -362,7 +362,7 @@ function IconPicker({
 
   return (
     <div ref={wrapRef} className="relative shrink-0">
-      <Hint label="Choose section icon">
+      <Hint label={labels.guideEditor.chooseIcon}>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}

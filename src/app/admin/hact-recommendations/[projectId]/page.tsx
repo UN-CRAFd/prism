@@ -11,6 +11,7 @@ import { PageHeader, ErrorBanner } from "@/components/admin/shared";
 import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { HactSection } from "@/components/report-editor/sections/hact-section";
 import { shortName } from "@/lib/utils";
+import labels from "@/lib/labels";
 
 // One project's HACT recommendations. The same rows (and the same component)
 // make up the HACT page of each of the project's updates, so edits here show
@@ -32,19 +33,21 @@ export default function ProjectHactRecommendationsPage() {
     (async () => {
       try {
         const res = await fetch(`/api/projects/${id}`);
-        if (!res.ok) throw new Error("Failed to load project");
+        if (!res.ok) throw new Error(labels.adminPagesHactRecommendations.loadProjectFailed);
         setProject(await res.json());
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Unknown error");
+        setError(e instanceof Error ? e.message : labels.adminPagesHactRecommendations.unknownError);
       }
     })();
   }, [id]);
 
+  const t = labels.adminPagesHactRecommendations;
+
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        title={project ? project.project_title : "HACT Recommendations"}
-        description={project ? `${shortName(project.partner_short_name)} · HACT Recommendations` : ""}
+        title={project ? project.project_title : t.title}
+        description={project ? t.projectDescription.replace("{partner}", shortName(project.partner_short_name)) : ""}
       >
         <AutosaveIndicator state={saveState} tone="dark" />
       </PageHeader>
@@ -54,14 +57,13 @@ export default function ProjectHactRecommendationsPage() {
           href="/admin/hact-recommendations"
           className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ChevronLeft className="size-4" /> All projects
+          <ChevronLeft className="size-4" /> {t.allProjects}
         </Link>
 
         {error && <ErrorBanner message={error} />}
 
         <Notice variant="info" className="mb-6">
-          Add one row per finding; use a row&apos;s pencil to edit it. This list is shared with all of the
-          project&apos;s updates. The partner can respond in the Partner comment column only.
+          {t.projectNotice}
         </Notice>
 
         {Number.isInteger(id) && (

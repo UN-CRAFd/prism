@@ -27,19 +27,31 @@ const SOFT = "#f8f8f6";
 
 const BODY_LINE_HEIGHT = 1.4;
 
+// A text as a quoted CSS string (for the @page margin boxes' `content`).
+const cssString = (s: string) =>
+  `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ")}"`;
+// "Page {page} of {pages}" → CSS content tokens: "Page " counter(page) " of " counter(pages).
+const cssPageContent = (template: string) =>
+  template
+    .split(/(\{page\}|\{pages\})/)
+    .filter((part) => part !== "")
+    .map((part) => (part === "{page}" ? "counter(page)" : part === "{pages}" ? "counter(pages)" : cssString(part)))
+    .join(" ");
+
 // Print rules: strip the on-screen chrome, let the document fill the page, and control where
 // page breaks fall. The @page margin boxes replace the browser's own header/footer: no header,
 // and a footer with "CRAF'd · {docName}" on the left and "Page X of Y" on the right (none on the
 // cover). docName differs per document, so the CSS is built per render. Same approach as the ProDoc print.
+// The footer texts come from labels.printCommon (footer, pageOf).
 function makePrintCss(docName: string): string {
-  const name = docName.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
+  const footerText = labels.printCommon.footer.replace("{docName}", docName);
   const footer = `
     @top-left { content: ""; }
     @top-center { content: ""; }
     @top-right { content: ""; }
-    @bottom-left { content: "CRAF'd · ${name}"; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
+    @bottom-left { content: ${cssString(footerText)}; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }
     @bottom-center { content: ""; }
-    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }`;
+    @bottom-right { content: ${cssPageContent(labels.printCommon.pageOf)}; font-family: Roboto, sans-serif; font-size: 8.5pt; color: #6b7280; }`;
   return `
 @media print {
   @page {
@@ -224,7 +236,7 @@ async function fetchSection<T>(url: string): Promise<{ data: T | null; error: st
     if (!r.ok) return { data: null, error: `HTTP ${r.status}` };
     return { data: await r.json() as T, error: null };
   } catch {
-    return { data: null, error: "Failed to load" };
+    return { data: null, error: labels.printReport.loadFailedShort };
   }
 }
 
@@ -239,20 +251,11 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const ASSESSMENT_LABEL: Record<number, string> = {
-  0: "N/A – Not applicable this period",
-  1: "Not at all",
-  2: "To a small extent",
-  3: "To a moderate extent",
-  4: "To a great extent",
-  5: "To a very great extent",
-};
-
 // Title by document type: Annual Report {year}, Final Report, or a project update's own name.
 function docNameOf(report: ReportMeta): string {
   return report.data_type === "update" ? documentTitle(report)
-    : report.report_type === "final" ? "Final Report"
-    : `Annual Report ${report.year}`;
+    : report.report_type === "final" ? labels.dashboard.finalReport
+    : labels.printReport.annualReportYear.replace("{year}", String(report.year));
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -440,18 +443,20 @@ export default function ReportPrintPage() {
   if (loading || (!report && !sectionErrors["report"])) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "60vh", gap: 8, color: MUTED }}>
-        <Loader2 className="size-5 animate-spin" /> Loading report…
+        <Loader2 className="size-5 animate-spin" /> {labels.printReport.loading}
       </div>
     );
   }
 
   if (!report) {
     return <div style={{ padding: 40, color: "#b91c1c", fontFamily: "var(--font-roboto)" }}>
-      {sectionErrors["report"] || "Report not found"}
+      {sectionErrors["report"] || labels.printReport.notFound}
     </div>;
   }
 
   const docName = docNameOf(report);
+  const C = labels.printCommon;
+  const R = labels.printReport;
 
   // Top-level section numbers, in render order (every section always renders).
   let sectionNo = 0;
@@ -554,7 +559,7 @@ export default function ReportPrintPage() {
     }
     return a != null && b != null && Number.isFinite(a) && Number.isFinite(b) ? a === b ? String(a) : `${a}–${b}` : null;
   })();
-  const periodNote = periodLabel ? `Covers the full project period, ${periodLabel}.` : "Covers the full project period.";
+  const periodNote = periodLabel ? R.periodNote.replace("{period}", periodLabel) : R.periodNoteNoDates;
 
   // MPTFO number links to the MPTF gateway page (same as the ProDoc print).
   const mptfoNumber = (overview?.mptfo_project_number ?? "").trim();
@@ -593,7 +598,7 @@ export default function ReportPrintPage() {
             }}
           >
             {exporting ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
-            Save as PDF
+            {C.savePdf}
           </button>
         </div>
       )}
@@ -617,7 +622,7 @@ export default function ReportPrintPage() {
                 style={{ height: 22, width: "auto", opacity: 0.45, flexShrink: 0 }}
               />
               <div style={{ fontSize: 11, letterSpacing: 1.5, color: MUTED, fontWeight: 600 }}>
-                Complex Risk Analytics Fund (CRAF'd)
+                {C.coverFundName}
               </div>
             </div>
             {orgLogo && (
@@ -642,17 +647,17 @@ export default function ReportPrintPage() {
           <table style={{ position: "relative", width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 40, tableLayout: "fixed", border: `1px solid ${LINE}` }}>
             <tbody>
               {([
-                ["Fund", "MPTF_00249: Complex Risk Analytics Fund (CRAF'd)"],
-                ["MPTFO project number", mptfoNode],
-                ["Lead organization", leadOrg],
-                ["Requested funding amount (USD)", formatUsd(overview?.grant_size_usd ?? null)],
-                ["Geographic scope", overview?.geographic_scope || "—"],
-                ["Start date (DD/MM/YYYY)", fmtDate(overview?.project_start_date)],
-                ["Duration (months)", overview?.project_duration_months ? String(overview.project_duration_months) : "—"],
-                ["Reporting period", isFinalReport ? (periodLabel ?? "—") : String(report.year)],
-                ["Due date (DD/MM/YYYY)", fmtDate(report.report_submission_date)],
+                [C.summary.fund, C.summary.fundValue],
+                [labels.generalInfo.fields.mptfoNumber, mptfoNode],
+                [C.summary.leadOrganization, leadOrg],
+                [C.summary.requestedFunding, formatUsd(overview?.grant_size_usd ?? null)],
+                [labels.generalInfo.fields.geographicScope, overview?.geographic_scope || "—"],
+                [C.summary.startDate, fmtDate(overview?.project_start_date)],
+                [labels.generalInfo.fields.durationMonths, overview?.project_duration_months ? String(overview.project_duration_months) : "—"],
+                [R.summary.reportingPeriod, isFinalReport ? (periodLabel ?? "—") : String(report.year)],
+                [R.summary.dueDate, fmtDate(report.report_submission_date)],
               ] as [string, React.ReactNode][]).map(([label, value]) => {
-                const bold = label === "Reporting period";
+                const bold = label === R.summary.reportingPeriod;
                 return (
                 <tr key={label}>
                   <td style={{ color: LABEL_COLOR, fontWeight: bold ? 700 : 600, width: "35%", background: SOFT, padding: "8px 10px", border: `1px solid ${LINE}`, verticalAlign: "top" }}>{label}</td>
@@ -673,7 +678,7 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="left" width="30%">Question</Th>
+                    <Th align="left" width="30%">{R.surveys.question}</Th>
                     <Th align="right" width="14%">{labels.partnerEditor.assessmentLabel}</Th>
                     <Th align="left" width="56%">{labels.partnerEditor.contextLabel}</Th>
                   </tr>
@@ -685,9 +690,9 @@ export default function ReportPrintPage() {
                       <Td align="right">
                         {x.assessment != null ? (
                           <span>
-                            <strong>{x.assessment === 0 ? "N/A" : x.assessment}</strong>
+                            <strong>{x.assessment === 0 ? R.surveys.notApplicableShort : x.assessment}</strong>
                             <span style={{ display: "block", fontSize: 9.5, color: MUTED }}>
-                              {x.assessment === 0 ? "Not applicable this period" : (ASSESSMENT_LABEL[x.assessment] ?? "")}
+                              {(labels.assessment.scale as Record<string, string>)[String(x.assessment)] ?? ""}
                             </span>
                           </span>
                         ) : "—"}
@@ -910,8 +915,8 @@ export default function ReportPrintPage() {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left" }}>Activity</th>
-                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>Progress update</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left" }}>{C.activity}</th>
+                    <th rowSpan={2} style={{ ...TH_STYLE, textAlign: "left", padding: "6px 4px", borderLeft: `1px solid ${LINE}` }}>{R.workplan.progressUpdate}</th>
                     {wpYearGroups.map((g) => (
                       <th key={g.year} colSpan={g.quarters.length} style={{
                         ...TH_STYLE, textAlign: "center", padding: "6px 2px", borderLeft: `1px solid ${LINE}`,
@@ -944,7 +949,7 @@ export default function ReportPrintPage() {
                           padding: "6px 8px", borderBottom: `1px solid ${LINE}`, borderTop: `1px solid ${LINE}`,
                           whiteSpace: "normal", overflowWrap: "anywhere",
                         }}>
-                          <span style={{ fontWeight: 700 }}>{outcomeIdx + 1}. Outcome:</span> {outcome}
+                          <span style={{ fontWeight: 700 }}>{R.workplan.outcomeLabel.replace("{n}", String(outcomeIdx + 1))}</span> {outcome}
                         </td>
                       </tr>
                       {objectives.map((obj, oi) => (
@@ -956,7 +961,7 @@ export default function ReportPrintPage() {
                                 padding: "6px 8px 6px 20px", borderBottom: `1px solid ${LINE}`,
                                 whiteSpace: "normal", overflowWrap: "anywhere",
                               }}>
-                                {obj.num && <span style={{ fontWeight: 700 }}>{obj.num}. Output:</span>}{obj.num ? " " : ""}{obj.text || ""}
+                                {obj.num && <span style={{ fontWeight: 700 }}>{R.workplan.outputLabel.replace("{num}", obj.num)}</span>}{obj.num ? " " : ""}{obj.text || ""}
                               </td>
                             </tr>
                           )}
@@ -967,11 +972,11 @@ export default function ReportPrintPage() {
                               <tr key={ai} className="wp-row">
                                 <td style={{ ...TD_STYLE, paddingLeft: 32 }}>
                                   <div style={{ fontWeight: 400 }}>
-                                    <span style={{ fontWeight: 700 }}>{a.activity_num ? `${a.activity_num}. ` : ""}Activity: </span>{a.activity_text || "—"}
+                                    <span style={{ fontWeight: 700 }}>{a.activity_num ? `${a.activity_num}. ` : ""}{C.activity}: </span>{a.activity_text || "—"}
                                   </div>
                                   {a.implementing_agent && (
                                     <div style={{ fontSize: 9.5, marginTop: 1 }}>
-                                      <LabelText>Project partner: </LabelText>
+                                      <LabelText>{C.projectPartner}: </LabelText>
                                       {a.implementing_agent.replace(/ \| /g, ", ")}
                                     </div>
                                   )}
@@ -1000,12 +1005,12 @@ export default function ReportPrintPage() {
               // No quarter range — activity list fallback
               outcomeGroups.map(({ outcome, objectives }, outcomeIdx) => (
                 <div key={outcome} style={{ marginBottom: 12, overflowWrap: "anywhere" }}>
-                  <SubHeading style={{ fontSize: 12.5, marginBottom: 5, color: "#374151", fontWeight: 400 }}><span style={{ fontWeight: 700 }}>{outcomeIdx + 1}. Outcome:</span> {outcome}</SubHeading>
+                  <SubHeading style={{ fontSize: 12.5, marginBottom: 5, color: "#374151", fontWeight: 400 }}><span style={{ fontWeight: 700 }}>{R.workplan.outcomeLabel.replace("{n}", String(outcomeIdx + 1))}</span> {outcome}</SubHeading>
                   {objectives.map((obj, oi) => (
                     <div key={oi} style={{ marginBottom: 6 }}>
                       {(obj.num || obj.text) && (
                         <div style={{ fontWeight: 400, fontSize: 11.5, color: "#374151", padding: "3px 0 3px 12px" }}>
-                          {obj.num && <span style={{ fontWeight: 700 }}>{obj.num}. Output:</span>}{obj.num ? " " : ""}{obj.text || ""}
+                          {obj.num && <span style={{ fontWeight: 700 }}>{R.workplan.outputLabel.replace("{num}", obj.num)}</span>}{obj.num ? " " : ""}{obj.text || ""}
                         </div>
                       )}
                       {obj.activities.map((a, ai) => {
@@ -1013,11 +1018,11 @@ export default function ReportPrintPage() {
                         return (
                           <div key={ai} style={{ paddingLeft: 24, marginBottom: 4 }}>
                             <div style={{ fontWeight: 400 }}>
-                              <span style={{ fontWeight: 700 }}>{a.activity_num ? `${a.activity_num}. ` : ""}Activity: </span>{a.activity_text || "—"}
+                              <span style={{ fontWeight: 700 }}>{a.activity_num ? `${a.activity_num}. ` : ""}{C.activity}: </span>{a.activity_text || "—"}
                             </div>
                             {a.implementing_agent && (
                               <div style={{ fontSize: 10.5 }}>
-                                <LabelText>Project partner: </LabelText>
+                                <LabelText>{C.projectPartner}: </LabelText>
                                 {a.implementing_agent.replace(/ \| /g, ", ")}
                               </div>
                             )}
@@ -1054,14 +1059,14 @@ export default function ReportPrintPage() {
                 <IndicatorTable
                   rows={indStandard}
                   currentYear={indCurrentYear}
-                  title={both ? `${secNo}.1 Standard indicators` : undefined}
+                  title={both ? `${secNo}.1 ${R.indicators.standardHeading}` : undefined}
                 />
               )}
               {indCustom.length > 0 && (
                 <IndicatorTable
                   rows={indCustom}
                   currentYear={indCurrentYear}
-                  title={both ? `${secNo}.2 Custom project indicators` : undefined}
+                  title={both ? `${secNo}.2 ${labels.indicators.columns.customIndicator}` : undefined}
                   style={{ marginTop: 16 }}
                 />
               )}
@@ -1087,7 +1092,7 @@ export default function ReportPrintPage() {
         <Section num={secNo} title={labels.sections.fundingExpenditure} hide={!showExp && !showComp}>
           {showExp && (
           <>
-          <SubSection title={`${secNo}.${budgetNo} Budget`} error={sectionErrors["expenditure"]} first>
+          <SubSection title={`${secNo}.${budgetNo} ${labels.sections.expenditure}`} error={sectionErrors["expenditure"]} first>
             {expenditure && expCats.length > 0 && expCurrentYear != null ? (() => {
               const totalBudget = expCats.reduce((sum, c) => sum + approvedFor(c.id), 0);
               const totalSpent = expCats.reduce((sum, c) => sum + spentFor(c.id), 0);
@@ -1101,10 +1106,10 @@ export default function ReportPrintPage() {
                 <table style={TABLE_STYLE}>
                   <thead>
                     <tr>
-                      <Th align="left" width="34%">Budget category</Th>
-                      <Th align="right" width="22%">{isFinalReport ? "Approved budget (USD)" : `Approved budget ${expCurrentYear} (USD)`}</Th>
-                      <Th align="right" width="22%">{isFinalReport ? "Total expenditure (USD)" : "Annual expenditure (USD)"}</Th>
-                      <Th align="right" width="22%">Difference (USD)</Th>
+                      <Th align="left" width="34%">{C.budgetCategory}</Th>
+                      <Th align="right" width="22%">{isFinalReport ? R.budget.approvedTotal : R.budget.approvedYear.replace("{year}", String(expCurrentYear))}</Th>
+                      <Th align="right" width="22%">{isFinalReport ? R.budget.spentTotal : R.budget.spentYear}</Th>
+                      <Th align="right" width="22%">{R.budget.difference}</Th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1113,12 +1118,12 @@ export default function ReportPrintPage() {
                   {/* The last category and the summary rows stay together, so Total is never alone. */}
                   <tbody className="avoid-break">
                     {expCats.slice(-1).map(catRow)}
-                    <BudgetRow kind="subtotal" label="Sub-total" budget={totalBudget} spent={totalSpent} />
+                    <BudgetRow kind="subtotal" label={C.subtotal} budget={totalBudget} spent={totalSpent} />
                     {expRate > 0 && (
-                      <BudgetRow kind="category" label={`Indirect support costs (${Math.round(expRate * 100)}%)`}
+                      <BudgetRow kind="category" label={C.indirectCosts.replace("{rate}", String(Math.round(expRate * 100)))}
                         budget={totalBudget * expRate} spent={totalSpent * expRate} />
                     )}
-                    <BudgetRow kind="total" label="Total" budget={totalBudget * (1 + expRate)} spent={totalSpent * (1 + expRate)} />
+                    <BudgetRow kind="total" label={C.total} budget={totalBudget * (1 + expRate)} spent={totalSpent * (1 + expRate)} />
                   </tbody>
                 </table>
                 {isFinalReport && <PeriodNote>{periodNote}</PeriodNote>}
@@ -1138,7 +1143,7 @@ export default function ReportPrintPage() {
                   <tr>
                     <Th align="left" width="52%">{labels.transfers.columns.organizationName}</Th>
                     <Th align="left" width="22%">{labels.transfers.columns.partnerType}</Th>
-                    <Th align="right" width="26%">{isFinalReport ? "Total amount transferred (USD)" : `Amount transferred ${transferCurrentYear} (USD)`}</Th>
+                    <Th align="right" width="26%">{isFinalReport ? R.transfers.amountTotal : R.transfers.amountYear.replace("{year}", String(transferCurrentYear))}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1177,7 +1182,7 @@ export default function ReportPrintPage() {
                   <tr>
                     <Th align="left" width="52%">{labels.complementary.columns.contributorName}</Th>
                     <Th align="left" width="22%">{labels.complementary.columns.fundingType}</Th>
-                    <Th align="right" width="26%">{isFinalReport ? "Total contribution (USD)" : `Amount ${complementaryCurrentYear} (USD)`}</Th>
+                    <Th align="right" width="26%">{isFinalReport ? labels.complementary.columns.contributionAmount : R.complementary.amountYear.replace("{year}", String(complementaryCurrentYear))}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1217,10 +1222,10 @@ export default function ReportPrintPage() {
             <table style={TABLE_STYLE}>
               <thead>
                 <tr>
-                  <Th align="right" width="5%">#</Th>
-                  <Th align="left" width="28%">Risk</Th>
+                  <Th align="right" width="5%">{labels.risk.columns.number}</Th>
+                  <Th align="left" width="28%">{labels.risk.columns.risk}</Th>
                   <Th align="left" width="13%">{labels.risk.occurredShort}</Th>
-                  <Th align="left" width="12%">Updated impact</Th>
+                  <Th align="left" width="12%">{R.risk.updatedImpact}</Th>
                   <Th align="left" width="42%">{labels.risk.columns.mitigation}</Th>
                 </tr>
               </thead>
@@ -1243,7 +1248,7 @@ export default function ReportPrintPage() {
                         )}
                         {r.source_risk_id == null && (
                           <div style={{ fontSize: 9.5, color: BRAND, fontWeight: 700, marginTop: 2 }}>
-                            New · {report.year}
+                            {R.risk.newInYear.replace("{year}", String(report.year))}
                           </div>
                         )}
                       </Td>
@@ -1261,8 +1266,8 @@ export default function ReportPrintPage() {
                 <tr>
                   <Th align="right" width="5%">{labels.risk.columns.number}</Th>
                   <Th align="left" width="20%">{labels.risk.columns.risk}</Th>
-                  <Th align="left" width="13%">Updated likelihood</Th>
-                  <Th align="left" width="12%">Updated impact</Th>
+                  <Th align="left" width="13%">{R.risk.updatedLikelihood}</Th>
+                  <Th align="left" width="12%">{R.risk.updatedImpact}</Th>
                   <Th align="left" width="39%">{labels.risk.columns.updatedMitigation}</Th>
                   <Th align="left" width="11%">{labels.risk.columns.statusShort}</Th>
                 </tr>
@@ -1283,7 +1288,7 @@ export default function ReportPrintPage() {
                       )}
                       {r.source_risk_id == null && (
                         <div style={{ fontSize: 9.5, color: BRAND, fontWeight: 700, marginTop: 2 }}>
-                          New · {report.year}
+                          {R.risk.newInYear.replace("{year}", String(report.year))}
                         </div>
                       )}
                     </Td>
@@ -1311,11 +1316,11 @@ export default function ReportPrintPage() {
               <table style={TABLE_STYLE}>
                 <thead>
                   <tr>
-                    <Th align="right" width="5%">#</Th>
-                    <Th align="left" width="29%">Description of finding</Th>
-                    <Th align="left" width="29%">Recommendation</Th>
-                    <Th align="left" width="29%">Partner comment</Th>
-                    <Th align="left" width="8%">Status</Th>
+                    <Th align="right" width="5%">{R.hact.number}</Th>
+                    <Th align="left" width="29%">{R.hact.finding}</Th>
+                    <Th align="left" width="29%">{R.hact.recommendation}</Th>
+                    <Th align="left" width="29%">{R.hact.partnerComment}</Th>
+                    <Th align="left" width="8%">{R.hact.status}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1360,8 +1365,8 @@ export default function ReportPrintPage() {
             ))}
             <div className="avoid-break" style={{ fontSize: 11, fontWeight: 600, marginTop: 8 }}>
               {report.authorized
-                ? `Agreed on behalf of ${report.partner_long_name || report.partner_short_name || overview?.organization_name || "the organization"}.`
-                : "Not agreed."}
+                ? R.agreement.agreed.replace("{organization}", report.partner_long_name || report.partner_short_name || overview?.organization_name || R.agreement.theOrganization)
+                : R.agreement.notAgreed}
             </div>
           </Section>
         )}
@@ -1392,8 +1397,8 @@ function PrintPhoto({ photo }: { photo: TestimonialPhoto }) {
       )}
       <div style={{ fontSize: 11, marginTop: 3, overflowWrap: "anywhere" }}>
         {[
-          photo.photo_label?.trim() && <span key="c"><LabelText>Caption:</LabelText> {photo.photo_label.trim()}</span>,
-          photo.photo_credits?.trim() && <span key="r"><LabelText>Credits:</LabelText> {photo.photo_credits.trim()}</span>,
+          photo.photo_label?.trim() && <span key="c"><LabelText>{labels.printReport.photoCaption}:</LabelText> {photo.photo_label.trim()}</span>,
+          photo.photo_credits?.trim() && <span key="r"><LabelText>{labels.printReport.photoCredits}:</LabelText> {photo.photo_credits.trim()}</span>,
         ].filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [" · ", part]))}
         {failed && photo.photo_link && <div style={{ color: MUTED, fontSize: 10 }}>{photo.photo_link}</div>}
       </div>
@@ -1428,7 +1433,7 @@ function Section({
         {num}. {title}
       </h2>
       {error ? (
-        <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
+        <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>{labels.printReport.sectionLoadFailed.replace("{error}", error)}</div>
       ) : (
         children
       )}
@@ -1446,7 +1451,7 @@ function SubSection({
     <div style={{ marginTop: first ? 0 : 18 }}>
       <SubHeading style={{ margin: "0 0 8px" }}>{title}</SubHeading>
       {error ? (
-        <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>Failed to load: {error}</div>
+        <div style={{ fontSize: 11, color: "#b91c1c", padding: "6px 0" }}>{labels.printReport.sectionLoadFailed.replace("{error}", error)}</div>
       ) : (
         children
       )}
@@ -1475,8 +1480,8 @@ function PeriodNote({ children }: { children: React.ReactNode }) {
 }
 
 // One short muted line for a section with nothing in it.
-function Empty({ text = "Nothing reported." }: { text?: string }) {
-  return <div style={{ fontSize: 11, color: MUTED, padding: "6px 0" }}>{text}</div>;
+function Empty({ text }: { text?: string }) {
+  return <div style={{ fontSize: 11, color: MUTED, padding: "6px 0" }}>{text ?? labels.printReport.nothingReported}</div>;
 }
 
 function QBox({ on, size = 11 }: { on: boolean; size?: number }) {
@@ -1592,7 +1597,7 @@ const NUM_YEAR_CELL: React.CSSProperties = { ...NUM_CELL, paddingLeft: 16 };
 function shortResultLabel(key: string): string {
   const m = /^(outcome|objective):(.+)$/.exec(key);
   if (!m) return key;
-  return `${m[1] === "outcome" ? "Outcome" : "Output"} ${m[2]}`;
+  return (m[1] === "outcome" ? labels.printReport.outcomeShort : labels.printReport.outputShort).replace("{n}", m[2]);
 }
 
 function IndicatorTable({
@@ -1612,18 +1617,18 @@ function IndicatorTable({
         </colgroup>
         <thead>
           <tr>
-            <th rowSpan={2} style={IND_TH}>Indicator</th>
+            <th rowSpan={2} style={IND_TH}>{labels.printCommon.indicator}</th>
             <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>{labels.indicators.columns.baseline}</th>
             <th colSpan={2} style={{ ...IND_TH, textAlign: "center", borderLeft: `1px solid ${LINE}` }}>{labels.indicators.columns.target}</th>
-            <th rowSpan={2} style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>Achieved</th>
+            <th rowSpan={2} style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>{labels.printReport.indicators.achieved}</th>
             <th rowSpan={2} style={IND_TH}>{labels.indicators.columns.status}</th>
-            <th rowSpan={2} style={IND_TH}>Description / linked outcome</th>
+            <th rowSpan={2} style={IND_TH}>{labels.printReport.indicators.descriptionLinked}</th>
           </tr>
           <tr>
-            <th style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>Value</th>
-            <th style={IND_TH}>Year</th>
-            <th style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>Value</th>
-            <th style={IND_TH}>Year</th>
+            <th style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>{labels.printReport.indicators.value}</th>
+            <th style={IND_TH}>{labels.printReport.indicators.year}</th>
+            <th style={{ ...IND_TH, textAlign: "right", borderLeft: `1px solid ${LINE}` }}>{labels.printReport.indicators.value}</th>
+            <th style={IND_TH}>{labels.printReport.indicators.year}</th>
           </tr>
         </thead>
         <tbody>

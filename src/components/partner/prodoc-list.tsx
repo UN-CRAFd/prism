@@ -27,11 +27,11 @@ export function ProdocList() {
     async function load() {
       try {
         const res = await fetch("/api/reports?data_type=prodoc");
-        if (!res.ok) throw new Error("Failed to load project documents");
+        if (!res.ok) throw new Error(labels.prodocList.loadFailed);
         const all: Report[] = await res.json();
         setProdocs(all);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Unknown error");
+        setError(e instanceof Error ? e.message : labels.prodocList.unknownError);
       } finally {
         setLoading(false);
       }

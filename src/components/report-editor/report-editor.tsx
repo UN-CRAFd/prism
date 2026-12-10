@@ -55,9 +55,9 @@ import { ReviewActions } from "@/components/admin/review-actions";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
 function viewOnlyText(status: string | null | undefined, noun: string): string {
-  if (status === "Under Review") return `This ${noun} is with the CRAF'd Secretariat for review and is view-only.`;
-  if (status === "Closed" || status === "Approved") return `This ${noun} has been approved and is view-only.`;
-  return `This ${noun} is view-only.`;
+  if (status === "Under Review") return labels.reportUi.viewOnlyUnderReview.replace("{noun}", noun);
+  if (status === "Closed" || status === "Approved") return labels.reportUi.viewOnlyApproved.replace("{noun}", noun);
+  return labels.reportUi.viewOnly.replace("{noun}", noun);
 }
 
 function toSlug(r: Report): string {
@@ -200,9 +200,9 @@ export function ReportEditor({
   // "report" regardless. Reports keep their exact wording: substituting
   // `docNoun` back in reproduces the original strings character for character.
   const isUpdateDoc = dataType === "update";
-  const docNoun = isUpdateDoc ? "update" : "report";
-  const docNounCap = isUpdateDoc ? "Update" : "Report";
-  const docNounArticle = isUpdateDoc ? "an update" : "a report";
+  const docNoun = isUpdateDoc ? labels.reportUi.nounUpdate : labels.reportUi.nounReport;
+  const docNounCap = isUpdateDoc ? labels.reportUi.nounUpdateCap : labels.reportUi.nounReportCap;
+  const docNounArticle = isUpdateDoc ? labels.reportUi.articleUpdate : labels.reportUi.articleReport;
   const bannerTitle = isUpdateDoc ? labels.partnerEditor.updateTitle : labels.partnerEditor.title;
 
   const defaultSection = sections[0]?.value ?? "overview";
@@ -262,7 +262,7 @@ export function ReportEditor({
     setError(null);
     try {
       const res = await fetch(`/api/surveys?reportId=${id}`);
-      if (!res.ok) throw new Error("Failed to load surveys");
+      if (!res.ok) throw new Error(labels.reportUi.loadSurveysFailed);
       const data: Survey[] = await res.json();
       setSurveys(data);
       const states: Record<number, RowState> = {};
@@ -271,7 +271,7 @@ export function ReportEditor({
       }
       setRowStates(states);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setLoadingSurveys(false);
     }
@@ -282,7 +282,7 @@ export function ReportEditor({
     setError(null);
     try {
       const res = await fetch(`/api/overview?reportId=${id}`);
-      if (!res.ok) throw new Error("Failed to load overview");
+      if (!res.ok) throw new Error(labels.reportUi.loadOverviewFailed);
       const data = await res.json();
       if (data) {
         setOverview({
@@ -302,7 +302,7 @@ export function ReportEditor({
       }
       setOverviewDirty(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setLoadingOverview(false);
     }
@@ -313,7 +313,7 @@ export function ReportEditor({
     setError(null);
     try {
       const res = await fetch(`/api/risk?reportId=${id}`);
-      if (!res.ok) throw new Error("Failed to load risks");
+      if (!res.ok) throw new Error(labels.reportUi.loadRisksFailed);
       const data: Risk[] = await res.json();
       setRisks(data);
       const states: Record<number, RiskState> = {};
@@ -332,7 +332,7 @@ export function ReportEditor({
       }
       setRiskStates(states);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setLoadingRisk(false);
     }
@@ -343,7 +343,7 @@ export function ReportEditor({
     setError(null);
     try {
       const res = await fetch(`/api/indicator-data?reportId=${id}&matrix=1`);
-      if (!res.ok) throw new Error("Failed to load indicators");
+      if (!res.ok) throw new Error(labels.reportUi.loadIndicatorsFailed);
       const data: {
         years: number[];
         currentYear: number | null;
@@ -378,7 +378,7 @@ export function ReportEditor({
           .catch(() => {});
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setLoadingIndicators(false);
     }
@@ -389,8 +389,8 @@ export function ReportEditor({
   // The server refuses with a message naming the documents when any of them holds data.
   async function removeStandardIndicator(row: IndicatorMatrixRow) {
     if (!await confirm({
-      message: "Remove this standard indicator from this project? It will be removed from the project document and all its reports. Other projects are not affected.",
-      confirmLabel: "Remove",
+      message: labels.indicators.removeStandardConfirm,
+      confirmLabel: labels.indicators.removeStandardButton,
       variant: "default",
     })) return;
     setError(null);
@@ -399,13 +399,13 @@ export function ReportEditor({
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         // Normally prevented by the greyed-out button; the server is the safety net.
-        showToast(body?.error ?? "Failed to remove indicator");
+        showToast(body?.error ?? labels.indicators.removeFailed);
         if (reportId != null) await loadIndicators(reportId);
         return;
       }
       if (reportId != null) await loadIndicators(reportId);
     } catch {
-      setError("Failed to remove indicator");
+      setError(labels.indicators.removeFailed);
     }
   }
 
@@ -530,11 +530,11 @@ export function ReportEditor({
   async function handleSubmit() {
     if (!selectedReport || !reportId) return;
     const ok = await confirm({
-      title: `Submit ${docNoun}?`,
+      title: labels.reportUi.submitTitle.replace("{noun}", docNoun),
       message:
-        `Once submitted, this ${docNoun} will be locked for editing and CRAF'd will be notified to begin their review.`,
-      confirmLabel: "Submit",
-      cancelLabel: "Cancel",
+        labels.reportUi.submitMessage.replace("{noun}", docNoun),
+      confirmLabel: labels.reviewPage.submitButton,
+      cancelLabel: labels.common.cancel,
       variant: "default",
     });
     if (!ok) return;
@@ -549,7 +549,7 @@ export function ReportEditor({
       });
       const data = await res.json() as { error?: string };
       if (!res.ok) {
-        setSubmitError(data.error ?? `Failed to submit ${docNoun}.`);
+        setSubmitError(data.error ?? labels.reportUi.submitFailed.replace("{noun}", docNoun));
       } else {
         justSubmittedRef.current = true;
         setReports((prev) =>
@@ -557,14 +557,14 @@ export function ReportEditor({
         );
         await confirm({
           acknowledgement: true,
-          title: `${docNounCap} submitted`,
+          title: labels.reportUi.submittedTitle.replace("{Noun}", docNounCap),
           message:
-            `Your ${docNoun} is now locked for editing. Please email crafd@un.org to let CRAF'd know it's ready for review.`,
-          confirmLabel: "OK",
+            labels.reportUi.submittedMessage.replace("{noun}", docNoun),
+          confirmLabel: labels.reportUi.ok,
         });
       }
     } catch {
-      setSubmitError(`Failed to submit ${docNoun}. Please try again.`);
+      setSubmitError(labels.reportUi.submitFailedRetry.replace("{noun}", docNoun));
     } finally {
       setSubmitLoading(false);
     }
@@ -685,7 +685,7 @@ export function ReportEditor({
     }).catch(() => null);
     if (!res?.ok) {
       setOverview((prev) => ({ ...prev, authorized: !next }));
-      setError("Failed to save the data-use agreement. Please try again.");
+      setError(labels.reportUi.agreementSaveFailed);
       return;
     }
     fetchCompletion(reportId).then(() => window.dispatchEvent(new Event("prism:completion-changed")));
@@ -716,7 +716,7 @@ export function ReportEditor({
           risk_category: newRiskCategory,
         }),
       });
-      if (!res.ok) throw new Error("Failed to add risk");
+      if (!res.ok) throw new Error(labels.risk.addFailed);
       const created: Risk = await res.json();
       setRisks((prev) => [...prev, created]);
       setRiskStates((prev) => ({
@@ -739,7 +739,7 @@ export function ReportEditor({
       setNewRiskCategory([]);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
       return false;
     } finally {
       setAddingRisk(false);
@@ -748,18 +748,18 @@ export function ReportEditor({
 
   async function handleRiskDelete(id: number) {
     const ok = await confirm({
-      title: "Remove risk",
-      message: "This risk was added during reporting and will be permanently deleted.",
-      confirmLabel: "Delete",
+      title: labels.risk.removeTitle,
+      message: labels.risk.removeMessage,
+      confirmLabel: labels.risk.removeConfirm,
     });
     if (!ok) return;
     try {
       const res = await fetch(`/api/risk?id=${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete risk");
+      if (!res.ok) throw new Error(labels.risk.deleteFailed);
       setRisks((prev) => prev.filter((r) => r.id !== id));
       setRiskStates((prev) => { const n = { ...prev }; delete n[id]; return n; });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     }
   }
 
@@ -907,7 +907,7 @@ export function ReportEditor({
   }, [parentAutosave.state, noteEdit]);
 
   useEffect(() => {
-    if (phase === "lock-error") setError("The editing lock could not be checked. Please reload the page.");
+    if (phase === "lock-error") setError(labels.reportUi.lockCheckFailed);
   }, [phase]);
 
   function handleChildSaveStateChange(state: SaveState) {
@@ -962,7 +962,7 @@ export function ReportEditor({
                       // label and tooltip say what the dates are.
                       <span
                         className="inline-flex items-center h-7 px-3 rounded-full border border-white/25 bg-white/10 text-neutral-100 text-sm font-medium tabular-nums whitespace-nowrap shrink-0 cursor-default select-text"
-                        title="Reporting period"
+                        title={labels.reportUi.reportingPeriod}
                       >
                         <span className="sr-only">Reporting period: </span>
                         {period}
@@ -993,7 +993,7 @@ export function ReportEditor({
             <Button size="sm" className="on-dark h-9 shrink-0"
               onClick={() => window.open(`/report-print/${reportId}?auto=1`, "_blank")}>
               <Printer className="size-4 mr-1.5" />
-              Print
+              {labels.reportUi.print}
             </Button>
           )}
 
@@ -1020,7 +1020,7 @@ export function ReportEditor({
 
         {statusReadOnly && !sectionLoading && !notFound && (
           <Notice variant="status" icon={<Lock />} className="mb-4">
-            {viewOnlyText(selectedReport?.status, isUpdateDoc ? "project update" : "report")} Contact the CRAF'd Secretariat if changes are needed.
+            {viewOnlyText(selectedReport?.status, isUpdateDoc ? labels.reportUi.nounProjectUpdate : labels.reportUi.nounReport)} {labels.reportUi.contactSecretariat}
           </Notice>
         )}
 
@@ -1042,7 +1042,7 @@ export function ReportEditor({
         {/* Lock acquisition in progress */}
         {!statusReadOnly && reportId && phase === "acquiring" && (
           <Notice variant="neutral" icon={<Loader2 className="animate-spin" />} className="mb-4">
-            Checking editor availability…
+            {labels.reportUi.checkingLock}
           </Notice>
         )}
 
@@ -1052,16 +1052,16 @@ export function ReportEditor({
             variant="status"
             icon={<Lock />}
             className="mb-4"
-            action={<Button size="sm" variant="outline" onClick={startEditing}>Start editing</Button>}
+            action={<Button size="sm" variant="outline" onClick={startEditing}>{labels.reportUi.startEditing}</Button>}
           >
-            Your editing session ended due to inactivity.
+            {labels.reportUi.sessionEnded}
           </Notice>
         )}
 
         {/* Another session holds the lock */}
         {!statusReadOnly && reportId && phase === "blocked" && holder && (
           <Notice variant="status" icon={<Lock />} className="mb-4">
-            <b>{holder.name}</b> currently has this {docNoun} open.
+            <b>{holder.name}</b>{" "}{labels.reportUi.lockHeldBy.replace("{noun}", docNoun)}
           </Notice>
         )}
 
@@ -1070,9 +1070,9 @@ export function ReportEditor({
           <Notice
             variant="success"
             className="mb-4"
-            action={<Button size="sm" variant="outline" onClick={startEditing}>Start editing</Button>}
+            action={<Button size="sm" variant="outline" onClick={startEditing}>{labels.reportUi.startEditing}</Button>}
           >
-            This {docNoun} is now available.
+            {labels.reportUi.lockAvailable.replace("{noun}", docNoun)}
           </Notice>
         )}
 
@@ -1082,9 +1082,9 @@ export function ReportEditor({
             variant="status"
             icon={<AlertTriangle />}
             className="mb-4"
-            action={<Button size="sm" variant="outline" onClick={noteEdit}>Keep editing</Button>}
+            action={<Button size="sm" variant="outline" onClick={noteEdit}>{labels.reportUi.keepEditing}</Button>}
           >
-            Your editing session will expire in 1 minute due to inactivity.
+            {labels.reportUi.sessionWarning}
           </Notice>
         )}
 
@@ -1094,7 +1094,7 @@ export function ReportEditor({
             there are no comments and the user cannot create them. */}
         {reportId && !sectionLoading && !notFound && params.section !== "review" && (
           <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-            {mode === "admin" && <span>Comment on this section:</span>}
+            {mode === "admin" && <span>{labels.reportUi.commentOnSection}</span>}
             <ItemComments section={params.section} itemId={null} />
           </div>
         )}
@@ -1117,7 +1117,7 @@ export function ReportEditor({
         {notFound ? (
           <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground">
             <FileQuestion className="size-10 opacity-30" />
-            <p className="text-sm">{params.project ? (isUpdateDoc ? labels.partnerEditor.updateNotFound : labels.partnerEditor.notFound) : `Select ${docNounArticle} above to view it.`}</p>
+            <p className="text-sm">{params.project ? (isUpdateDoc ? labels.partnerEditor.updateNotFound : labels.partnerEditor.notFound) : labels.reportUi.selectDocument.replace("{article}", docNounArticle)}</p>
           </div>
         ) : loadingReports ? (
           <div className="flex items-center justify-center py-20 gap-2 text-muted-foreground">
@@ -1315,7 +1315,7 @@ export function ReportEditor({
             {params.section && !navSections.find((s) => s.value === params.section) && !(params.section in sectionSpecs) && (
               <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground">
                 <FileQuestion className="size-8 opacity-30" />
-                <p className="text-sm">Section not found.</p>
+                <p className="text-sm">{labels.partnerEditor.sectionNotFound}</p>
               </div>
             )}
           </>
@@ -1346,8 +1346,8 @@ export function ReportEditor({
                 open: submitOpen,
                 allowed: canSubmit && !readOnly,
                 notAllowedNote: canSubmit && isReadOnlyByLock
-                  ? `Another session has this ${docNoun} open, so it can't be submitted from here.`
-                  : `Only the partner can submit the ${isUpdateDoc ? "project update" : "report"}.`,
+                  ? labels.reportUi.submitBlockedByLock.replace("{noun}", docNoun)
+                  : labels.reportUi.submitPartnerOnly.replace("{noun}", isUpdateDoc ? labels.reportUi.nounProjectUpdate : labels.reportUi.nounReport),
                 loading: submitLoading,
                 error: submitError,
                 onSubmit: handleSubmit,

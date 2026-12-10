@@ -102,20 +102,20 @@ export function AutosaveIndicator({
   if (s === "saved") {
     return (
       <span className={cn("flex items-center gap-1.5 text-sm", tone === "dark" ? "text-green-400" : "text-green-600")}>
-        <CheckCircle2 className="size-4" /> All changes saved
+        <CheckCircle2 className="size-4" /> {labels.common.allChangesSaved}
       </span>
     );
   }
   if (s === "over-limit") {
     return (
       <span className={cn("text-sm", tone === "dark" ? "text-crafd-yellow-600" : "text-crafd-grey-800")}>
-        Not saving — content is over the word limit
+        {labels.common.notSavingOverLimit}
       </span>
     );
   }
   return (
     <span className={cn("text-sm", tone === "dark" ? "text-red-300" : "text-destructive")}>
-      Save failed — retrying on next change
+      {labels.common.saveFailedRetrying}
     </span>
   );
 }

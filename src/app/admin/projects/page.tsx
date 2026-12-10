@@ -93,14 +93,14 @@ const STATUS_ICONS: Record<string, ReactNode> = {
 const STATUS_ICON_FALLBACK: ReactNode = <CircleDot className="size-3 shrink-0 text-crafd-grey-400" />;
 
 function durationLabel(months: number | null): string | null {
-  return months && months > 0 ? `${months} months` : null;
+  return months && months > 0 ? labels.adminPagesProjects.durationMonths.replace("{n}", String(months)) : null;
 }
 
 // Multi-select over the partner list (dynamic options, numeric ids), used to
 // grant prodoc edit rights. Mirrors the chip/checkbox look of ui/MultiSelect but
 // takes an explicit option list rather than the admin option registry.
 function PartnerMultiSelect({
-  partners, value, onChange, placeholder = "Select partners.",
+  partners, value, onChange, placeholder = labels.adminPagesProjects.selectPartners,
 }: {
   partners: Partner[];
   value: number[];
@@ -148,7 +148,7 @@ function PartnerMultiSelect({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-72 w-[--radix-dropdown-menu-trigger-width] min-w-56 overflow-y-auto">
         {partners.length === 0 ? (
-          <div className="px-2 py-1.5 text-xs text-muted-foreground">No other partners available.</div>
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">{labels.adminPagesProjects.noOtherPartners}</div>
         ) : (
           partners.map((p) => (
             <DropdownMenuCheckboxItem
@@ -171,6 +171,7 @@ function PartnerMultiSelect({
 export default function ProjectsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const pp = labels.adminPagesProjects;
   const [partners, setPartners] = useState<Partner[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   // project_id → its prodoc { report id, status, last_edited } (for Print / Open / status).
@@ -229,13 +230,13 @@ export default function ProjectsPage() {
         fetch("/api/projects"),
         fetch("/api/reports?data_type=prodoc"),
       ]);
-      if (!pRes.ok || !prRes.ok || !pdRes.ok) throw new Error("Failed to fetch data");
+      if (!pRes.ok || !prRes.ok || !pdRes.ok) throw new Error(labels.adminPagesProjects.fetchFailed);
       setPartners(await pRes.json());
       setProjects(await prRes.json());
       const prodocs: { id: number; project_id: number; status: ReportStatus; last_edited: string | null }[] = await pdRes.json();
       setProdocByProject(Object.fromEntries(prodocs.map((d) => [d.project_id, { id: d.id, status: d.status, last_edited: d.last_edited }])));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.adminPagesProjects.unknownError);
     } finally {
       setLoading(false);
     }
@@ -288,7 +289,7 @@ export default function ProjectsPage() {
   }
 
   async function handleSubmit() {
-    if (!partnerId || !title.trim()) { setFormError("Partner and project title are required"); return; }
+    if (!partnerId || !title.trim()) { setFormError(pp.requiredFields); return; }
     setSaving(true); setFormError(null);
     try {
       const body = {
@@ -307,9 +308,9 @@ export default function ProjectsPage() {
         editId ? `/api/projects/${editId}` : "/api/projects",
         { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       );
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Failed to save"); }
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || pp.saveFailed); }
       resetForm(); load();
-    } catch (e) { setFormError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setFormError(e instanceof Error ? e.message : pp.unknownError); }
     finally { setSaving(false); }
   }
 
@@ -324,16 +325,16 @@ export default function ProjectsPage() {
     if (archived) {
       const res = await fetch(`/api/projects/${p.id}/archive`);
       if (!res.ok) {
-        setError("Could not check the project's reports and updates. Has db/add-archived.sql been run?");
+        setError(pp.archiveCheckFailed);
         return;
       }
       const { blockers } = (await res.json()) as { blockers: { label: string; status: string }[] };
       if (blockers.length) {
         await confirm({
-          title: "This project cannot be archived yet",
-          message: `All reports and project updates must be ${reportStatusLabel("Closed")} first. Not yet closed: ${blockers
-            .map((b) => `${b.label} (${reportStatusLabel(b.status)})`)
-            .join("; ")}.`,
+          title: pp.archiveBlockedTitle,
+          message: pp.archiveBlockedMessage
+            .replace("{closed}", reportStatusLabel("Closed"))
+            .replace("{list}", blockers.map((b) => `${b.label} (${reportStatusLabel(b.status)})`).join("; ")),
           acknowledgement: true,
           variant: "default",
           tone: "warning",
@@ -345,9 +346,9 @@ export default function ProjectsPage() {
       return;
     }
     const ok = await confirm({
-      title: "Unarchive this project?",
-      message: "Are you sure you want to unarchive this project? It will show in the overview again, together with its reports and project updates.",
-      confirmLabel: "Unarchive",
+      title: pp.unarchiveTitle,
+      message: pp.unarchiveMessage,
+      confirmLabel: pp.unarchive,
       variant: "question",
     });
     if (ok) await submitArchive(p.id, false, { actorName: "", reason: "" });
@@ -371,8 +372,8 @@ export default function ProjectsPage() {
       const blockers = (body?.blockers ?? []) as { label: string; status: string }[];
       setError(
         blockers.length
-          ? `${body.error} Not yet closed: ${blockers.map((b) => `${b.label} (${reportStatusLabel(b.status)})`).join("; ")}.`
-          : body?.error ?? "Failed to change the archive state. Has db/add-archived.sql been run?"
+          ? pp.archiveNotYetClosed.replace("{error}", body.error).replace("{list}", blockers.map((b) => `${b.label} (${reportStatusLabel(b.status)})`).join("; "))
+          : body?.error ?? pp.archiveFailed
       );
       return;
     }
@@ -420,7 +421,7 @@ export default function ProjectsPage() {
 
   function handleDelete(id: number) {
     const p = projects.find((x) => x.id === id);
-    setPendingDelete({ id, title: p?.project_title || "this project document", status: prodocStatusLabel(prodocByProject[id]?.status) });
+    setPendingDelete({ id, title: p?.project_title || pp.thisProjectDocument, status: prodocStatusLabel(prodocByProject[id]?.status) });
   }
 
   async function applyDelete({ actorName, reason }: { actorName: string; reason: string }) {
@@ -432,7 +433,7 @@ export default function ProjectsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actor_name: actorName, reason: reason || null }),
     });
-    if (!res.ok) { const err = await res.json(); alert(err.error || "Failed to delete"); return; }
+    if (!res.ok) { const err = await res.json(); alert(err.error || pp.deleteFailed); return; }
     load();
   }
 
@@ -543,50 +544,50 @@ export default function ProjectsPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <PageHeader title="Project Documents" description="Manage projects across partner organizations">
+      <PageHeader title={pp.title} description={pp.description}>
         {!showForm && (
           <Button size="sm" onClick={() => { resetForm(); setShowForm(true); }} disabled={partners.length === 0}>
-            <Plus className="size-3.5" /> Add project
+            <Plus className="size-3.5" /> {pp.addProject}
           </Button>
         )}
       </PageHeader>
 
       <FilterBar>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search projects." className="max-w-[220px]" />
+        <SearchInput value={search} onChange={setSearch} placeholder={pp.searchPlaceholder} className="max-w-[220px]" />
         <FilterSelect
           icon={Building2}
-          label="Partner"
+          label={pp.filters.partner}
           value={filterPartner}
           onChange={setFilterPartner}
-          allLabel="All partners"
+          allLabel={pp.filters.allPartners}
           width={160}
           options={partners.map((p) => ({ value: String(p.id), label: p.short_name?.toUpperCase() || p.long_name || "—" }))}
         />
         <FilterSelect
           icon={CircleDot}
-          label="Project Status"
+          label={pp.filters.projectStatus}
           value={filterStatus}
           onChange={setFilterStatus}
-          allLabel="All statuses"
+          allLabel={pp.filters.allStatuses}
           width={180}
           options={optionValues("projectStatus").map((s) => ({ value: s, label: s }))}
         />
         <FilterSelect
           icon={FileText}
-          label="Workflow"
+          label={pp.filters.workflow}
           value={filterProdocStatus}
           onChange={setFilterProdocStatus}
-          allLabel="All"
+          allLabel={pp.filters.all}
           width={140}
           options={optionValues("prodocStatus").map((s) => ({ value: s, label: prodocStatusLabel(s) }))}
         />
         {scopes.length > 0 && (
           <FilterSelect
             icon={Globe}
-            label="Scope"
+            label={pp.filters.scope}
             value={filterScope}
             onChange={setFilterScope}
-            allLabel="All scopes"
+            allLabel={pp.filters.allScopes}
             width={150}
             options={scopes.map((s) => ({ value: s, label: s }))}
           />
@@ -600,7 +601,7 @@ export default function ProjectsPage() {
 
         {showForm && (
           <FormShell
-            title={editId ? "Edit project" : "New project"}
+            title={editId ? pp.form.editTitle : pp.form.newTitle}
             onClose={resetForm}
             error={formError}
             saving={saving}
@@ -609,9 +610,9 @@ export default function ProjectsPage() {
             onSubmit={handleSubmit}
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Field label="Partner" required>
+              <Field label={pp.form.partner} required>
                 <Select value={partnerId} onValueChange={setPartnerId}>
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Select partner." /></SelectTrigger>
+                  <SelectTrigger className="w-full"><SelectValue placeholder={pp.form.selectPartner} /></SelectTrigger>
                   <SelectContent>
                     {partners.map((p) => (
                       <SelectItem key={p.id} value={String(p.id)}>
@@ -621,16 +622,16 @@ export default function ProjectsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Project title" required>
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Project title" />
+              <Field label={pp.form.projectTitle} required>
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={pp.form.projectTitlePlaceholder} />
               </Field>
-              <Field label="Short name">
-                <Input value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="Short name" />
+              <Field label={pp.form.shortName}>
+                <Input value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder={pp.form.shortNamePlaceholder} />
               </Field>
-              <Field label="MPTFO project number">
-                <Input value={mptfo} onChange={(e) => setMptfo(e.target.value.replace(/\D/g, ""))} placeholder="MPTFO Number" inputMode="numeric" />
+              <Field label={pp.form.mptfo}>
+                <Input value={mptfo} onChange={(e) => setMptfo(e.target.value.replace(/\D/g, ""))} placeholder={pp.form.mptfoPlaceholder} inputMode="numeric" />
               </Field>
-              <Field label="Grant size (USD)">
+              <Field label={pp.form.grantSize}>
                 <Input
                   value={grantSize}
                   onChange={(e) => setGrantSize(numericAmount(e.target.value))}
@@ -638,13 +639,13 @@ export default function ProjectsPage() {
                   placeholder="0.00"
                 />
               </Field>
-              <Field label="Start date">
+              <Field label={pp.form.startDate}>
                 <DateInput value={startDate} onChange={(v) => setStartDate(v)} />
               </Field>
-              <Field label="Duration (months)">
-                <Input value={durationMonths} onChange={(e) => setDurationMonths(clampDuration(e.target.value))} type="text" inputMode="numeric" placeholder="e.g. 24" />
+              <Field label={pp.form.duration}>
+                <Input value={durationMonths} onChange={(e) => setDurationMonths(clampDuration(e.target.value))} type="text" inputMode="numeric" placeholder={pp.form.durationPlaceholder} />
               </Field>
-              <Field label="Geographic scope">
+              <Field label={pp.form.geographicScope}>
                 {/* Same dropdown as the prodoc General Info tab: options come from
                     Settings → Dropdown options via @/lib/options (never the JSON
                     defaults directly), so admin edits take effect live. */}
@@ -652,7 +653,7 @@ export default function ProjectsPage() {
                   value={scope || GEO_SCOPE_NONE}
                   onValueChange={(v) => setScope(v === GEO_SCOPE_NONE ? "" : v)}
                 >
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Select a scope." /></SelectTrigger>
+                  <SelectTrigger className="w-full"><SelectValue placeholder={pp.form.selectScope} /></SelectTrigger>
                   <SelectContent>
                     {optionValues("geographicScope").map((s) => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
@@ -660,12 +661,12 @@ export default function ProjectsPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Editing rights">
+              <Field label={pp.form.editingRights}>
                 <PartnerMultiSelect
                   partners={partners.filter((p) => String(p.id) !== partnerId)}
                   value={editorIds}
                   onChange={setEditorIds}
-                  placeholder="Partners who can edit this project's ProDoc and reports."
+                  placeholder={pp.form.editingRightsPlaceholder}
                 />
               </Field>
             </div>
@@ -678,31 +679,31 @@ export default function ProjectsPage() {
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <FolderKanban className="size-8 opacity-30" />
             <p className="text-sm">
-              {partners.length === 0 ? "Add a partner first, then create projects." : "No projects yet."}
+              {partners.length === 0 ? pp.emptyNoPartners : pp.empty}
             </p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <FolderKanban className="size-8 opacity-30" />
-            <p className="text-sm">No projects match the current filters.</p>
+            <p className="text-sm">{pp.noMatches}</p>
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-10 text-right">#</TableHead>
-                <SortableHead label="Partner" column="partner_short_name" {...sortProps} />
-                <SortableHead label="Project title" column="project_title" {...sortProps} />
-                <SortableHead label="Project Status" column="status" className="w-48" {...sortProps} />
-                <SortableHead label="MPTFO #" column="mptfo_project_number" {...sortProps} />
-                <SortableHead label="Grant size" column="grant_size_usd" align="right" className="text-right" {...sortProps} />
-                <SortableHead label="Start date" column="project_start_date" {...sortProps} />
-                <SortableHead label="Duration" column="project_duration_months" align="right" className="text-right" {...sortProps} />
-                <SortableHead label="Scope" column="geographic_scope" {...sortProps} />
-                <SortableHead label="Workflow" column="prodoc" {...sortProps} />
-                <SortableHead label="Progress" column="progress" {...sortProps} />
-                <SortableHead label="Last edited" column="last_edited" {...sortProps} />
-                <SortableHead label="Archive" column="archived" {...sortProps} />
+                <SortableHead label={pp.columns.partner} column="partner_short_name" {...sortProps} />
+                <SortableHead label={pp.columns.projectTitle} column="project_title" {...sortProps} />
+                <SortableHead label={pp.columns.projectStatus} column="status" className="w-48" {...sortProps} />
+                <SortableHead label={pp.columns.mptfo} column="mptfo_project_number" {...sortProps} />
+                <SortableHead label={pp.columns.grantSize} column="grant_size_usd" align="right" className="text-right" {...sortProps} />
+                <SortableHead label={pp.columns.startDate} column="project_start_date" {...sortProps} />
+                <SortableHead label={pp.columns.duration} column="project_duration_months" align="right" className="text-right" {...sortProps} />
+                <SortableHead label={pp.columns.scope} column="geographic_scope" {...sortProps} />
+                <SortableHead label={pp.columns.workflow} column="prodoc" {...sortProps} />
+                <SortableHead label={pp.columns.progress} column="progress" {...sortProps} />
+                <SortableHead label={pp.columns.lastEdited} column="last_edited" {...sortProps} />
+                <SortableHead label={pp.columns.archive} column="archived" {...sortProps} />
                 <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
@@ -733,18 +734,18 @@ export default function ProjectsPage() {
                           </span>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={AUTO_STATUS}>Automatic</SelectItem>
+                          <SelectItem value={AUTO_STATUS}>{pp.statusAutomatic}</SelectItem>
                           {optionValues("projectStatus").map((s) => (
                             <SelectItem key={s} value={s}>{s}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      {p.status_manual && <span className="shrink-0 text-[11px] text-muted-foreground">Manual</span>}
+                      {p.status_manual && <span className="shrink-0 text-[11px] text-muted-foreground">{pp.statusManual}</span>}
                     </div>
                   </TableCell>
                   <TableCell className="text-xs font-mono">
                     {p.mptfo_project_number ? (
-                      <Hint label="Open on MPTF Office Gateway">
+                      <Hint label={pp.openOnGateway}>
                         <a aria-label="Open on MPTF Office Gateway"
                           href={`https://mptf.undp.org/project/${p.mptfo_project_number}`}
                           target="_blank"
@@ -766,12 +767,12 @@ export default function ProjectsPage() {
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                       {durationLabel(p.project_duration_months) || <Dash />}
                       {p.extension_count > 0 && (
-                        <Hint label={`${p.extension_count} no-cost extension${p.extension_count !== 1 ? "s" : ""} · ${p.extension_months_total} month${p.extension_months_total !== 1 ? "s" : ""} added`}>
+                        <Hint label={`${(p.extension_count !== 1 ? pp.extensionsOther : pp.extensionsOne).replace("{n}", String(p.extension_count))} · ${(p.extension_months_total !== 1 ? pp.monthsAddedOther : pp.monthsAddedOne).replace("{n}", String(p.extension_months_total))}`}>
                           <span
                             className="inline-flex items-center gap-0.5 rounded border border-crafd-yellow-400 bg-crafd-yellow-100 px-1.5 py-0.5 text-xs font-semibold text-crafd-grey-800"
                           >
                             <CalendarPlus className="size-2.5" />
-                            +{p.extension_months_total}mo
+                            {pp.extensionBadge.replace("{n}", String(p.extension_months_total))}
                           </span>
                         </Hint>
                       )}
@@ -784,7 +785,7 @@ export default function ProjectsPage() {
                         value={pd.status}
                         onValueChange={(v) => handleProdocStatusChange(p.id, pd.id, v as ReportStatus)}
                       >
-                        <Hint label="Project document status">
+                        <Hint label={pp.prodocStatusHint}>
                           <SelectTrigger
                             className={`!h-7 w-fit shrink-0 px-2 text-xs font-semibold border rounded-full [&>svg]:size-3 [&>svg]:shrink-0 ${reportStatusStyle(pd.status)}`}
                           >
@@ -813,7 +814,7 @@ export default function ProjectsPage() {
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
-                      <Hint label="More actions">
+                      <Hint label={pp.moreActions}>
                         <DropdownMenuTrigger aria-label="More actions"
                           className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                         >
@@ -823,16 +824,16 @@ export default function ProjectsPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem disabled={!pd || printingId === p.id} onSelect={() => printProdoc(p)}>
                           {printingId === p.id ? <Loader2 className="animate-spin" /> : <Printer />}
-                          Print
+                          {pp.print}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => startEdit(p)}>
                           <Pencil />
-                          Edit
+                          {pp.edit}
                         </DropdownMenuItem>
                         <DropdownMenuItem variant="destructive" onSelect={() => handleDelete(p.id)}>
                           <Trash2 />
-                          Delete
+                          {pp.delete}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -853,21 +854,21 @@ export default function ProjectsPage() {
     />
     <StatusChangeDialog
       open={pendingArchive !== null}
-      title="Archive project?"
-      confirmLabel="Archive"
-      fromStatus="Active"
-      toStatus="Archived"
+      title={pp.archiveTitle}
+      confirmLabel={pp.archive}
+      fromStatus={pp.archiveFrom}
+      toStatus={pp.archiveTo}
       onCancel={() => setPendingArchive(null)}
       onConfirm={applyArchive}
     />
     <StatusChangeDialog
       open={pendingDelete !== null}
-      title={`Delete project document "${pendingDelete?.title ?? ""}"?`}
-      confirmLabel="Delete"
+      title={pp.deleteTitle.replace("{title}", pendingDelete?.title ?? "")}
+      confirmLabel={pp.delete}
       destructive
       deleteItemType="project document"
       requireName
-      reasonPlaceholder="Why is this being deleted? (optional)"
+      reasonPlaceholder={pp.deleteReasonPlaceholder}
       fromStatus={pendingDelete?.status || "Project Document"}
       toStatus="Deleted"
       onCancel={() => setPendingDelete(null)}

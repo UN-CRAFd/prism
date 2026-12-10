@@ -26,14 +26,16 @@ export function ActionRow({ action, preview = false }: { action: ProjectAction; 
   let subtitleClass: string;
 
   if (action.type === "prodoc") {
-    subtitle = "Not submitted";
+    subtitle = labels.partnerHome.actionRow.notSubmitted;
     subtitleClass = "text-muted-foreground";
   } else if (!action.dueDateFormatted) {
-    subtitle = "No due date set";
+    subtitle = labels.partnerHome.actionRow.noDueDate;
     subtitleClass = "text-muted-foreground";
   } else {
     const tone = action.dueIso ? dueTone(action.dueIso) : "later";
-    subtitle = tone === "overdue" ? `Overdue · due ${action.dueDateFormatted}` : `Due ${action.dueDateFormatted}`;
+    subtitle = tone === "overdue"
+      ? labels.partnerHome.actionRow.overdueDue.replace("{date}", action.dueDateFormatted)
+      : labels.partnerHome.timeline.due.replace("{date}", action.dueDateFormatted);
     subtitleClass = DUE_TONE_TEXT[tone];
   }
 

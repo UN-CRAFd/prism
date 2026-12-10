@@ -11,6 +11,7 @@ import {
   justificationPrompt,
 } from "@/lib/update-justifications";
 import { WordCounter } from "@/components/ui/word-counter";
+import labels from "@/lib/labels";
 
 // Justification — why the partner is applying for this update. ONE open field,
 // whatever the document covers: a combined Budget Revision + Reprogramming is a
@@ -41,12 +42,12 @@ export function JustificationSection({
       setError(null);
       try {
         const res = await fetch(`/api/update-justifications?reportId=${reportId}`);
-        if (!res.ok) throw new Error("Failed to load justification");
+        if (!res.ok) throw new Error(labels.reportUi.justificationLoadFailed);
         const rows: { update_type: string; justification: string }[] = await res.json();
         if (cancelled) return;
         setValue(mergeJustifications(rows));
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -68,7 +69,7 @@ export function JustificationSection({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to save justification");
+      throw new Error(data.error || labels.reportUi.justificationSaveFailed);
     }
   }, [reportId]);
 
@@ -113,8 +114,8 @@ export function JustificationSection({
             rows={10}
             placeholder={
               applying
-                ? "Set out the reason, what changed, and why it is needed."
-                : "Describe the reason for this update."
+                ? labels.placeholders.justificationApplying
+                : labels.placeholders.justificationGeneral
             }
           />
           <WordCounter value={value} limitKey="update_justifications.justification" />

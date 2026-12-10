@@ -78,14 +78,14 @@ export function DocumentsEditor({
           fetch(`/api/project-documents?project_id=${projectId}`),
           fetch(`/api/project-documents/no-documents?project_id=${projectId}`),
         ]);
-        if (!res.ok) throw new Error("Failed to load documents");
+        if (!res.ok) throw new Error(d.loadFailed);
         const docs = await res.json();
         const flag = flagRes.ok ? await flagRes.json() : { confirmed: false };
         if (cancelled) return;
         setDocuments(docs);
         setNoDocsConfirmed(flag.confirmed === true);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -106,11 +106,11 @@ export function DocumentsEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: projectId, confirmed }),
       });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to save"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || d.noDocumentsSaveFailed); }
       const data = await res.json();
       setNoDocsConfirmed(data.confirmed === true);
       notifyCompletionChanged();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setNoDocsSaving(false); }
   }
 
@@ -144,7 +144,7 @@ export function DocumentsEditor({
       if (docDate) body.append("doc_date", docDate);
       body.append("file", file);
       const res = await fetch("/api/project-documents", { method: "POST", body });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to upload"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || d.uploadFailed); }
       const created: ProjectDocument = await res.json();
       setDocuments((prev) => [created, ...prev]);
       setNoDocsConfirmed(false); // the upload clears the confirmation server-side
@@ -153,7 +153,7 @@ export function DocumentsEditor({
       setDocType(""); setDocName(""); setDocDate(""); setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       uploadOk.flash();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setUploading(false); }
   }
 
@@ -162,10 +162,10 @@ export function DocumentsEditor({
     setDeletingId(doc.id); setError(null);
     try {
       const res = await fetch(`/api/project-documents?id=${doc.id}`, { method: "DELETE" });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Failed to delete"); }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || d.deleteFailed); }
       setDocuments((prev) => prev.filter((x) => x.id !== doc.id));
       notifyCompletionChanged();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
+    } catch (e) { setError(e instanceof Error ? e.message : labels.prodocEditor.unknownError); }
     finally { setDeletingId(null); }
   }
 

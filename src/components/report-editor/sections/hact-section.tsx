@@ -15,6 +15,7 @@ import { optionValues } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
 import { WordCounter } from "@/components/ui/word-counter";
+import labels from "@/lib/labels";
 
 // HACT Recommendations — the assurance findings a tranche release depends on,
 // and what the partner has done about each.
@@ -95,11 +96,11 @@ export function HactSection({
       setError(null);
       try {
         const res = await fetch(`/api/hact-recommendations?${scopeQuery}`);
-        if (!res.ok) throw new Error("Failed to load HACT recommendations");
+        if (!res.ok) throw new Error(labels.reportUiHact.loadFailed);
         const data: HactRow[] = await res.json();
         if (!cancelled) setRows(data);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -130,7 +131,7 @@ export function HactSection({
           dirtyRef.current.set(rid, again);
         }
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to save recommendation");
+        throw new Error(data.error || labels.reportUiHact.saveFailed);
       }
     }
   }, [reportId]);
@@ -158,11 +159,11 @@ export function HactSection({
         body: JSON.stringify(scope),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to add recommendation");
+      if (!res.ok) throw new Error(data.error || labels.reportUiHact.addFailed);
       setRows((prev) => [...prev, data as HactRow]);
       setEditingId((data as HactRow).id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.reportUi.unknownError);
     } finally {
       setAdding(false);
     }
@@ -170,14 +171,14 @@ export function HactSection({
 
   async function deleteRow(row: HactRow, number: number) {
     if (!await confirm({
-      title: `Delete recommendation ${number}?`,
-      message: "This removes the finding, the recommendation and the partner's comment. It cannot be undone.",
+      title: labels.reportUiHact.deleteTitle.replace("{number}", String(number)),
+      message: labels.reportUiHact.deleteMessage,
       variant: "destructive",
     })) return;
     dirtyRef.current.delete(row.id);
     const res = await fetch(`/api/hact-recommendations?id=${row.id}`, { method: "DELETE" });
     if (res.ok) setRows((prev) => prev.filter((r) => r.id !== row.id));
-    else setError("Failed to delete recommendation");
+    else setError(labels.reportUiHact.deleteFailed);
   }
 
   // Who may write what. Read-only (a closed update) overrides both.
@@ -207,12 +208,12 @@ export function HactSection({
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className={cn("text-left", HEAD_BG, HEAD_COLOR)}>
-                <th className={cn("px-3 py-2 w-20", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>No.</th>
-                <th className={cn("px-3 py-2 min-w-[220px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Description of finding</th>
-                <th className={cn("px-3 py-2 min-w-[220px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Recommendation</th>
-                <th className={cn("px-3 py-2 min-w-[160px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Should be addressed by</th>
-                <th className={cn("px-3 py-2 min-w-[220px]", CURRENT_YEAR_HEAD, HEAD_COLOR, HEAD_TEXT)}>Partner comment<RequiredMark /></th>
-                <th className={cn("px-3 py-2 w-44", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Status</th>
+                <th className={cn("px-3 py-2 w-20", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.reportUiHact.columns.number}</th>
+                <th className={cn("px-3 py-2 min-w-[220px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.reportUiHact.columns.finding}</th>
+                <th className={cn("px-3 py-2 min-w-[220px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.reportUiHact.columns.recommendation}</th>
+                <th className={cn("px-3 py-2 min-w-[160px]", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.reportUiHact.columns.addressedBy}</th>
+                <th className={cn("px-3 py-2 min-w-[220px]", CURRENT_YEAR_HEAD, HEAD_COLOR, HEAD_TEXT)}>{labels.reportUiHact.columns.partnerComment}<RequiredMark /></th>
+                <th className={cn("px-3 py-2 w-44", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.reportUiHact.columns.status}</th>
                 {canEditAll && <th className={cn("w-20", HEAD_BG)} />}
               </tr>
             </thead>
@@ -221,8 +222,8 @@ export function HactSection({
                 <tr>
                   <td colSpan={canEditAll ? 7 : 6} className="px-3 py-10 text-center text-sm text-muted-foreground">
                     {isAdmin
-                      ? "No recommendations yet. Add the first one below."
-                      : "No HACT recommendations have been added to this project."}
+                      ? labels.reportUiHact.emptyAdmin
+                      : labels.reportUiHact.emptyPartner}
                   </td>
                 </tr>
               ) : (
@@ -239,7 +240,7 @@ export function HactSection({
                         value={r.finding}
                         editable={canEditRow(r)}
                         onChange={(v) => edit(r.id, "finding", v)}
-                        label="Description of finding"
+                        label={labels.reportUiHact.columns.finding}
                       />
                     </td>
                     <td className="px-2 py-2">
@@ -247,7 +248,7 @@ export function HactSection({
                         value={r.recommendation}
                         editable={canEditRow(r)}
                         onChange={(v) => edit(r.id, "recommendation", v)}
-                        label="Recommendation"
+                        label={labels.reportUiHact.columns.recommendation}
                       />
                     </td>
                     <td className="px-2 py-2">
@@ -255,7 +256,7 @@ export function HactSection({
                         value={r.addressed_by}
                         editable={canEditRow(r)}
                         onChange={(v) => edit(r.id, "addressed_by", v)}
-                        label="Should be addressed by"
+                        label={labels.reportUiHact.columns.addressedBy}
                       />
                     </td>
                     <td className={cn("px-2 py-2", canEditComment(r) && "bg-crafd-yellow/10")}>
@@ -265,9 +266,9 @@ export function HactSection({
                             value={r.partner_comment}
                             editable={canEditComment(r)}
                             onChange={(v) => edit(r.id, "partner_comment", v)}
-                            label="Partner comment"
+                            label={labels.reportUiHact.columns.partnerComment}
                             limitKey="hact_recommendations.partner_comment"
-                            placeholder="Describe the action taken."
+                            placeholder={labels.reportUiHact.partnerCommentPlaceholder}
                           />
                         </div>
                         <ItemComments section="hact" itemId={r.id} />
@@ -280,7 +281,7 @@ export function HactSection({
                           onValueChange={(v) => edit(r.id, "status", v === "none" ? null : v)}
                         >
                           <SelectTrigger className="h-8 w-full text-sm bg-background">
-                            <SelectValue placeholder="Select status" />
+                            <SelectValue placeholder={labels.reportUiHact.selectStatus} />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
@@ -296,7 +297,7 @@ export function HactSection({
                     {canEditAll && (
                       <td className="px-1 py-2 whitespace-nowrap">
                         {editingId === r.id ? (
-                          <Hint label="Done editing">
+                          <Hint label={labels.reportUiHact.doneEditing}>
                             <button aria-label="Done editing"
                               type="button"
                               onClick={() => setEditingId(null)}
@@ -306,7 +307,7 @@ export function HactSection({
                             </button>
                           </Hint>
                         ) : (
-                          <Hint label="Edit recommendation" hideWhenReadOnly>
+                          <Hint label={labels.reportUiHact.editRecommendation} hideWhenReadOnly>
                             <button aria-label="Edit recommendation"
                               type="button"
                               onClick={() => setEditingId(r.id)}
@@ -316,7 +317,7 @@ export function HactSection({
                             </button>
                           </Hint>
                         )}
-                        <Hint label="Delete recommendation" hideWhenReadOnly>
+                        <Hint label={labels.reportUiHact.deleteRecommendation} hideWhenReadOnly>
                           <button aria-label="Delete recommendation"
                             type="button"
                             onClick={() => deleteRow(r, i + 1)}
@@ -338,7 +339,7 @@ export function HactSection({
       {canEditAll && !loading && (
         <div className="flex justify-end">
           <Button size="sm" variant="add" onClick={addRow} disabled={adding} className="gap-1 [fieldset:disabled_&]:opacity-40 [fieldset:disabled_&]:cursor-default">
-            <Plus className="size-4" />Add recommendation
+            <Plus className="size-4" />{labels.reportUiHact.addRecommendation}
           </Button>
         </div>
       )}

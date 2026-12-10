@@ -189,9 +189,10 @@ const textPad = (d: Depth): CSSProperties => ({ paddingLeft: `${d * LEVEL_STEP +
 const LEVEL_TERM = /\b(outcomes?|outputs?|activit(?:y|ies))\b/gi;
 export function WorkplanInstruction({ text }: { text: string }) {
   const h = labels.workplanHelp;
-  const definitionOf = (word: string): [string, string] => {
+  // [internal key (dedupe), visible popover title, definition]
+  const definitionOf = (word: string): [string, string, string] => {
     const w = word.toLowerCase();
-    return w.startsWith("outcome") ? ["Outcome", h.outcome] : w.startsWith("output") ? ["Output", h.output] : ["Activity", h.activity];
+    return w.startsWith("outcome") ? ["Outcome", h.outcomeTerm, h.outcome] : w.startsWith("output") ? ["Output", h.outputTerm, h.output] : ["Activity", h.activityTerm, h.activity];
   };
   const done = new Set<string>();
   let key = 0;
@@ -199,13 +200,13 @@ export function WorkplanInstruction({ text }: { text: string }) {
     const out: ReactNode[] = [];
     let last = 0;
     for (const m of s.matchAll(LEVEL_TERM)) {
-      const [term, description] = definitionOf(m[0]);
+      const [term, title, description] = definitionOf(m[0]);
       if (done.has(term) || !description?.trim()) continue;
       done.add(term);
       const start = m.index ?? 0;
       if (start > last) out.push(s.slice(last, start));
       out.push(
-        <InfoPopover key={`t${key++}`} description={description} triggerTitle={term} descriptionHeading={h.heading}>{m[0]}</InfoPopover>
+        <InfoPopover key={`t${key++}`} description={description} triggerTitle={title} descriptionHeading={h.heading}>{m[0]}</InfoPopover>
       );
       last = start + m[0].length;
     }
@@ -349,7 +350,7 @@ function QuarterHeader({ quarters, leadCols, trailCols, extension, firstRule = t
                 SUBHEAD_TEXT
               )}
             >
-              Q{q.q}
+              {labels.workplanHelp.quarterHeader.replace("{q}", String(q.q))}
             </th>
           ))
         )}
@@ -488,7 +489,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
     setError(null);
     try {
       const res = await fetch(`/api/workplan?reportId=${reportId}`);
-      if (!res.ok) throw new Error("Failed to load work plan");
+      if (!res.ok) throw new Error(labels.workplanHelp.loadFailed);
       const d: WorkplanMatrix = await res.json();
       setData(d);
       const prog: Record<number, ProgressState> = {};
@@ -505,7 +506,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
       }
       setProgress(prog);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.workplanHelp.unknownError);
     } finally {
       setLoading(false);
     }
@@ -538,7 +539,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
               status: s.status,
               comment: s.comment || null,
             }),
-          }).then((r) => { if (!r.ok) throw new Error(`Failed to save progress ${activityId}`); });
+          }).then((r) => { if (!r.ok) throw new Error(labels.workplanHelp.saveProgressFailed.replace("{id}", String(activityId))); });
         })
       );
       setSaveState("saved");
@@ -613,7 +614,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
         <FileQuestion className="size-8 opacity-30" />
-        <p className="text-sm">The work plan timeline has not been configured for this project yet.</p>
+        <p className="text-sm">{labels.workplanHelp.noTimeline}</p>
       </div>
     );
   }
@@ -622,7 +623,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
         <FileQuestion className="size-8 opacity-30" />
-        <p className="text-sm">No work plan activities have been defined for this project yet.</p>
+        <p className="text-sm">{labels.workplanHelp.noActivities}</p>
       </div>
     );
   }
@@ -686,7 +687,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
           themselves as the tinted columns past the project's own end. */}
       {activeUpdateId == null && (
         <div className="mb-3 rounded-lg border border-crafd-yellow-400 bg-crafd-yellow-100 px-4 py-2.5 text-sm text-crafd-grey-800">
-          No active update window has been set for this project. Ask your administrator to add and activate one before entering progress.
+          {labels.workplanHelp.noActiveWindow}
         </div>
       )}
       {/* The box is sized by its rows, not by the window: `min-h-0` without
@@ -708,8 +709,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
             leadCols={
               <>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW, width: "45%" }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[440px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 w-[72px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Timeline</th>
+                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.progressUpdateHeader}<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle={labels.workplanHelp.progressUpdateHeader} descriptionHeading={labels.common.aboutColumn} /></span></th>
+                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 w-[72px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.timelineHeader}</th>
               </>
             }
             trailCols={
@@ -761,7 +762,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     <p className="text-sm font-normal leading-snug flex-1">
                       {/* "1.1.1. ACTIVITY", styled like the project document's label. */}
                       <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums text-crafd-grey-900">
-                        {a.activity_num ? `${a.activity_num}. ` : ""}Activity:
+                        {a.activity_num ? `${a.activity_num}. ` : ""}{labels.workplanHelp.activityPrefix}
                       </span>
                       {a.activity_text}
                     </p>
@@ -779,7 +780,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                       <td className="pr-3 py-2 text-sm font-normal text-crafd-grey-900" style={textPad(0)}>
                         <div className="flex items-start gap-2">
                           <CollapseToggle collapsed={outcomeCollapsed} label="outcome" className="mt-0.5" onToggle={() => setCollapsedOutcomes((p) => ({ ...p, [outcomeKey]: !p[outcomeKey] }))} />
-                          <p className="flex-1 leading-snug"><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{outcomeOrdinal}. Outcome:</span>{a.outcome}</p>
+                          <p className="flex-1 leading-snug"><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{labels.workplanHelp.outcomePrefix.replace("{num}", String(outcomeOrdinal))}</span>{a.outcome}</p>
                         </div>
                       </td>
                       <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} plain />
@@ -794,7 +795,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                           <span aria-hidden className="w-4 shrink-0" />
                           <p className="flex-1 leading-snug">
                             {a.objective_num && (
-                              <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{a.objective_num}. Output:</span>
+                              <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{labels.workplanHelp.outputPrefix.replace("{num}", a.objective_num)}</span>
                             )}
                             {a.objective_text}
                           </p>
@@ -964,9 +965,9 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
         fetch(partnerMode ? `/api/workplan?reportId=${reportId}` : `/api/workplan-activities?projectId=${projectId}`),
         fetch(`/api/project-organizations?project_id=${projectId}&type=participating`),
       ]);
-      if (activitiesResult.status === "rejected") throw new Error("Failed to load work plan structure");
+      if (activitiesResult.status === "rejected") throw new Error(labels.workplanGrid.loadFailed);
       const res = activitiesResult.value;
-      if (!res.ok) throw new Error("Failed to load work plan structure");
+      if (!res.ok) throw new Error(labels.workplanGrid.loadFailed);
 
       if (orgsResult.status === "fulfilled" && orgsResult.value.ok) {
         try {
@@ -1030,7 +1031,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
       setRows(numbered);
       if (numbered.some((r) => r.dirty)) scheduleFlushRef.current();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : labels.workplanHelp.unknownError);
     } finally {
       setLoading(false);
     }
@@ -1064,7 +1065,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
               status: s.status,
               comment: s.comment || null,
             }),
-          }).then((r) => { if (!r.ok) throw new Error(`Failed to save progress ${activityId}`); });
+          }).then((r) => { if (!r.ok) throw new Error(labels.workplanHelp.saveProgressFailed.replace("{id}", String(activityId))); });
         })
       );
       setSaveState("saved");
@@ -1149,7 +1150,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ projectId, ...payload }),
           });
-          if (!res.ok) throw new Error("Failed to create activity");
+          if (!res.ok) throw new Error(labels.workplanGrid.createFailed);
           const saved: Activity = await res.json();
           idByKeyRef.current.set(row.key, saved.id);
           setRows((prev) => prev.map((r) => clearIfUnchanged(r, { id: saved.id })));
@@ -1159,7 +1160,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: effectiveId, ...payload }),
           });
-          if (!res.ok) throw new Error(`Failed to save activity ${effectiveId}`);
+          if (!res.ok) throw new Error(labels.workplanGrid.saveActivityFailed.replace("{id}", String(effectiveId)));
           setRows((prev) => prev.map((r) => clearIfUnchanged(r, { id: effectiveId })));
         }
       }
@@ -1434,7 +1435,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
   async function deleteActivity(key: number) {
     const row = rowsRef.current.find((r) => r.key === key);
     const hasContent = row && (row.activity_text?.trim() || row.implementing_agent?.trim());
-    if (hasContent && !await confirm({ message: "Delete this activity?" })) return;
+    if (hasContent && !await confirm({ message: labels.workplanGrid.deleteActivityConfirm })) return;
     const capturedRows = row ? [row] : [];
     const capturedIndices = row ? [rowsRef.current.findIndex((r) => r.key === key)] : [];
     if (row?.id != null) await fetch(`/api/workplan-activities?id=${row.id}`, { method: "DELETE" });
@@ -1446,8 +1447,10 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
   async function deleteObjective(sectionId: number) {
     const activities = rowsRef.current.filter((r) => r.sectionId === sectionId);
     const count = activities.length;
-    const label = count === 1 ? "1 activity" : `${count} activities`;
-    if (!await confirm({ message: `Delete this Output and its ${label}?` })) return;
+    const message = count === 1
+      ? labels.workplanGrid.deleteOutputConfirmOne
+      : labels.workplanGrid.deleteOutputConfirmMany.replace("{count}", String(count));
+    if (!await confirm({ message })) return;
     const capturedRows = activities;
     const capturedIndices = activities.map((r) => rowsRef.current.findIndex((x) => x.key === r.key));
     const ids = activities.filter((r) => r.id != null).map((r) => r.id);
@@ -1460,8 +1463,10 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
   async function deleteCluster(clusterId: number) {
     const activities = rowsRef.current.filter((r) => r.clusterId === clusterId);
     const count = activities.length;
-    const label = count === 1 ? "1 activity" : `${count} activities`;
-    if (!await confirm({ message: `Delete this Outcome and all its Outputs and ${label}?` })) return;
+    const message = count === 1
+      ? labels.workplanGrid.deleteOutcomeConfirmOne
+      : labels.workplanGrid.deleteOutcomeConfirmMany.replace("{count}", String(count));
+    if (!await confirm({ message })) return;
     const capturedRows = activities;
     const capturedIndices = activities.map((r) => rowsRef.current.findIndex((x) => x.key === r.key));
     const ids = activities.filter((r) => r.id != null).map((r) => r.id);
@@ -1530,7 +1535,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
   };
 
   // Sits at the foot of the table, where the new outcome actually appears.
-  const addOutcomeBar = addTierBar("Add outcome", addOutcome, "outcome");
+  const addOutcomeBar = addTierBar(labels.workplanGrid.addOutcome, addOutcome, "outcome");
 
   return (
     <div className={cn(fillHeight ? "flex flex-col gap-5 flex-1 min-h-0" : "space-y-5")}>
@@ -1547,13 +1552,13 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
 
       {/* Outcomes → objectives → activities */}
       {quarters.length === 0 && (
-        <p className="text-sm text-muted-foreground">Set the timeline range above to enable quarter selection.</p>
+        <p className="text-sm text-muted-foreground">{labels.workplanGrid.noTimeline}</p>
       )}
 
       {clusters.length === 0 ? (
         <>
           <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-            No outcomes yet. Add one to start building the workplan.
+            {labels.workplanGrid.empty}
           </div>
           <div>{addOutcomeBar}</div>
         </>
@@ -1565,14 +1570,14 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
               leadCols={
                 <>
                   <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[360px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
-                  <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Project partner</th>
-                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Timeline</th>}
+                  <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanGrid.projectPartnerHeader}</th>
+                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[100px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.timelineHeader}</th>}
                 </>
               }
               trailCols={
                 <>
-                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[110px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Progress update<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle="Progress update" descriptionHeading={labels.common.aboutColumn} /></span></th>}
-                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[160px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>Description</th>}
+                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[110px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.progressUpdateHeader}<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle={labels.workplanHelp.progressUpdateHeader} descriptionHeading={labels.common.aboutColumn} /></span></th>}
+                  {partnerMode && <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 min-w-[160px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanGrid.descriptionHeader}</th>}
                   <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 px-2 py-2 w-10 align-bottom", HEAD_BG)} />
                 </>
               }
@@ -1585,13 +1590,13 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                     <td colSpan={leadCols} className="text-crafd-grey-900 pr-3 py-2.5" style={textPad(0)}>
                       <div className="flex items-start gap-2">
                         <CollapseToggle collapsed={!!collapsedClusters[cluster.clusterId]} label="outcome" className="pt-2" onToggle={() => setCollapsedClusters((p) => ({ ...p, [cluster.clusterId]: !p[cluster.clusterId] }))} />
-                        <span className="pt-2.5 text-xs font-bold uppercase tracking-wide text-crafd-grey-900 shrink-0">{ci + 1}. Outcome{!partnerMode && <RequiredMark />}</span>
+                        <span className="pt-2.5 text-xs font-bold uppercase tracking-wide text-crafd-grey-900 shrink-0">{labels.workplanGrid.outcomePrefix.replace("{num}", String(ci + 1))}{!partnerMode && <RequiredMark />}</span>
                         {/* Grows with the text, so long outcome statements stay readable. */}
                         <Textarea
                           rows={1}
                           value={cluster.outcome}
                           onChange={(e) => updateCluster(cluster.clusterId, e.target.value)}
-                          placeholder="Provide outcome heading."
+                          placeholder={labels.workplanGrid.outcomePlaceholder}
                           className="min-h-9 flex-1 text-sm bg-white text-crafd-grey-900 placeholder:text-muted-foreground/60"
                         />
                       </div>
@@ -1619,12 +1624,12 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                     <td colSpan={leadCols} className="py-2 pr-3" style={textPad(1)}>
                       <div className="flex items-start gap-2">
                         <CollapseToggle collapsed={!!collapsedSections[sec.sectionId]} label="output" className="pt-2" onToggle={() => setCollapsedSections((p) => ({ ...p, [sec.sectionId]: !p[sec.sectionId] }))} />
-                        <span className="pt-2.5 text-xs font-semibold uppercase tracking-wide text-crafd-grey-900 shrink-0">{sec.objective_num}. Output{!partnerMode && <RequiredMark className="text-crafd-yellow-900" />}</span>
+                        <span className="pt-2.5 text-xs font-semibold uppercase tracking-wide text-crafd-grey-900 shrink-0">{labels.workplanGrid.outputPrefix.replace("{num}", sec.objective_num)}{!partnerMode && <RequiredMark className="text-crafd-yellow-900" />}</span>
                         <Textarea
                           rows={1}
                           value={sec.objective_text}
                           onChange={(e) => updateSection(sec.sectionId, { objective_text: e.target.value })}
-                          placeholder="Describe output."
+                          placeholder={labels.workplanGrid.outputPlaceholder}
                           className="min-h-9 flex-1 text-sm bg-white placeholder:text-muted-foreground/60"
                         />
                       </div>
@@ -1658,12 +1663,12 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                           <span aria-hidden className="w-4 shrink-0" />
                           {/* "1.1.1. Activity", styled like the "1.1. Output" label above it. */}
                           <span className="pt-2.5 text-xs font-semibold uppercase tracking-wide tabular-nums text-crafd-grey-900 shrink-0">
-                            {row.activity_num ? `${row.activity_num}. ` : ""}Activity
+                            {row.activity_num ? `${row.activity_num}. ` : ""}{labels.workplanGrid.activityPrefix}
                           </span>
                           <Textarea
                             value={row.activity_text}
                             onChange={(e) => updateRow(row.key, { activity_text: e.target.value })}
-                            placeholder="Describe activity."
+                            placeholder={labels.workplanGrid.activityPlaceholder}
                             className="text-sm min-h-[36px] resize-y flex-1 bg-white placeholder:text-muted-foreground/60"
                           />
                           {/* Per-activity comment thread — only once the activity has
@@ -1683,7 +1688,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                             <Input
                               value={row.implementing_agent}
                               onChange={(e) => updateRow(row.key, { implementing_agent: e.target.value })}
-                              placeholder="Project partner"
+                              placeholder={labels.workplanGrid.projectPartnerPlaceholder}
                               className="h-8 text-sm"
                             />
                           </td>
@@ -1698,7 +1703,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                               <button className={cn("min-h-8 w-full rounded-md border border-input bg-transparent px-2 py-0.5 text-sm text-left flex justify-between gap-1", selected.length > 1 ? "items-start" : "items-center")}>
                                 {selected.length
                                   ? <AgentStack tokens={selected} className="leading-5" />
-                                  : <span className="text-muted-foreground/60">Select.</span>}
+                                  : <span className="text-muted-foreground/60">{labels.workplanGrid.selectPartnerPlaceholder}</span>}
                                 <ChevronDown className={cn("size-3 shrink-0 opacity-50", selected.length > 1 && "mt-1.5")} />
                               </button>
                             </DropdownMenuTrigger>
@@ -1789,7 +1794,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                         <tr className={ACTIVITY_ROW_TOP}>
                           {activityCell}
                           {agentCell}
-                          <td className="px-2 py-2 text-xs text-muted-foreground whitespace-nowrap">Baseline</td>
+                          <td className="px-2 py-2 text-xs text-muted-foreground whitespace-nowrap">{labels.common.baseline}</td>
                           {quarters.map((q) => (
                             <td key={q} className={cn("px-0.5 py-1.5", quarterEdge(q, quarters, yearStart))}>
                               <QuarterCell checked={row.planned_quarters.includes(q)} variant="editable" onToggle={() => toggleQuarter(row.key, q)} />
@@ -1802,7 +1807,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                               disabled={!canProgress}
                             >
                               <SelectTrigger className="h-8 px-1 w-[140px]">
-                                {ps?.status ? <StatusBadge value={ps.status} /> : <span className="text-muted-foreground text-sm">Select progress</span>}
+                                {ps?.status ? <StatusBadge value={ps.status} /> : <span className="text-muted-foreground text-sm">{labels.workplanGrid.selectProgress}</span>}
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
@@ -1816,7 +1821,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                             <Textarea
                               value={ps?.comment ?? ""}
                               onChange={(e) => canProgress && updateProgress(pid!, { comment: e.target.value })}
-                              placeholder={canProgress ? "Add a progress note." : "Save the activity first."}
+                              placeholder={canProgress ? labels.workplanGrid.progressNotePlaceholder : labels.workplanGrid.saveActivityFirst}
                               className="text-xs min-h-[56px] resize-y"
                               disabled={!canProgress}
                             />
@@ -1824,7 +1829,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                           {deleteCell}
                         </tr>
                         <tr className="border-b">
-                          <td className="px-2 py-2 text-xs font-medium text-neutral-700 whitespace-nowrap">Updated</td>
+                          <td className="px-2 py-2 text-xs font-medium text-neutral-700 whitespace-nowrap">{labels.workplanGrid.updatedRow}</td>
                           {quarters.map((q) => (
                             <td key={q} className={cn("px-0.5 py-1.5", quarterEdge(q, quarters, yearStart))}>
                               <QuarterCell
@@ -1840,14 +1845,14 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                   })}
                   {!collapsedSections[sec.sectionId] && (
                     <tr>
-                      <td colSpan={leadCols} className="p-0">{addTierBar("Add activity", () => addActivity(sec.sectionId), "activity")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
+                      <td colSpan={leadCols} className="p-0">{addTierBar(labels.workplanGrid.addActivity, () => addActivity(sec.sectionId), "activity")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
                     </tr>
                   )}
                 </Fragment>
                   ))}
                   {!collapsedClusters[cluster.clusterId] && (
                     <tr>
-                      <td colSpan={leadCols} className="p-0">{addTierBar("Add output", () => addObjective(cluster.clusterId), "output")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
+                      <td colSpan={leadCols} className="p-0">{addTierBar(labels.workplanGrid.addOutput, () => addObjective(cluster.clusterId), "output")}</td><BandFill quarters={quarters} yearStart={yearStart} leading={leadBorders} trailing={trailBorders} plain />
                     </tr>
                   )}
                 </Fragment>

@@ -11,9 +11,12 @@ import {
 } from "@/lib/report-sections";
 import { cn } from "@/lib/utils";
 import type { BlockContext } from "@/components/admin/settings-block";
+import labels from "@/lib/labels";
 
 const API = "/api/admin/settings/report-sections";
-const COLUMN_LABEL: Record<HideableVariant, string> = { annual: "Annual report", final: "Final report" };
+// A function so the labels are read at render time (admin overrides).
+const columnLabel = (variant: HideableVariant): string =>
+  variant === "final" ? labels.adminUiSettings.sectionsColumnFinal : labels.adminUiSettings.sectionsColumnAnnual;
 
 const normaliseList = (list: string[] | undefined) => [...(list ?? [])].sort();
 
@@ -33,14 +36,14 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
     (async () => {
       try {
         const res = await fetch(API);
-        if (!res.ok) throw new Error("Failed to load report sections");
+        if (!res.ok) throw new Error(labels.adminUiSettings.sectionsLoadFailed);
         const data = await res.json();
         if (cancelled) return;
         const list = normaliseList((data.hidden as HiddenReportSections | undefined)?.[variant]);
         setHidden(list);
         setSaved(list);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load report sections");
+        if (!cancelled) setError(e instanceof Error ? e.message : labels.adminUiSettings.sectionsLoadFailed);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -58,7 +61,7 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
       save: async () => {
         try {
           const cur = await fetch(API);
-          if (!cur.ok) return { error: "Could not read the stored sections; nothing was saved." };
+          if (!cur.ok) return { error: labels.adminUiSettings.sectionsReadFailed };
           const stored = ((await cur.json()).hidden ?? {}) as HiddenReportSections;
           const body = { annual: normaliseList(stored.annual), final: normaliseList(stored.final), [variant]: normaliseList(latest.current.hidden) };
           const res = await fetch(API, {
@@ -66,13 +69,13 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
             body: JSON.stringify({ hidden: body }),
           });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) return { error: (data as { error?: string })?.error ?? "Failed to save report sections" };
+          if (!res.ok) return { error: (data as { error?: string })?.error ?? labels.adminUiSettings.sectionsSaveFailed };
           const h = (data.hidden ?? body) as HiddenReportSections;
           setSaved(normaliseList(h[variant]));
           setHiddenReportSections({ annual: normaliseList(h.annual), final: normaliseList(h.final) }); // client copy used by the sidebar / tabs
           return {};
         } catch {
-          return { error: "Network error. Please try again." };
+          return { error: labels.adminUiSettings.networkError };
         }
       },
     });
@@ -81,7 +84,7 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
   const toggle = (section: string, shown: boolean) =>
     setHidden((prev) => { const set = new Set(prev); if (shown) set.delete(section); else set.add(section); return [...set]; });
 
-  if (loading) return <div className="flex items-center gap-2 py-6 justify-center text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Loading…</div>;
+  if (loading) return <div className="flex items-center gap-2 py-6 justify-center text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {labels.common.loading}</div>;
 
   return (
     <div className="space-y-3">
@@ -90,9 +93,9 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="text-left">Section</TableHead>
-              <TableHead className="text-left">Group</TableHead>
-              <TableHead className="text-center w-36">{COLUMN_LABEL[variant]}</TableHead>
+              <TableHead className="text-left">{labels.adminUiSettings.sectionsColSection}</TableHead>
+              <TableHead className="text-left">{labels.adminUiSettings.sectionsColGroup}</TableHead>
+              <TableHead className="text-center w-36">{columnLabel(variant)}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -110,8 +113,8 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
                       checked={shown}
                       disabled={locked}
                       onChange={(e) => toggle(s.value, e.target.checked)}
-                      aria-label={`Show ${s.label} in ${COLUMN_LABEL[variant].toLowerCase()}s`}
-                      title={locked ? "Always shown: it holds the authorization the report is submitted under." : undefined}
+                      aria-label={`Show ${s.label} in ${columnLabel(variant).toLowerCase()}s`}
+                      title={locked ? labels.adminUiSettings.sectionsAlwaysShown : undefined}
                     />
                   </TableCell>
                 </TableRow>

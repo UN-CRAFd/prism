@@ -185,7 +185,7 @@ export function ReviewSubmitPage({
           <Card icon={ListChecks} title={t.checklistHeading} className="lg:flex-1">
             {checking ? (
               <p className="flex items-center gap-2 text-xs text-muted-foreground leading-relaxed">
-                <Loader2 className="size-4 animate-spin" /> Checking…
+                <Loader2 className="size-4 animate-spin" /> {t.checking}
               </p>
             ) : allDone && !overBudgetItem ? (
               <p className="flex items-center gap-2 text-xs text-green-700 leading-relaxed">
@@ -201,7 +201,7 @@ export function ReviewSubmitPage({
                 <div className="grid rounded-lg border sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x">
                   {groups.map((g) => (
                     <div key={g.label} className="space-y-2.5 px-4 py-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-700">{g.label}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-700">{g.label === "Quantitative" ? t.groupQuantitative : t.groupQualitative}</p>
                       {g.items.length > 0 ? (
                         <div className="space-y-2">
                           {g.items.map((item) => <ChecklistEntry key={item.value} item={item} onGoTo={onGoTo} />)}
@@ -287,7 +287,7 @@ export function ReviewSubmitPage({
                 className="flex-auto"
                 onClick={() => setFeedbackOpen(true)}
                 disabled={feedback.readOnly}
-                title={feedback.readOnly ? "Only partners can give feedback." : undefined}
+                title={feedback.readOnly ? t.feedbackPartnersOnly : undefined}
               >
                 <Sparkles className="size-4 mr-1.5" />{t.feedbackButton}
               </Button>

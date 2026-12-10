@@ -76,6 +76,51 @@ export const LABEL_GROUP_NAMES: Record<string, string> = {
   partnerListDescriptions: "Partner list descriptions", partnerHome: "Partner home page",
   partnerProject: "Project document page (partner view)", fundingSummary: "Funding summary",
   prodocList: "Project document list",
+  adminUiSettings: "Admin: Settings editors",
+  adminUiComments: "Admin: Comments",
+  adminUiQueue: "Admin: Action queue filter",
+  adminUiDropdowns: "Admin: Settings – Dropdowns",
+  adminUiUpdateMatrix: "Admin: Project update module matrix",
+  adminUiReports: "Admin: Report & update lists",
+  adminUiCommon: "Admin: Lists, filters & forms (shared)",
+  sidebar: "Sidebar navigation",
+  adminPagesDashboards: "Admin: Dashboards page",
+  adminPagesPartnerPreview: "Admin: Preview as partner page",
+  adminPagesHactRecommendations: "Admin: HACT Recommendations pages",
+  adminPagesSurveyQuestions: "Admin: Survey Questions page",
+  adminPagesData: "Admin: Full Report Data page",
+  adminPagesProjects: "Admin: Project Documents page",
+  adminPagesHome: "Admin: Home page",
+  adminPagesUpload: "Admin: Import / Export page",
+  adminPagesPartners: "Admin: Partners page",
+  adminPagesVersionLog: "Admin: Version Log page",
+  adminPagesProjectUpdates: "Admin: Project Updates page",
+  adminPagesContacts: "Admin: Contacts page",
+  adminPagesSettings: "Admin: Settings page",
+  adminPagesReports: "Admin: Project Reports page",
+  adminPagesIndicators: "Admin: Indicators page",
+  adminPagesPartnerFeedback: "Admin: Partner Feedback page",
+  adminPagesComments: "Admin: Comments page",
+  adminPagesSecurity: "Admin: Security page",
+  adminPagesNarrativeQuestions: "Admin: Narrative Questions page",
+  workplanGrid: "Work plan editor (project document)",
+  expenditureGrid: "Budget editor (project document)",
+  systemLogin: "Sign-in page",
+  systemErrors: "Error pages",
+  systemAuth: "Session & sign-in messages",
+  systemMagicLink: "Partner setup link page",
+  partnerUiContacts: "Partner contacts page",
+  partnerUiUpdates: "Partner project updates list",
+  printProdoc: "Project document print / PDF",
+  printCommon: "Print / PDF (shared by project document and reports)",
+  printReport: "Report print / PDF",
+  prodocEditor: "Project document: editor (header, editing lock, risks, submit, errors)",
+  prodocSdg: "Project document: SDG targets",
+  prodocGantt: "Project timeline chart (admin dashboards)",
+  reportUi: "Report form (general)",
+  reportUiHact: "HACT Recommendations table",
+  reportUiComments: "Comments panel",
+  reportUiShared: "Project document: collapsible text",
 };
 
 /** Label sets shown in the Dropdowns block as fixed scales: only renamed, never added / removed / reordered. */
@@ -94,8 +139,18 @@ export const groupTitle = (group: string): string =>
 const GENERAL_LABEL_GROUPS = [
   "common", "reviewPage", "reviewActions", "adminEditor", "dashboard", "partnerStatus", "partnerListFilterAll",
   "partnerListDescriptions", "partnerHome", "partnerProject", "guideEditor", "wiki",
+  "adminUiSettings", "adminUiComments", "adminUiQueue", "adminUiDropdowns", "adminUiUpdateMatrix",
+  "adminUiReports", "adminUiCommon", "sidebar", "adminPagesHome", "adminPagesDashboards",
+  "adminPagesPartners", "adminPagesPartnerPreview", "adminPagesContacts", "adminPagesProjects", "adminPagesReports",
+  "adminPagesProjectUpdates", "adminPagesHactRecommendations", "adminPagesData", "adminPagesIndicators", "adminPagesSurveyQuestions",
+  "adminPagesNarrativeQuestions", "adminPagesComments", "adminPagesPartnerFeedback", "adminPagesUpload", "adminPagesVersionLog",
+  "adminPagesSecurity", "adminPagesSettings", "systemLogin", "systemErrors", "systemAuth",
+  "systemMagicLink", "partnerUiContacts", "partnerUiUpdates", "prodocGantt", "reportUiHact",
 ];
-const PRODOC_LABEL_GROUPS = ["signatures", "documents", "narratives", "generalInfo", "prodocList"];
+const PRODOC_LABEL_GROUPS = [
+  "signatures", "documents", "narratives", "generalInfo", "prodocList",
+  "prodocEditor", "prodocSdg", "workplanGrid", "expenditureGrid", "printProdoc", "reportUiShared",
+];
 /** Groups with no reader anywhere in the code (checked): left in labels.json, hidden from Settings. */
 export const HIDDEN_LABEL_GROUPS = ["app", "workplanUpdates"];
 /** Main-set keys inside project-document groups that the reports read too (D2). */
@@ -147,7 +202,8 @@ function buildLabelEntries(): SettingEntry[] {
     }
     const audience = labelAudience(path); // "prodoc" (P only) | "both" (D1) | "report"
     if (audience === "prodoc") { add(path, "annual", ["prodoc"]); continue; }
-    const only = VARIANT_ONLY_LABEL_KEYS[path];
+    const onlyKey = Object.keys(VARIANT_ONLY_LABEL_KEYS).filter((k) => path === k || path.startsWith(k + ".")).sort((a, b) => b.length - a.length)[0];
+    const only = onlyKey ? VARIANT_ONLY_LABEL_KEYS[onlyKey] : undefined;
     for (const copy of REPORT_COPIES) {
       if (only && !only.includes(copy)) continue;
       const filters: SettingsFilter[] = copy === "annual" && audience === "both" ? ["annual", "prodoc"] : [copy];

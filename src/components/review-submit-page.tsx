@@ -89,6 +89,50 @@ function Card({ icon: Icon, title, action, children, className }: {
   );
 }
 
+// "Action needed before submitting" buttons: light red, so what still blocks
+// submission stands out from the page's yellow brand accents.
+const ACTION_BUTTON = "h-7 px-2.5 text-xs border-red-300 bg-red-50 text-red-800 hover:bg-red-100 hover:text-red-900 hover:border-red-400";
+
+// The checklist is split into two rows, Qualitative and Quantitative, matching
+// the report sidebar's groups (lib/report-sections.ts). The project document has
+// no groups of its own, so its sections are placed by the same rule: the
+// numbers-and-tables tabs are Quantitative, everything else Qualitative.
+type ChecklistGroup = "Qualitative" | "Quantitative";
+const QUANTITATIVE_SECTIONS = new Set(["workplan", "indicators", "risk", "expenditure", "transfers", "complementary"]);
+const groupOf = (section: string): ChecklistGroup => (QUANTITATIVE_SECTIONS.has(section) ? "Quantitative" : "Qualitative");
+
+interface ChecklistItem { value: string; label: string; count?: number; overspent?: boolean }
+
+// One checklist entry: a button to the page, and next to it what is left there.
+function ChecklistEntry({ item, onGoTo }: { item: ChecklistItem; onGoTo: (section: string) => void }) {
+  const t = labels.reviewPage;
+  const notes = [
+    item.count ? t.toComplete.replace("{count}", String(item.count)) : "",
+    item.overspent ? t.overBudget : "",
+  ].filter(Boolean);
+  return (
+    // The note sits right after its button.
+    <span className="flex items-center gap-4">
+      <Button
+        variant="outline"
+        size="sm"
+        className={ACTION_BUTTON}
+        onClick={() => onGoTo(item.value)}
+        title={`${t.goTo}: ${item.label}${notes.length ? ` (${notes.join(", ")})` : ""}`}
+      >
+        {item.label}
+        <ArrowRight className="size-3 ml-1" />
+      </Button>
+      {notes.length > 0 && (
+        <>
+          <span aria-hidden className="text-crafd-grey-400">|</span>
+          <span className="text-xs font-medium text-red-700 tabular-nums">{notes.join(" · ")}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 export function ReviewSubmitPage({
   documentKind = "prodoc", incomplete, overBudgetItem, issues = [], checking = false, onGoTo,
   agreed, onAgreedChange, agreementEditable,
@@ -111,21 +155,16 @@ export function ReviewSubmitPage({
   // button just stays disabled until then — no repeated warning under it.
   const ready = allDone && agreed && !checking;
 
-  // A complete section that is over budget: same button as an incomplete one, with only the red mark.
-  const overBudgetButton = overBudgetItem && (
-    <Button
-      key={overBudgetItem.value}
-      variant="outline"
-      size="sm"
-      className="h-7 px-2.5 text-xs border-crafd-yellow-600 bg-crafd-yellow-300 hover:bg-crafd-yellow-400"
-      onClick={() => onGoTo(overBudgetItem.value)}
-      title={`${t.goTo}: ${overBudgetItem.label} (${t.overBudget})`}
-    >
-      {overBudgetItem.label}
-      <span className="ml-1">(<span className="text-red-600">{t.overBudget}</span>)</span>
-      <ArrowRight className="size-3 ml-1" />
-    </Button>
-  );
+  // Everything to point at, in tab order: the incomplete sections, plus a
+  // complete section that is over budget (shown, but it never blocks Submit).
+  const items: ChecklistItem[] = [
+    ...incomplete,
+    ...(overBudgetItem ? [{ ...overBudgetItem, overspent: true }] : []),
+  ];
+  const groups: { label: ChecklistGroup; items: ChecklistItem[] }[] = (["Qualitative", "Quantitative"] as const).map((g) => ({
+    label: g,
+    items: items.filter((i) => groupOf(i.value) === g),
+  }));
 
   function handleSubmitClick() {
     if (!submit.allowed) { setShowNotAllowed(true); return; }
@@ -148,43 +187,33 @@ export function ReviewSubmitPage({
               <p className="flex items-center gap-2 text-xs text-muted-foreground leading-relaxed">
                 <Loader2 className="size-4 animate-spin" /> Checking…
               </p>
-            ) : allDone ? (
-              <div className="space-y-2">
-                <p className="flex items-center gap-2 text-xs text-green-700 leading-relaxed">
-                  <CheckCircle2 className="size-4 shrink-0" />{t.checklistDone}
-                </p>
-                {overBudgetItem && <div className="flex flex-wrap items-center gap-2">{overBudgetButton}</div>}
-              </div>
+            ) : allDone && !overBudgetItem ? (
+              <p className="flex items-center gap-2 text-xs text-green-700 leading-relaxed">
+                <CheckCircle2 className="size-4 shrink-0" />{t.checklistDone}
+              </p>
             ) : (
-              <div className="space-y-2">
-                {(incomplete.length > 0 || overBudgetItem) && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {incomplete.length > 0 && <span className="text-xs text-muted-foreground leading-relaxed">{t.checklistIntro}</span>}
-                    {incomplete.map((s) => (
-                      <Button
-                        key={s.value}
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs border-crafd-yellow-600 bg-crafd-yellow-300 hover:bg-crafd-yellow-400"
-                        onClick={() => onGoTo(s.value)}
-                        title={`${t.goTo}: ${s.label}${s.count || s.overspent
-                          ? ` (${[s.count ? t.toComplete.replace("{count}", String(s.count)) : "", s.overspent ? t.overBudget : ""].filter(Boolean).join(", ")})`
-                          : ""}`}
-                      >
-                        {s.label}
-                        {(!!s.count || s.overspent) && (
-                          <span className="ml-1">
-                            ({s.count ? t.toComplete.replace("{count}", String(s.count)) : null}
-                            {s.count && s.overspent ? ", " : null}
-                            {s.overspent && <span className="text-red-600">{t.overBudget}</span>})
-                          </span>
-                        )}
-                        <ArrowRight className="size-3 ml-1" />
-                      </Button>
-                    ))}
-                    {overBudgetItem && overBudgetButton}
-                  </div>
-                )}
+              <div className="space-y-3">
+                {incomplete.length > 0 && <p className="text-xs text-muted-foreground leading-relaxed">{t.checklistIntro}</p>}
+                {/* Two columns — Qualitative, Quantitative — each a heading over
+                    its sections, one per line: a button to the page with what
+                    is left there beside it. A group with nothing left says so
+                    in green. Stacked on narrow screens. */}
+                <div className="grid rounded-lg border sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x">
+                  {groups.map((g) => (
+                    <div key={g.label} className="space-y-2.5 px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-crafd-grey-700">{g.label}</p>
+                      {g.items.length > 0 ? (
+                        <div className="space-y-2">
+                          {g.items.map((item) => <ChecklistEntry key={item.value} item={item} onGoTo={onGoTo} />)}
+                        </div>
+                      ) : (
+                        <p className="flex items-center gap-1.5 text-xs text-green-700">
+                          <CheckCircle2 className="size-3.5 shrink-0" />{t.groupDone}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
                 {shownIssues.map((msg) => (
                   <p key={msg} className="text-xs text-muted-foreground leading-relaxed">{msg}</p>
                 ))}

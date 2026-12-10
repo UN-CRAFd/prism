@@ -6,7 +6,6 @@ import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { InfoPopover } from "@/components/ui/info-popover";
 import { RequiredMark } from "@/components/ui/required-mark";
@@ -17,7 +16,8 @@ import { useStickySet } from "@/components/report-editor/sticky-filter";
 import { Badge } from "@/components/report-editor/scale-select";
 import { FALLBACK_COLORS } from "@/lib/risk";
 import { statusKeysFor, statusLabel, cycleLabel, STATUS_COLORS, indicatorLineHasData, type IndicatorStatus } from "@/lib/indicators";
-import { numericAmount } from "@/lib/numeric-input";
+import { numericAmount, formatIndicatorNumber } from "@/lib/numeric-input";
+import { IndicatorValueInput } from "@/components/ui/indicator-value-input";
 import type { IndicatorMatrixRow, IndicatorRecord, IndicatorState, IndicatorYearCell } from "@/components/report-editor/types";
 import { Tag } from "@/components/ui/tag";
 import { WordCounter } from "@/components/ui/word-counter";
@@ -49,7 +49,7 @@ function ifz(key: keyof typeof ICOL, z = 20): CSSProperties {
 // Baseline / target reference value (the year isn't shown at reporting stage).
 function RefValue({ value }: { value: string | null }) {
   if (!value) return <span className="text-muted-foreground/40">—</span>;
-  return <span className="text-muted-foreground">{value}</span>;
+  return <span className="text-muted-foreground">{formatIndicatorNumber(value)}</span>;
 }
 
 export interface IndicatorsSectionProps {
@@ -237,7 +237,7 @@ export function IndicatorsSection({
                     return (
                       <Fragment key={key}>
                         <td className="px-1 py-1 border-l border-t bg-crafd-yellow/10">
-                          <Input
+                          <IndicatorValueInput
                             inputMode="decimal"
                             value={state.achieved_value}
                             onChange={(e) => updateIndicator(row.currentLineId, { achieved_value: numericAmount(e.target.value) })}
@@ -279,7 +279,7 @@ export function IndicatorsSection({
                   return (
                     <Fragment key={key}>
                       <td className="px-2 py-2 border-l border-t text-muted-foreground tabular-nums text-right bg-neutral-50 opacity-60">
-                        {cell?.achieved_value || <span className="text-muted-foreground/40">—</span>}
+                        {formatIndicatorNumber(cell?.achieved_value) || <span className="text-muted-foreground/40">—</span>}
                       </td>
                       <td className="px-2 py-2 border-t text-center text-muted-foreground bg-neutral-50 opacity-60">
                         {cell?.status ? <div className="flex justify-center"><StatusBadge value={cell.status as IndicatorStatus} /></div> : <span className="text-muted-foreground/40">—</span>}

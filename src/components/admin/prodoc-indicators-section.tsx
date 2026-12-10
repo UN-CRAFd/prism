@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { IndicatorValueInput } from "@/components/ui/indicator-value-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -425,7 +426,7 @@ export function ProdocIndicatorsSection({
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <Input inputMode="decimal" value={values.baseline_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { baseline_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8 text-right tabular-nums" />
+                    <IndicatorValueInput inputMode="decimal" value={values.baseline_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { baseline_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8 text-right tabular-nums" />
                   </td>
                   <td className="px-4 py-3">
                     <div>
@@ -444,7 +445,7 @@ export function ProdocIndicatorsSection({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <Input inputMode="decimal" value={values.target_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { target_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8 text-right tabular-nums" />
+                    <IndicatorValueInput inputMode="decimal" value={values.target_value ?? ""} disabled={readOnly || !!isEditing} onChange={(e) => updateValues(line.id, { target_value: numericAmount(e.target.value) })} onBlur={() => saveValues(line)} className="h-8 text-right tabular-nums" />
                   </td>
                   <td className="px-4 py-3">
                     <div>

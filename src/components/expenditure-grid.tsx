@@ -114,10 +114,10 @@ function Num({ value, kind = "plain", blank }: { value: number | null; kind?: "p
   return <span className={cn("tabular-nums", cls)}>{value === null && blank !== undefined ? blank : formatAmount(num(value))}</span>;
 }
 
-// Amount input for the grids. A blank reads as 0: when not focused and empty it
-// shows 0; on focus an empty field is shown empty and the text is selected (typing
-// replaces it); on blur it goes back to 0. onChange still sends "" for an empty
-// field, so parseAmount keeps storing null — only the display changes.
+// Amount input for the grids. A blank reads as 0.00: when not focused it shows the amount as
+// 1,234,567.00 (empty = 0.00); on focus the raw value is shown (an empty field is shown empty)
+// and the text is selected (typing replaces it). onChange still sends the raw text ("" for an
+// empty field, so parseAmount keeps storing null) — only the display changes.
 function AmountInput({
   value, onChange, className, "aria-label": ariaLabel,
 }: {
@@ -127,10 +127,14 @@ function AmountInput({
   "aria-label"?: string;
 }) {
   const [focused, setFocused] = useState(false);
-  const showZero = !focused && value.trim() === "";
+  const shown = focused
+    ? value
+    : value.trim() === ""
+      ? "0.00"
+      : /^\d+(\.\d+)?$/.test(value.trim()) ? formatAmount(Number(value)) : value;
   return (
     <Input
-      value={showZero ? "0" : value}
+      value={shown}
       onChange={(e) => onChange(e.target.value)}
       onFocus={(e) => { setFocused(true); e.target.select(); }}
       onBlur={() => setFocused(false)}

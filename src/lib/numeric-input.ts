@@ -34,12 +34,17 @@ export function clampDuration(v: string): string {
   return String(Math.min(Number(digits), MAX_DURATION_MONTHS));
 }
 
-/** Print / display form of an indicator value: "2338282309" → "2,338,282,309", "1234.5" → "1,234.5".
- *  Anything that is not a plain number is returned unchanged. */
+/** Display form of an indicator value. Whole numbers get commas only ("2338282309" → "2,338,282,309");
+ *  a value with a decimal part gets commas and exactly 2 decimals ("1234.5" → "1,234.50", "1.239" → "1.24").
+ *  Anything that is not a plain number is returned unchanged; null / undefined / "" give "". */
 export function formatIndicatorNumber(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return "";
   const s = String(v).trim();
   const m = /^(\d+)(\.\d+)?$/.exec(s);
   if (!m) return s;
-  return m[1].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (m[2] ?? "");
+  let int = m[1];
+  let dec = (m[2] ?? "").slice(1);
+  if (dec.length > 2) [int, dec] = Number(s).toFixed(2).split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return dec === "" ? grouped : `${grouped}.${dec.padEnd(2, "0")}`;
 }

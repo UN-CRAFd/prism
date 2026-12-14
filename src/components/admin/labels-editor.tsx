@@ -288,6 +288,7 @@ export function LabelsEditor({
                   <div className="divide-y border-t">
                     {gl.map((leaf) => {
                       const val = values[leaf.path] ?? "";
+                      const shown = savedValues[leaf.path] ?? leaf.base;
                       const modified = val !== leaf.base;
                       return (
                         <div key={leaf.path} className={cn("px-4 py-3", modified && "bg-crafd-yellow-100")}>
@@ -308,7 +309,7 @@ export function LabelsEditor({
                               </button>
                             )}
                           </div>
-                          {leaf.kind === "array" || val.length > 60 || val.includes("\n") ? (
+                          {leaf.kind === "array" || shown.length > 60 || shown.includes("\n") ? (
                             <Textarea value={val} onChange={(e) => setValue(leaf.path, e.target.value)} className="text-sm min-h-[64px] resize-y" />
                           ) : (
                             <Input value={val} onChange={(e) => setValue(leaf.path, e.target.value)} className="text-sm" />

@@ -11,6 +11,24 @@ import labels from "@/lib/labels";
 const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
 const INACTIVITY_WARNING_MS = 14 * 60 * 1000; // warn 1 minute before logout
 
+// Last activity time shared by all open tabs (localStorage), so an idle background tab does not
+// log the user out while they are active in another tab.
+const ACTIVITY_KEY = "crafd-last-activity";
+const ACTIVITY_WRITE_THROTTLE_MS = 5_000;
+
+function writeSharedActivity(t: number): void {
+  try { localStorage.setItem(ACTIVITY_KEY, String(t)); } catch { /* storage unavailable */ }
+}
+
+function readSharedActivity(): number {
+  try {
+    const n = Number(localStorage.getItem(ACTIVITY_KEY));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export type UserRole = "admin" | "partner";
 
 export interface User {
@@ -52,6 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Mirrors showWarning state so activity listeners (registered once) can read
   // the live value without a stale closure.
   const showWarningRef = useRef(false);
+  // When the shared activity time was last written (mousemove would otherwise write constantly).
+  const lastSharedWriteRef = useRef(0);
 
   const login = useCallback(async (username: string, password: string): Promise<{ ok: boolean; error?: string }> => {
     try {
@@ -66,6 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       showWarningRef.current = false;
       setShowWarning(false);
       lastActivityRef.current = Date.now();
+      writeSharedActivity(lastActivityRef.current);
       setUser(data.user);
       localStorage.setItem("crafd-user", JSON.stringify(data.user));
       return { ok: true };
@@ -88,12 +109,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
 
     lastActivityRef.current = Date.now();
+    writeSharedActivity(lastActivityRef.current);
+    lastSharedWriteRef.current = lastActivityRef.current;
 
     const updateActivity = () => {
       // While the warning is showing the user must respond explicitly — ignore
       // all passive activity so the clock keeps running and the modal stays up.
       if (showWarningRef.current) return;
       lastActivityRef.current = Date.now();
+      if (lastActivityRef.current - lastSharedWriteRef.current >= ACTIVITY_WRITE_THROTTLE_MS) {
+        lastSharedWriteRef.current = lastActivityRef.current;
+        writeSharedActivity(lastActivityRef.current);
+      }
     };
 
     const activityEvents = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"] as const;
@@ -103,17 +130,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.addEventListener(event, updateActivity, passiveEvents.has(event) ? { passive: true } : undefined);
     }
 
-    const interval = setInterval(() => {
-      const idle = Date.now() - lastActivityRef.current;
+    // Idle time counts from the latest activity in ANY tab. Activity in another tab closes a warning
+    // that is showing here.
+    const checkIdle = () => {
+      const last = Math.max(lastActivityRef.current, readSharedActivity());
+      const idle = Date.now() - last;
       if (idle >= INACTIVITY_TIMEOUT_MS) {
         logout();
       } else if (idle >= INACTIVITY_WARNING_MS) {
         showWarningRef.current = true;
         setShowWarning(true);
+      } else if (showWarningRef.current) {
+        showWarningRef.current = false;
+        setShowWarning(false);
       }
-    }, 30_000);
+    };
+    const interval = setInterval(checkIdle, 30_000);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ACTIVITY_KEY && showWarningRef.current) checkIdle();
+    };
+    window.addEventListener("storage", onStorage);
 
     return () => {
+      window.removeEventListener("storage", onStorage);
       for (const event of activityEvents) {
         window.removeEventListener(event, updateActivity);
       }
@@ -150,6 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   function handleStaySignedIn() {
     lastActivityRef.current = Date.now();
+    writeSharedActivity(lastActivityRef.current);
     showWarningRef.current = false;
     setShowWarning(false);
   }

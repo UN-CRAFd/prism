@@ -5,6 +5,7 @@ import { Loader2, Search, CheckCircle2, AlertCircle, ChevronDown, ChevronRight }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SettingsFilter } from "@/lib/settings-scope";
+import { useSettingsLocked } from "@/components/admin/settings-lock";
 import labels from "@/lib/labels";
 
 // One block of the Settings page (Wording, Dropdowns, Word limits, Sections shown). A block has ONE
@@ -133,6 +134,8 @@ export function SettingsBlock({
   useEffect(() => { page.onDirty(id, title, dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => page.onDirty(id, title, 0), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const locked = useSettingsLocked();
+
   async function save() {
     setSaving(true); setError(null); setSuccess(null);
     try {
@@ -179,7 +182,7 @@ export function SettingsBlock({
               {(dirty === 1 ? labels.adminUiSettings.unsavedChangeOne : labels.adminUiSettings.unsavedChangesMany).replace("{count}", String(dirty))}
             </span>
           )}
-          <Button size="sm" onClick={save} disabled={saving || dirty === 0}>
+          <Button size="sm" onClick={save} disabled={saving || dirty === 0 || locked}>
             {saving && <Loader2 className="size-4 mr-2 animate-spin" />}
             {labels.adminUiSettings.saveAndApply}
           </Button>

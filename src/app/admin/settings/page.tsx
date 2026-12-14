@@ -18,6 +18,7 @@ import {
 } from "@/components/admin/settings-block";
 import { PASSWORD_RULES, passwordPolicyError } from "@/lib/password-policy";
 import { SETTINGS_FILTERS, entriesFor, parseFilter, type SettingsFilter } from "@/lib/settings-scope";
+import { SettingsLockProvider, SettingsLockNotice, LockedRegion } from "@/components/admin/settings-lock";
 import { cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 
@@ -87,6 +88,7 @@ function AdminPasswordBlock() {
       icon={<KeyRound className="size-5 text-muted-foreground shrink-0" />}
       chip={currentPassword || newPassword || confirmPassword ? <UnsavedChip /> : null}
     >
+    <LockedRegion>
     <form onSubmit={handleSubmit} className="mt-3">
         <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1 min-w-[160px] flex-1">
@@ -151,6 +153,7 @@ function AdminPasswordBlock() {
         )}
         </div>
       </form>
+    </LockedRegion>
     </CollapsibleCard>
   );
 }
@@ -232,6 +235,7 @@ export default function AdminSettingsPage() {
   );
 
   return (
+    <SettingsLockProvider scope="settings">
     <SettingsPageContext.Provider value={pageCtx}>
       <div className="flex flex-col min-h-full bg-background">
         <div className="bg-neutral-950 text-white px-8 h-32 flex flex-col justify-center">
@@ -264,6 +268,8 @@ export default function AdminSettingsPage() {
             })}
           </div>
         </div>
+
+        <SettingsLockNotice className="mx-8 mt-6" />
 
         <div key={filter} className="flex-1 px-8 py-8 space-y-8">
           {(filter === "final" || filter === "update") && (
@@ -377,5 +383,6 @@ export default function AdminSettingsPage() {
         </div>
       </div>
     </SettingsPageContext.Provider>
+    </SettingsLockProvider>
   );
 }

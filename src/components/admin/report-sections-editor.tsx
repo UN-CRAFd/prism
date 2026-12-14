@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { BlockContext } from "@/components/admin/settings-block";
 import labels from "@/lib/labels";
+import { LockedRegion } from "@/components/admin/settings-lock";
 
 const API = "/api/admin/settings/report-sections";
 // A function so the labels are read at render time (admin overrides).
@@ -89,6 +90,7 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
   return (
     <div className="space-y-3">
       {error && <p className="text-sm text-red-700">{error}</p>}
+      <LockedRegion>
       <div className="rounded-lg border overflow-hidden">
         <Table>
           <TableHeader>
@@ -123,6 +125,7 @@ export function ReportSectionsEditor({ variant, ctx, editorId }: { variant: Hide
           </TableBody>
         </Table>
       </div>
+      </LockedRegion>
     </div>
   );
 }

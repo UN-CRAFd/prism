@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PageHeader, ErrorBanner, LoadingState, FilterBar, SearchInput } from "@/components/admin/shared";
+import { SettingsLockProvider, SettingsLockNotice } from "@/components/admin/settings-lock";
 import { shortName } from "@/lib/utils";
 import labels from "@/lib/labels";
 
@@ -21,7 +22,7 @@ interface ProjectRow {
   partner_short_name: string;
 }
 
-export default function HactRecommendationsPage() {
+function HactRecommendationsPageInner() {
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +64,7 @@ export default function HactRecommendationsPage() {
       </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6">
+        <SettingsLockNotice className="mb-4" />
         {error && <ErrorBanner message={error} />}
 
         {loading ? (
@@ -96,5 +98,13 @@ export default function HactRecommendationsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function HactRecommendationsPage() {
+  return (
+    <SettingsLockProvider scope="hact-recommendations">
+      <HactRecommendationsPageInner />
+    </SettingsLockProvider>
   );
 }

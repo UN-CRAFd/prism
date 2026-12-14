@@ -12,6 +12,7 @@ import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { HactSection } from "@/components/report-editor/sections/hact-section";
 import { shortName } from "@/lib/utils";
 import labels from "@/lib/labels";
+import { SettingsLockProvider, SettingsLockNotice, LockedRegion } from "@/components/admin/settings-lock";
 
 // One project's HACT recommendations. The same rows (and the same component)
 // make up the HACT page of each of the project's updates, so edits here show
@@ -22,7 +23,7 @@ interface Project {
   partner_short_name: string;
 }
 
-export default function ProjectHactRecommendationsPage() {
+function ProjectHactRecommendationsPageInner() {
   const { projectId } = useParams<{ projectId: string }>();
   const id = Number(projectId);
   const [project, setProject] = useState<Project | null>(null);
@@ -66,10 +67,22 @@ export default function ProjectHactRecommendationsPage() {
           {t.projectNotice}
         </Notice>
 
+        <SettingsLockNotice className="mb-6" />
+
         {Number.isInteger(id) && (
-          <HactSection projectId={id} isAdmin onSaveStateChange={setSaveState} />
+          <LockedRegion>
+            <HactSection projectId={id} isAdmin onSaveStateChange={setSaveState} />
+          </LockedRegion>
         )}
       </div>
     </div>
+  );
+}
+
+export default function ProjectHactRecommendationsPage() {
+  return (
+    <SettingsLockProvider scope="hact-recommendations">
+      <ProjectHactRecommendationsPageInner />
+    </SettingsLockProvider>
   );
 }

@@ -1141,6 +1141,17 @@ CREATE TABLE IF NOT EXISTS report_editor_locks (
     last_seen_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS settings_editor_locks (
+    scope         TEXT         PRIMARY KEY,
+    session_id    TEXT         NOT NULL,
+    holder_name   TEXT         NOT NULL,
+    holder_role   TEXT         NOT NULL,
+    acquired_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    last_seen_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE settings_editor_locks TO prism_app;
+
 -- ── Project documents / annexes ──────────────────────────────────────────────
 -- Partner-uploaded documents attached to the project document (annexes, budgets,
 -- agreements, …). Project-scoped. The file bytes live in the `content` bytea

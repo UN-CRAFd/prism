@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Plus, Loader2, FileText, Trash2, Pencil, Check, X, Info } from "lucide-react";
 import { PageHeader, ErrorBanner, LoadingState } from "@/components/admin/shared";
+import { SettingsLockProvider, SettingsLockNotice, LockedRegion, useSettingsLocked } from "@/components/admin/settings-lock";
 import { formatInstruction } from "@/lib/format-instruction";
 import labels from "@/lib/labels";
 
@@ -21,12 +22,13 @@ interface NarrativeQuestion {
   sort_order: number;
 }
 
-export default function NarrativeQuestionsPage() {
+function NarrativeQuestionsPageInner() {
   const t = labels.adminPagesNarrativeQuestions;
   const confirm = useConfirm();
   const [questions, setQuestions] = useState<NarrativeQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const locked = useSettingsLocked();
 
   const [draftLabel, setDraftLabel] = useState("");
   const [draftDesc, setDraftDesc] = useState("");
@@ -122,6 +124,7 @@ export default function NarrativeQuestionsPage() {
       />
 
       <div className="flex-1 overflow-auto px-8 py-6">
+        <SettingsLockNotice className="mb-4" />
         {error && <ErrorBanner message={error} />}
 
         {loading ? (
@@ -147,7 +150,8 @@ export default function NarrativeQuestionsPage() {
                     <li key={q.id} className="flex items-start gap-3 px-5 py-3">
                       <span className="text-sm tabular-nums text-crafd-grey-600 mt-1.5 w-6 shrink-0">{i + 1}.</span>
                       {editId === q.id ? (
-                        <div className="flex-1 flex flex-col gap-2">
+                        <LockedRegion className="flex-1">
+                        <div className="flex flex-col gap-2">
                           <Input
                             value={editLabel}
                             onChange={(e) => setEditLabel(e.target.value)}
@@ -170,6 +174,7 @@ export default function NarrativeQuestionsPage() {
                             </Button>
                           </div>
                         </div>
+                        </LockedRegion>
                       ) : (
                         <>
                           <div className="flex-1 min-w-0 mt-0.5 flex items-center gap-1.5">
@@ -187,14 +192,16 @@ export default function NarrativeQuestionsPage() {
                           </div>
                           <button
                             onClick={() => startEdit(q)}
-                            className="text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-1"
+                            disabled={locked}
+                            className="text-muted-foreground enabled:hover:text-foreground transition-colors shrink-0 mt-1 disabled:cursor-default disabled:opacity-40"
                             aria-label="Edit question"
                           >
                             <Pencil className="size-3.5" />
                           </button>
                           <button
                             onClick={() => handleDelete(q)}
-                            className="text-muted-foreground hover:text-destructive transition-colors shrink-0 mt-1"
+                            disabled={locked}
+                            className="text-muted-foreground enabled:hover:text-destructive transition-colors shrink-0 mt-1 disabled:cursor-default disabled:opacity-40"
                             aria-label="Delete question"
                           >
                             <Trash2 className="size-4" />
@@ -206,7 +213,8 @@ export default function NarrativeQuestionsPage() {
                 </ul>
               )}
 
-              <div className="border-t px-5 py-3 flex flex-col gap-2 mt-auto">
+              <LockedRegion className="mt-auto">
+              <div className="border-t px-5 py-3 flex flex-col gap-2">
                 <Input
                   placeholder={t.addPlaceholder}
                   value={draftLabel}
@@ -230,10 +238,19 @@ export default function NarrativeQuestionsPage() {
                   </Button>
                 </div>
               </div>
+              </LockedRegion>
             </section>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+export default function NarrativeQuestionsPage() {
+  return (
+    <SettingsLockProvider scope="narrative-questions">
+      <NarrativeQuestionsPageInner />
+    </SettingsLockProvider>
   );
 }

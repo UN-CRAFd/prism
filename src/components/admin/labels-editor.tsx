@@ -13,6 +13,7 @@ import {
 import { patchLeaves } from "@/components/admin/settings-scope";
 import { AlsoChanges } from "@/components/admin/also-changes";
 import type { BlockContext } from "@/components/admin/settings-block";
+import { LockedRegion } from "@/components/admin/settings-lock";
 
 // The editable label leaves, computed once from the compiled-in defaults.
 const LEAF_BY_PATH = new Map(flattenLabelLeaves(baseLabels).map((l) => [l.path, l]));
@@ -285,6 +286,7 @@ export function LabelsEditor({
                 </button>
 
                 {open && (
+                  <LockedRegion>
                   <div className="divide-y border-t">
                     {gl.map((leaf) => {
                       const val = values[leaf.path] ?? "";
@@ -339,6 +341,7 @@ export function LabelsEditor({
                       );
                     })}
                   </div>
+                  </LockedRegion>
                 )}
               </div>
             );

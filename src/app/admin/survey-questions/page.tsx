@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Loader2, ListChecks, Trash2, Pencil, Check, X, GripVertical } from "lucide-react";
 import { PageHeader, ErrorBanner, LoadingState } from "@/components/admin/shared";
+import { SettingsLockProvider, SettingsLockNotice, LockedRegion, useSettingsLocked } from "@/components/admin/settings-lock";
 import { optionItems, optionItemsFor } from "@/lib/options";
 import { reportVariant } from "@/lib/report-variant";
 import labels from "@/lib/labels";
@@ -81,12 +82,14 @@ function QuestionRow({
   savingEdit, onStartEdit, onEditSave, onEditCancel, onDelete,
 }: QuestionRowProps) {
   const isEditing = editId === q.id;
+  const locked = useSettingsLocked();
   return (
     <li ref={liRef} style={liStyle} className="flex items-start gap-3 px-5 py-3">
       {isEditing ? (
         <>
           <span className="text-sm tabular-nums text-crafd-grey-600 mt-0.5 w-6 shrink-0">{index + 1}.</span>
-          <div className="flex-1 flex flex-col gap-2">
+          <LockedRegion className="flex-1">
+          <div className="flex flex-col gap-2">
             <Textarea
               value={editQuestion}
               onChange={(e) => setEditQuestion(e.target.value)}
@@ -104,13 +107,15 @@ function QuestionRow({
               </Button>
             </div>
           </div>
+          </LockedRegion>
         </>
       ) : (
         <>
           <button
             type="button"
             {...dragHandleProps}
-            className="text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5 cursor-grab active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
+            disabled={locked}
+            className="text-muted-foreground enabled:hover:text-foreground transition-colors shrink-0 mt-0.5 cursor-grab active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
             aria-label="Drag to reorder"
           >
             <GripVertical className="size-4" />
@@ -119,14 +124,16 @@ function QuestionRow({
           <p className="flex-1 text-sm">{q.question}</p>
           <button
             onClick={() => onStartEdit(q)}
-            className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            disabled={locked}
+            className="text-muted-foreground enabled:hover:text-foreground transition-colors shrink-0 disabled:cursor-default disabled:opacity-40"
             aria-label="Edit question"
           >
             <Pencil className="size-3.5" />
           </button>
           <button
             onClick={() => onDelete(q)}
-            className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+            disabled={locked}
+            className="text-muted-foreground enabled:hover:text-destructive transition-colors shrink-0 disabled:cursor-default disabled:opacity-40"
             aria-label="Delete question"
           >
             <Trash2 className="size-4" />
@@ -141,7 +148,8 @@ function QuestionRow({
 type SortableItemProps = ItemCallbacks & { q: StandardQuestion; index: number };
 
 function SortableItem({ q, index, ...callbacks }: SortableItemProps) {
-  const dragDisabled = callbacks.editId !== null;
+  const locked = useSettingsLocked();
+  const dragDisabled = callbacks.editId !== null || locked;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: q.id,
     disabled: dragDisabled,
@@ -267,7 +275,7 @@ function buildOrderedList(
   return result;
 }
 
-export default function SurveyQuestionsPage() {
+function SurveyQuestionsPageInner() {
   const confirm = useConfirm();
   const [questions, setQuestions] = useState<StandardQuestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -297,6 +305,9 @@ export default function SurveyQuestionsPage() {
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
+  // Read-only (lock not held): no drag sensors, so nothing can be reordered.
+  const locked = useSettingsLocked();
+  const noSensors = useSensors();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -562,6 +573,7 @@ export default function SurveyQuestionsPage() {
       />
 
       <div className="flex-1 overflow-auto px-8 py-6">
+        <SettingsLockNotice className="mb-4" />
         {error && <ErrorBanner message={error} />}
 
         {loading ? (
@@ -616,7 +628,7 @@ export default function SurveyQuestionsPage() {
                     </div>
                   ) : (
                   <DndContext
-                    sensors={sensors}
+                    sensors={locked ? noSensors : sensors}
                     collisionDetection={closestCorners}
                     onDragStart={handleDragStart}
                     onDragOver={handleDragOver}
@@ -663,7 +675,8 @@ export default function SurveyQuestionsPage() {
                   </DndContext>
                   )}
 
-                  <div className="border-t px-5 py-3 flex gap-2 mt-auto">
+                  <LockedRegion className="mt-auto">
+                  <div className="border-t px-5 py-3 flex gap-2">
                     <Input
                       placeholder={sq.addPlaceholder}
                       value={drafts[t.value] ?? ""}
@@ -680,6 +693,7 @@ export default function SurveyQuestionsPage() {
                       {adding === t.value ? <Loader2 className="size-4 animate-spin" /> : <><Plus className="size-4 mr-1" />{sq.add}</>}
                     </Button>
                   </div>
+                  </LockedRegion>
                 </section>
               );
             })}
@@ -687,5 +701,13 @@ export default function SurveyQuestionsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function SurveyQuestionsPage() {
+  return (
+    <SettingsLockProvider scope="survey-questions">
+      <SurveyQuestionsPageInner />
+    </SettingsLockProvider>
   );
 }

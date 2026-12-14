@@ -23,6 +23,7 @@ import { optionValues } from "@/lib/options";
 import labels from "@/lib/labels";
 import { Hint } from "@/components/ui/hint";
 import { Tag } from "@/components/ui/tag";
+import { SettingsLockProvider, SettingsLockNotice, LockedRegion, useSettingsLocked } from "@/components/admin/settings-lock";
 
 interface IndicatorUsage {
   report_id: number;
@@ -63,7 +64,7 @@ function UsageBadges({ usage }: { usage: IndicatorUsage[] }) {
 
 const NONE = "none";
 
-export default function IndicatorsPage() {
+function IndicatorsPageInner() {
   const t = labels.adminPagesIndicators;
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,6 +156,7 @@ export default function IndicatorsPage() {
   }
 
   const confirm = useConfirm();
+  const locked = useSettingsLocked();
 
   async function handleArchive(ind: Indicator) {
     const used = ind.usage.length > 0;
@@ -193,14 +195,16 @@ export default function IndicatorsPage() {
         </div>
         <ViewToggle view={view} onChange={setView} />
         {!showForm && (
-          <Button size="sm" onClick={() => { resetForm(); setShowForm(true); }}>
+          <Button size="sm" onClick={() => { resetForm(); setShowForm(true); }} disabled={locked}>
             <Plus className="size-3.5" /> {labels.adminEditor.addIndicator}
           </Button>
         )}
       </PageHeader>
 
       <div className="flex-1 overflow-auto px-8 py-6">
+        <SettingsLockNotice className="mb-4" />
         {error && <ErrorBanner message={error} />}
+        <LockedRegion>
 
         {showForm && (
           <FormShell
@@ -371,7 +375,16 @@ export default function IndicatorsPage() {
             ))}
           </div>
         )}
+        </LockedRegion>
       </div>
     </div>
+  );
+}
+
+export default function IndicatorsPage() {
+  return (
+    <SettingsLockProvider scope="indicators">
+      <IndicatorsPageInner />
+    </SettingsLockProvider>
   );
 }

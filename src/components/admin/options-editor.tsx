@@ -18,6 +18,7 @@ import type { OrgSuggestion } from "@/lib/org-suggestions";
 import { findLikelyMatch, insertAlphabetical } from "@/lib/org-names";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import labels from "@/lib/labels";
+import { LockedRegion } from "@/components/admin/settings-lock";
 
 // The dropdown that gets the "new suggestions" review box (see lib/org-suggestions.ts).
 const ORG_KEY = "implementingOrganizations";
@@ -381,6 +382,7 @@ export function OptionsEditor({
                 </button>
 
                 {open && (
+                  <LockedRegion>
                   <div className="border-t p-4 space-y-3 bg-muted/20">
                     <p className="text-xs text-muted-foreground">{group.description}</p>
                     {suggestionCount > 0 && (
@@ -543,6 +545,7 @@ export function OptionsEditor({
                       )}
                     </div>
                   </div>
+                  </LockedRegion>
                 )}
               </div>
             );

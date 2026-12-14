@@ -13,6 +13,7 @@ import type { BlockContext } from "@/components/admin/settings-block";
 import { invalidateWordLimits } from "@/lib/use-word-limits";
 import labels, { baseLabels, flattenLabelLeaves } from "@/lib/labels";
 import { cn, LINK_CLASS } from "@/lib/utils";
+import { LockedRegion } from "@/components/admin/settings-lock";
 
 // Word-limit key → the label (dot path) the form shows for that field. Fields without a label of
 // their own keep the name registered in lib/limits.ts.
@@ -199,6 +200,7 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
   const sections = [...WORD_LIMIT_SECTIONS];
 
   return (
+    <LockedRegion>
     <div className="space-y-5">
       {sections.map((section) => {
         const sectionRows = rows.filter((r) => r.section === section);
@@ -236,5 +238,6 @@ export function WordLimitsEditor({ filter, ctx, editorId }: { filter: SettingsFi
         );
       })}
     </div>
+    </LockedRegion>
   );
 }

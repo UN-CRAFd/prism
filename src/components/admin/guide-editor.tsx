@@ -12,6 +12,7 @@ import { richTextLength } from "@/lib/richtext";
 import { WIKI_ICON_NAMES, wikiIcon, DEFAULT_WIKI_ICON, numberWikiSections } from "@/lib/wiki";
 import labels from "@/lib/labels";
 import { Hint } from "@/components/ui/hint";
+import { LockedRegion, useSettingsLocked } from "@/components/admin/settings-lock";
 
 // ── Guide (wiki) editor ───────────────────────────────────────────────────────
 // Admin editor for the partner-facing Guide. One card per section: title, icon,
@@ -35,6 +36,7 @@ type Saved = { title: string; body_html: string };
 
 export function GuideEditor() {
   const confirm = useConfirm();
+  const locked = useSettingsLocked();
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -183,6 +185,7 @@ export function GuideEditor() {
   }
 
   return (
+    <LockedRegion>
     <div className="space-y-4">
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -291,6 +294,7 @@ export function GuideEditor() {
                 onChange={(html) => editField(s.id, { body_html: html })}
                 placeholder={labels.guideEditor.bodyPlaceholder}
                 onUploadImage={uploadImage}
+                disabled={locked}
               />
               <div
                 className={cn(
@@ -326,6 +330,7 @@ export function GuideEditor() {
         </div>
       </div>
     </div>
+    </LockedRegion>
   );
 }
 

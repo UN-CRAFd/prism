@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { KeyRound, Loader2, CheckCircle2, AlertCircle, Tag, List, Type, LayoutList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { LabelsEditor } from "@/components/admin/labels-editor";
@@ -93,9 +93,8 @@ function AdminPasswordBlock() {
         <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1 min-w-[160px] flex-1">
           <Label htmlFor="current-password" className="text-xs">{t.passwordCurrent}</Label>
-          <Input
+          <PasswordInput
             id="current-password"
-            type="password"
             autoComplete="current-password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
@@ -103,9 +102,8 @@ function AdminPasswordBlock() {
         </div>
         <div className="space-y-1 min-w-[160px] flex-1">
           <Label htmlFor="new-password" className="text-xs">{t.passwordNew}</Label>
-          <Input
+          <PasswordInput
             id="new-password"
-            type="password"
             autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
@@ -113,9 +111,8 @@ function AdminPasswordBlock() {
         </div>
         <div className="space-y-1 min-w-[160px] flex-1">
           <Label htmlFor="confirm-password" className="text-xs">{t.passwordConfirm}</Label>
-          <Input
+          <PasswordInput
             id="confirm-password"
-            type="password"
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}

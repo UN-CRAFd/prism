@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { Loader2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { PASSWORD_RULES, passwordPolicyError } from "@/lib/password-policy";
@@ -140,9 +140,8 @@ export default function MagicLinkPage() {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="password" className="text-neutral-300 text-sm">{labels.systemLogin.password}</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={phase === "setup" ? M.setupPlaceholder : M.verifyPlaceholder}
@@ -167,9 +166,8 @@ export default function MagicLinkPage() {
             {phase === "setup" && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="confirm" className="text-neutral-300 text-sm">{M.confirmPassword}</Label>
-                <Input
+                <PasswordInput
                   id="confirm"
-                  type="password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder={M.confirmPlaceholder}

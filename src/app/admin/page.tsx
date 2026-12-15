@@ -453,7 +453,6 @@ export default function AdminHomePage() {
   const dueSoon = dueRows.length;
   const openComments = openCommentRows.length;
   const newFeedback = feedbackRows.length;
-  const attention = toReview + dueSoon + (newFeedback > 0 ? 1 : 0) + (orgSuggestionCount > 0 ? 1 : 0);
 
   const pills: { label: string; value: number; red?: boolean; filter: "review" | "due" | "feedback" | "comments" | "organizations" }[] = [
     { label: labels.adminPagesHome.pills.toReview, value: toReview, filter: "review" },
@@ -535,16 +534,7 @@ export default function AdminHomePage() {
                 .replace("{name}", user?.name ?? labels.adminPagesHome.adminFallbackName)
             : labels.adminPagesHome.greetingFallback
         }
-        description={
-          (today ? formatGreetingDate(today) : "") +
-          (today && !loading
-            ? ` · ${
-                attention === 0
-                  ? labels.adminPagesHome.nothingNeedsAttention
-                  : (attention === 1 ? labels.adminPagesHome.attentionOne : labels.adminPagesHome.attentionOther).replace("{count}", String(attention))
-              }`
-            : "")
-        }
+        description={today ? formatGreetingDate(today) : ""}
       />
       <div className="mx-auto max-w-[1100px] px-8 py-10 space-y-10">
         {/* Portfolio */}

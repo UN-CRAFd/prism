@@ -3,6 +3,8 @@
     "nameVersion": "PRISM V.1.0"
   },
   "common": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "loading": "Loading…",
     "saving": "Saving…",
     "saved": "Saved",
@@ -1594,9 +1596,6 @@
     },
     "adminFallbackName": "Admin",
     "greetingFallback": "Good day, Admin",
-    "nothingNeedsAttention": "Nothing needs your attention right now",
-    "attentionOne": "{count} item needs your attention",
-    "attentionOther": "{count} items need your attention",
     "lastEdited": "Last edited {time}",
     "edited": "Edited {time}",
     "overdueSince": "Overdue since {date}",
@@ -1776,7 +1775,7 @@
   },
   "adminPagesVersionLog": {
     "title": "Version Log",
-    "description": "Status changes on project documents, reports and updates, project by project",
+    "description": "See the status changes on Project Documents, Project Reports and Project Updates.",
     "docTypes": {
       "prodoc": "ProDoc",
       "annual": "Annual Report",
@@ -2133,7 +2132,7 @@
   },
   "adminPagesSecurity": {
     "title": "Security",
-    "description": "Monthly package and security check of the platform",
+    "description": "Run a monthly security scan of the platform",
     "recheckButton": "Re-check platform now",
     "sourceScheduled": "Monthly check (automatic)",
     "sourceManual": "Manual check",

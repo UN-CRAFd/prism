@@ -1478,26 +1478,12 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               <h1 className="t-title-banner truncate min-w-0 cursor-default">{labels.partnerProject.projectDocument}</h1>
             )}
           </div>
-          {isPartner ? (
-            /* Partners edit two kinds of prodocs: their own projects (they're the
-               project lead) and ones they were granted editor rights on (owned by a
-               different org — see [[project-editors-prodoc-rights]]). The role is
-               shown inline after a separator so the two apart at a glance. */
-            <p className="text-sm text-neutral-400 mt-1 truncate">
-              {labels.partnerProject.projectDocument}
-              {selectedDoc && (
-                <>
-                  {selectedDoc.project_short_name && <><span className="mx-1">›</span><span className="text-neutral-200">{selectedDoc.project_short_name}</span></>}
-                  {user?.partner_id != null && ` · ${selectedDoc.owner_partner_id === user.partner_id ? labels.partnerHome.roleLead : labels.partnerHome.roleImpl}`}
-                </>
-              )}
-            </p>
-          ) : (
-            <p className="text-sm text-neutral-400 mt-1 truncate">
-              {labels.partnerProject.projectDocument}
-              {selectedDoc?.project_short_name && <><span className="mx-1">›</span><span className="text-neutral-200">{selectedDoc.project_short_name}</span></>}
-            </p>
-          )}
+          {/* Under the title: "Project Documents › <lead partner's short name>" (the
+              organization that owns the project), the same for admins and partners. */}
+          <p className="text-sm text-neutral-400 mt-1 truncate">
+            {labels.partnerProject.projectDocument}
+            {selectedDoc?.partner_short_name && <><span className="mx-1">›</span><span className="text-neutral-200">{selectedDoc.partner_short_name}</span></>}
+          </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

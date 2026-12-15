@@ -551,7 +551,6 @@ export function ReportEditor({
       if (!res.ok) {
         setSubmitError(data.error ?? labels.reportUi.submitFailed.replace("{noun}", docNoun));
       } else {
-        justSubmittedRef.current = true;
         setReports((prev) =>
           prev.map((r) => (r.id === reportId ? { ...r, status: "Under Review" } : r))
         );
@@ -842,24 +841,12 @@ export function ReportEditor({
 
   // ── Review & Submit ───────────────────────────────────────────────────────
   // The last tab, as on the ProDoc: incomplete sections (with how much is left
-  // in each), the data-use agreement, print, feedback and Submit. It exists only
-  // while the document is open (Open / Partner Review); just after submitting it
-  // stays put to show the submitted note, and landing on it for a locked
-  // document goes to the first section instead.
+  // in each), the data-use agreement, print, feedback and Submit. It is available
+  // in every status; Submit itself is only enabled while the document is open
+  // (Open / Partner Review).
   const submitOpen = isPartnerEditable(selectedReport?.status);
-  const justSubmittedRef = useRef(false);
   const reviewSection = { value: "review", get label() { return labels.sections.review; } };
-  const navSections: { value: string; label: string }[] =
-    submitOpen || (justSubmittedRef.current && params.section === "review")
-      ? [...sections, reviewSection]
-      : sections;
-  useEffect(() => {
-    if (params.section !== "review") { justSubmittedRef.current = false; return; }
-    if (selectedReport && !submitOpen && !justSubmittedRef.current) {
-      router.replace(documentPath(basePath, selectedReport, toSlug(selectedReport), defaultSection));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.section, selectedReport?.id, submitOpen]);
+  const navSections: { value: string; label: string }[] = [...sections, reviewSection];
 
   // Budget overspent (categories or indirect support costs): checked from the
   // saved figures whenever Review & Submit is opened.
@@ -1345,9 +1332,14 @@ export function ReportEditor({
               submit={{
                 open: submitOpen,
                 allowed: canSubmit && !readOnly,
-                notAllowedNote: canSubmit && isReadOnlyByLock
+                notAllowedNote: mode !== "admin" && !submitOpen
+                  ? selectedReport?.status === "Closed"
+                    ? (isUpdateDoc ? labels.reportUi.submitClosedUpdate : labels.reportUi.submitClosed)
+                    : (isUpdateDoc ? labels.reportUi.submitUnderReviewUpdate : labels.reportUi.submitUnderReview)
+                  : canSubmit && isReadOnlyByLock
                   ? labels.reportUi.submitBlockedByLock.replace("{noun}", docNoun)
                   : labels.reportUi.submitPartnerOnly.replace("{noun}", isUpdateDoc ? labels.reportUi.nounProjectUpdate : labels.reportUi.nounReport),
+                incompleteNote: isUpdateDoc ? labels.reportUi.submitIncompleteUpdate : labels.reportUi.submitIncomplete,
                 loading: submitLoading,
                 error: submitError,
                 onSubmit: handleSubmit,

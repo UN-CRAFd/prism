@@ -20,6 +20,25 @@ export interface ExpenditureData {
   comments: Record<number, Record<number, string | null>>; // year → categoryId → comment
 }
 
+// ── Over-budget warnings: ONE rule, used by the Funding & Expenditure page and by Review & Submit ──
+// Both amounts are compared with a half-cent tolerance. On annual and final reports the categories only
+// warn once the overspend passes CRAF'd's 10% of the project costs; on project updates any overspent
+// category is marked (the row triangle). Indirect support costs warn as soon as they exceed the ceiling
+// (the rate on the approved project costs).
+export const CATEGORY_OVERSPEND_WARN_SHARE = 10;
+const OVERSPEND_TOLERANCE = 0.005;
+
+/** `overspendTotal`: Σ per category of how far it runs past its budget (underspend is not netted off);
+ *  `overspendShare`: that total as a % of the budget it is measured against. */
+export function categoriesOverspendWarning(overspendTotal: number, overspendShare: number, isUpdate: boolean): boolean {
+  return overspendTotal > OVERSPEND_TOLERANCE && (isUpdate || overspendShare > CATEGORY_OVERSPEND_WARN_SHARE);
+}
+
+/** `iscLeft`: the indirect support cost ceiling less what is spent (negative = over). */
+export function iscOverspent(iscLeft: number): boolean {
+  return iscLeft < -OVERSPEND_TOLERANCE;
+}
+
 export function num(v: number | null | undefined): number {
   return typeof v === "number" && !isNaN(v) ? v : 0;
 }

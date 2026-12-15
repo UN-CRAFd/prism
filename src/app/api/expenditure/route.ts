@@ -4,6 +4,7 @@ import { requireSession, requireAdmin, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { hasModule, sectionExtensionMonths } from "@/lib/update-modules";
+import { isGrantSizeOutOfRange, MAX_GRANT_SIZE_USD } from "@/lib/grant-limits";
 
 // Per-report expenditure matrix (partner-owned).
 //
@@ -19,6 +20,11 @@ import { hasModule, sectionExtensionMonths } from "@/lib/update-modules";
 // past the project's end, and an update carrying both add-ons gets both. Which
 // add-ons are live is read off the update's modules here, so the client never
 // has to work out its own version.
+
+// Same per-amount cap as the requested funding amount (projects.grant_size_usd).
+const AMOUNT_OUT_OF_RANGE = {
+  error: `Amounts must be between 0 and ${MAX_GRANT_SIZE_USD.toLocaleString("en-US")} USD.`,
+};
 
 function toAmount(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
@@ -385,6 +391,9 @@ export async function PATCH(req: NextRequest) {
     if (planned !== null && planned < 0) {
       return NextResponse.json({ error: "Planned budget cannot be negative" }, { status: 400 });
     }
+    if (planned !== null && isGrantSizeOutOfRange(planned)) {
+      return NextResponse.json(AMOUNT_OUT_OF_RANGE, { status: 400 });
+    }
     try {
       if (!(await hasForecastTable())) {
         return NextResponse.json(
@@ -427,6 +436,10 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (sentIndirect) {
+    const indirect = toAmount(body.indirect_expenditure);
+    if (indirect !== null && isGrantSizeOutOfRange(indirect)) {
+      return NextResponse.json(AMOUNT_OUT_OF_RANGE, { status: 400 });
+    }
     try {
       if (!(await hasIndirectColumn())) {
         return NextResponse.json(
@@ -447,6 +460,11 @@ export async function PATCH(req: NextRequest) {
       logger.error("PATCH /api/expenditure (indirect) error:", err);
       return NextResponse.json({ error: "Request failed" }, { status: 500 });
     }
+  }
+
+  const annual = toAmount(body.annual_expenditure);
+  if (annual !== null && isGrantSizeOutOfRange(annual)) {
+    return NextResponse.json(AMOUNT_OUT_OF_RANGE, { status: 400 });
   }
 
   try {

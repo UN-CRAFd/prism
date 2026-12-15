@@ -489,8 +489,7 @@ export function AppSidebar() {
   // partner and admin sidebars (the admin one also passes the admin-only tabs).
   const renderProdocSections = (basePath: string, slug: string, activeSection: string, sections: { value: string; label: string }[]) => (
     <div className="mt-0.5 ml-3 flex flex-col gap-0.5 border-l border-border/60 pl-2">
-      {/* Review & Submit only while the document is open (Open / Partner Review). */}
-      {sections.filter((s) => s.value !== "review" || isPartnerEditable(openProdocRow?.status)).map((s) => {
+      {sections.map((s) => {
         const secActive = activeSection === s.value;
         return (
           <Link
@@ -567,8 +566,7 @@ export function AppSidebar() {
           })}
         </div>
       ))}
-      {isPartnerEditable(activeReportRow?.status) &&
-        renderReviewLink(`${basePath}/${slug}/${year}/review`, activeSection)}
+      {renderReviewLink(`${basePath}/${slug}/${year}/review`, activeSection)}
     </div>
   );
 
@@ -614,11 +612,10 @@ export function AppSidebar() {
             })}
           </div>
         ))}
-        {isPartnerEditable(updates.find((u) => u.id === update.id)?.status) &&
-          renderReviewLink(
-            documentPath(basePath, { id: update.id, data_type: "update", year: update.year }, update.slug, "review"),
-            activeSection
-          )}
+        {renderReviewLink(
+          documentPath(basePath, { id: update.id, data_type: "update", year: update.year }, update.slug, "review"),
+          activeSection
+        )}
       </div>
     );
   };

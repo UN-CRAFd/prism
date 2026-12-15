@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import labels from "@/lib/labels";
 import { numericAmount } from "@/lib/numeric-input";
+import { isGrantSizeOutOfRange, MAX_GRANT_SIZE_USD } from "@/lib/grant-limits";
 import { Loader2, CheckCircle2, Wallet, AlertTriangle } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
 import { InfoPopover } from "@/components/ui/info-popover";
@@ -19,7 +20,7 @@ import { RequiredMark } from "@/components/ui/required-mark";
 import { cn } from "@/lib/utils";
 import { useAutosave, type SaveState } from "@/components/autosave";
 import { FundingSummary } from "@/components/funding-summary";
-import { formatAmount, num, type ExpenditureCategory } from "@/lib/expenditure";
+import { formatAmount, num, categoriesOverspendWarning, iscOverspent, type ExpenditureCategory } from "@/lib/expenditure";
 import { CURRENT_YEAR_HEAD, HEAD_BG, HEAD_COLOR, HEAD_DIVIDER, HEAD_DIVIDER_COLOR, SUBHEAD_BG, HEAD_TEXT, SUBHEAD_TEXT } from "@/components/report-editor/matrix-table";
 import { usePastYears, PastYearChips } from "@/components/report-editor/past-year-chips";
 import { Hint } from "@/components/ui/hint";
@@ -103,6 +104,13 @@ function parseAmount(s: string): number | null {
   return isNaN(n) ? null : n;
 }
 
+// Same per-amount cap as the requested funding amount (lib/grant-limits). An
+// out-of-range cell is outlined with a hint and left out of the autosave.
+function amountInvalid(s: string): boolean {
+  const n = parseAmount(s);
+  return n !== null && isGrantSizeOutOfRange(n);
+}
+
 // A read-only computed number cell (muted for approved, coloured for differences).
 // A blank (null) value reads as 0.00; `blank` overrides that with a fixed text for the
 // few cells where "nothing" is meaningful (an extension year has no approved budget).
@@ -111,7 +119,9 @@ function Num({ value, kind = "plain", blank }: { value: number | null; kind?: "p
     kind === "approved" ? "text-muted-foreground font-normal" :
     kind === "diff" ? (num(value) < 0 ? "text-red-600" : num(value) > 0 ? "text-green-700" : "text-muted-foreground") :
     kind === "strong" ? "font-semibold" : "";
-  return <span className={cn("tabular-nums", cls)}>{value === null && blank !== undefined ? blank : formatAmount(num(value))}</span>;
+  // [overflow-wrap:anywhere]: a very large amount wraps onto a second line inside its
+  // column (still right-aligned) instead of spilling over the neighbouring column.
+  return <span className={cn("tabular-nums [overflow-wrap:anywhere]", cls)}>{value === null && blank !== undefined ? blank : formatAmount(num(value))}</span>;
 }
 
 // Amount input for the grids. A blank reads as 0.00: when not focused it shows the amount as
@@ -132,16 +142,26 @@ function AmountInput({
     : value.trim() === ""
       ? "0.00"
       : /^\d+(\.\d+)?$/.test(value.trim()) ? formatAmount(Number(value)) : value;
+  const invalid = amountInvalid(value);
   return (
-    <Input
-      value={shown}
-      onChange={(e) => onChange(e.target.value)}
-      onFocus={(e) => { setFocused(true); e.target.select(); }}
-      onBlur={() => setFocused(false)}
-      inputMode="decimal"
-      className={className}
-      aria-label={ariaLabel}
-    />
+    <div className="relative">
+      <Input
+        value={shown}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={(e) => { setFocused(true); e.target.select(); }}
+        onBlur={() => setFocused(false)}
+        inputMode="decimal"
+        className={cn(className, invalid && "border-destructive focus-visible:ring-destructive")}
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+      />
+      {/* Absolutely positioned so the hint never changes the row height. */}
+      {invalid && (
+        <p className="absolute right-0 top-full z-10 mt-0.5 whitespace-nowrap rounded bg-card px-1 text-xs text-destructive">
+          {labels.expenditure.amountMax.replace("{amount}", MAX_GRANT_SIZE_USD.toLocaleString("en-US"))}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -229,9 +249,10 @@ function requestedTotalOf(
 
 /** Fetch a report's / update's Budget payload and say whether the table warns
  *  that categories or indirect support costs are overspent — the same rules
- *  ExpenditurePartnerEditor applies below, worked out from the SAVED figures:
- *    • any category overspent, by any amount (reports: the red box under the
- *      table; updates: the row triangle), or
+ *  ExpenditurePartnerEditor applies below (lib/expenditure.ts: categoriesOverspendWarning /
+ *  iscOverspent), worked out from the SAVED figures:
+ *    • categories overspent (reports: past 10% of the project costs, the red box under the
+ *      table; updates: any overspend, the row triangle), or
  *    • ISC spent beyond the approved ISC (the red box / the red ISC row).
  *  Used by Review & Submit to mark the Funding & Expenditure button (display
  *  only). Keep in step with the overspend / ISC block inside ExpenditurePartnerEditor. */
@@ -261,7 +282,7 @@ export async function fetchBudgetOverspent(reportId: number): Promise<boolean> {
     autoRequested
       ? Math.max(0, totalExp(c) + plannedTotal(c) - approvedTotal(c))
       : Math.max(0, totalExp(c) - approvedTotal(c));
-  const categoriesOver = categories.some((c) => overFor(c.id) > 0.005);
+  const overspendTotal = categories.reduce((a, c) => a + overFor(c.id), 0);
 
   // Indirect support costs: spent (entered, or the rate on spending where the
   // grid falls back to it) against the approved ceiling.
@@ -278,7 +299,9 @@ export async function fetchBudgetOverspent(reportId: number): Promise<boolean> {
   const iscTotal = years.reduce((a, y) => a + num(iscFor(y)), 0);
   const iscLeft = sumApprovedTotal * indirectRate - iscTotal - (autoRequested ? plannedTotal(null) : 0);
 
-  return categoriesOver || iscLeft < -0.005;
+  // The approved total is the base the grid measures against here (no typed requested budget).
+  const overspendShare = sumApprovedTotal > 0 ? (overspendTotal / sumApprovedTotal) * 100 : 0;
+  return categoriesOverspendWarning(overspendTotal, overspendShare, isUpdate) || iscOverspent(iscLeft);
 }
 
 export function ExpenditurePartnerEditor({
@@ -404,6 +427,8 @@ export function ExpenditurePartnerEditor({
       const keys = Array.from(plannedDirtyRef.current);
       const results = await Promise.allSettled(keys.map(async (key) => {
         const snap = plannedRef.current[key] ?? "";
+        // Out of range: left out of the save (it stays dirty until valid again).
+        if (amountInvalid(snap)) return;
         const [catPart, yearPart] = key.split("-");
         const catId = catPart === "isc" ? null : Number(catPart);
         const year = Number(yearPart);
@@ -419,7 +444,8 @@ export function ExpenditurePartnerEditor({
       plannedFailed = results.some((r) => r.status === "rejected");
     }
 
-    const dirty = d.categories.filter((c) => editsRef.current[c.id]?.dirty);
+    // A row with an out-of-range amount is left out of the save and stays dirty.
+    const dirty = d.categories.filter((c) => editsRef.current[c.id]?.dirty && !amountInvalid(editsRef.current[c.id].exp));
     // The requested total is part of the snapshot: on a budget revision it moves
     // with the planned cells, so a row whose plan changed mid-save stays dirty.
     const requestedOf = (catId: number) =>
@@ -452,7 +478,7 @@ export function ExpenditurePartnerEditor({
     }));
     // Indirect support costs: one figure on the document, saved on its own.
     let iscFailed = false;
-    if (iscDirtyRef.current) {
+    if (iscDirtyRef.current && !amountInvalid(iscRef.current)) {
       const snap = iscRef.current;
       iscDirtyRef.current = false;
       const res = await fetch("/api/expenditure", {
@@ -655,7 +681,7 @@ export function ExpenditurePartnerEditor({
     : categories.reduce((a, c) => a + budgetRef(c.id), 0);
   const overspendShare = overspendBase > 0 ? (overspendTotal / overspendBase) * 100 : 0;
   // Annual / final reports warn about the categories only past CRAF'd's 10% threshold.
-  const categoriesWarn = overspendTotal > 0.005 && overspendShare > 10;
+  const categoriesWarn = categoriesOverspendWarning(overspendTotal, overspendShare, isUpdate);
   const overspendLevel: "none" | "crafd" | "steering" =
     !isUpdate || overspendShare <= 10 ? "none" : overspendShare > 20 ? "steering" : "crafd";
 
@@ -1156,7 +1182,7 @@ export function ExpenditurePartnerEditor({
           under the table once the categories are overspent by more than 10% of the
           project costs (CRAF'd's threshold; the bracket shows the real share, e.g. 12.3%),
           or the indirect support costs spent exceed the approved amount. Same measures as the update boxes above. */}
-      {!isUpdate && (categoriesWarn || iscLeft < -0.005) && (
+      {!isUpdate && (categoriesWarn || iscOverspent(iscLeft)) && (
         // One warning triangle per problem, so two overspends read as two.
         <div role="alert" className="shrink-0 space-y-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
           {categoriesWarn && (
@@ -1165,7 +1191,7 @@ export function ExpenditurePartnerEditor({
               <span>{labels.expenditure.warnings.categoriesOverspent.replace("{amount}", formatAmount(overspendTotal)).replace("{share}", pct(overspendShare))}</span>
             </p>
           )}
-          {iscLeft < -0.005 && (
+          {iscOverspent(iscLeft) && (
             <p className="flex items-start gap-2">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
               {/* The ISC as a share of the approved budget (same basis as iscLeft), against the rate allowed. */}

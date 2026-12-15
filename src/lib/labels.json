@@ -953,6 +953,7 @@
     "saveCategoryFailed": "Failed to save {name}",
     "saveFailed": "Failed to save expenditure",
     "saveIscFailed": "Failed to save indirect support costs",
+    "amountMax": "Max. {amount} USD",
     "summary": {
       "budgetRemaining": "Non-ISC Budget (Remaining)",
       "iscRemaining": "ISC Budget (Remaining)",
@@ -2489,6 +2490,9 @@
       "confirm": "OK"
     },
     "submitNotAllowed": "Only the partner can submit the project document.",
+    "submitUnderReview": "This document is being reviewed and can't be submitted.",
+    "submitApproved": "This document has been approved and can't be submitted.",
+    "submitIncomplete": "Complete all sections before submitting this document.",
     "errors": {
       "loadDocuments": "Failed to load project documents",
       "loadRisks": "Failed to load risks",
@@ -2596,6 +2600,12 @@
     "selectDocument": "Select {article} above to view it.",
     "submitBlockedByLock": "Another session has this {noun} open, so it can't be submitted from here.",
     "submitPartnerOnly": "Only the partner can submit the {noun}.",
+    "submitUnderReview": "This report is being reviewed and can't be submitted.",
+    "submitClosed": "This report has been approved and can't be submitted.",
+    "submitUnderReviewUpdate": "This Project Update is being reviewed and can't be submitted.",
+    "submitClosedUpdate": "This Project Update has been approved and can't be submitted.",
+    "submitIncomplete": "Complete all sections before submitting this report.",
+    "submitIncompleteUpdate": "Complete all sections before submitting this Project Update.",
     "delete": "Delete",
     "noWorkplanActivities": "No work plan activities yet."
   },

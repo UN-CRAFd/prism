@@ -1029,18 +1029,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
 
   const submitOpen = isPartnerEditable(selectedDoc?.status);
 
-  // Review & Submit only exists while the document is open (Open / Partner
-  // Review). Just after submitting, the page stays put to show the submitted
-  // note; landing on it for a locked document goes to General instead.
-  const justSubmittedRef = useRef(false);
-  const navSections = sections.filter((s) => s.value !== "review" || submitOpen || (justSubmittedRef.current && selectedSection === "review"));
-  useEffect(() => {
-    if (selectedSection !== "review") { justSubmittedRef.current = false; return; }
-    if (selectedDoc && !submitOpen && !justSubmittedRef.current) {
-      router.replace(`${routeBase}/${toSlug(selectedDoc)}/general`);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSection, selectedDoc?.id, submitOpen]);
+  // Review & Submit is available in every status; Submit itself is only enabled
+  // while the document is open (Open / Partner Review).
+  const navSections = sections;
   useEffect(() => {
     if (selectedSection !== "review" || completionProjectId == null || !submitOpen) { setServerIssues([]); return; }
     let cancelled = false;
@@ -1139,7 +1130,6 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       if (!res.ok) {
         setSubmitError(data.error ?? labels.prodocEditor.errors.submit);
       } else {
-        justSubmittedRef.current = true;
         setDocs((prev) =>
           prev.map((d) => (d.id === selectedDoc.id ? { ...d, status: "Under Review" } : d))
         );
@@ -1912,34 +1902,6 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
               </div>
             )}
 
-            {visitedRef.current.has("review") && (
-              <div hidden={selectedSection !== "review"}>
-                {selectedDoc ? (
-                  <ReviewSubmitPage
-                    incomplete={incompleteForReview}
-                    issues={serverIssues}
-                    checking={sectionComplete === null || checkingSubmit}
-                    onGoTo={handleSectionChange}
-                    agreed={agreed}
-                    onAgreedChange={handleAgreedChange}
-                    agreementEditable={submitOpen && !readOnly}
-                    onPrint={() => window.open(`/prodoc-print/${selectedProdocId}?auto=1`, "_blank")}
-                    nextSteps={labels.reviewPage.nextStepsProdoc}
-                    submit={{
-                      open: submitOpen,
-                      allowed: isPartner,
-                      notAllowedNote: labels.prodocEditor.submitNotAllowed,
-                      loading: submitLoading,
-                      error: submitError,
-                      onSubmit: handleSubmit,
-                    }}
-                    // Same page for admins (a mirror of the partner's view); only
-                    // the feedback form can't be filled in by them.
-                    feedback={{ reportId: selectedDoc.id, documentLabel: `${labels.partnerProject.projectDocument} – ${selectedDoc.project_title}`, readOnly: !isPartner }}
-                  />
-                ) : null}
-              </div>
-            )}
 
             {visitedRef.current.has("documents") && (
               <div hidden={selectedSection !== "documents"}>
@@ -1970,6 +1932,41 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         </div>
         </fieldset>
         </ReadOnlyProvider>
+        {/* Review & Submit sits outside the read-only fieldset (like the report
+            editor's) so Submit stays hoverable and clickable on a locked document
+            and can say why it can't be submitted; the agreement and Submit carry
+            their own guards. */}
+        {selectedProdocId && visitedRef.current.has("review") && (
+          <div hidden={selectedSection !== "review"}>
+            {selectedDoc ? (
+              <ReviewSubmitPage
+                incomplete={incompleteForReview}
+                issues={serverIssues}
+                checking={sectionComplete === null || checkingSubmit}
+                onGoTo={handleSectionChange}
+                agreed={agreed}
+                onAgreedChange={handleAgreedChange}
+                agreementEditable={submitOpen && !readOnly}
+                onPrint={() => window.open(`/prodoc-print/${selectedProdocId}?auto=1`, "_blank")}
+                nextSteps={labels.reviewPage.nextStepsProdoc}
+                submit={{
+                  open: submitOpen,
+                  allowed: isPartner && submitOpen,
+                  incompleteNote: labels.prodocEditor.submitIncomplete,
+                  notAllowedNote: isPartner && !submitOpen
+                    ? selectedDoc.status === "Approved" ? labels.prodocEditor.submitApproved : labels.prodocEditor.submitUnderReview
+                    : labels.prodocEditor.submitNotAllowed,
+                  loading: submitLoading,
+                  error: submitError,
+                  onSubmit: handleSubmit,
+                }}
+                // Same page for admins (a mirror of the partner's view); only
+                // the feedback form can't be filled in by them.
+                feedback={{ reportId: selectedDoc.id, documentLabel: `${labels.partnerProject.projectDocument} – ${selectedDoc.project_title}`, readOnly: !isPartner }}
+              />
+            ) : null}
+          </div>
+        )}
       </div>
       {selectedProdocId && (
         <SectionNavBar

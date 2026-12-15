@@ -56,6 +56,8 @@ export interface ReviewSubmitPageProps {
      *  and `notAllowedNote` only when they click it. */
     allowed: boolean;
     notAllowedNote?: string;
+    /** Shown to a partner who clicks / hovers Submit while sections are incomplete. */
+    incompleteNote?: string;
     loading: boolean;
     error: string | null;
     onSubmit: () => void;
@@ -89,9 +91,8 @@ function Card({ icon: Icon, title, action, children, className }: {
   );
 }
 
-// "Action needed before submitting" buttons: light red, so what still blocks
-// submission stands out from the page's yellow brand accents.
-const ACTION_BUTTON = "h-7 px-2.5 text-xs border-red-300 bg-red-50 text-red-800 hover:bg-red-100 hover:text-red-900 hover:border-red-400";
+// "Action needed before submitting" buttons: grey (colour test).
+const ACTION_BUTTON = "h-7 px-2.5 text-xs border-[#CFCFCF] bg-[#E7E7E7] text-[#3E3E3E] hover:bg-[#DADADA] hover:text-[#2A2A2A] hover:border-[#B5B5B5]";
 
 // The checklist is split into two rows, Qualitative and Quantitative, matching
 // the report sidebar's groups (lib/report-sections.ts). The project document has
@@ -126,7 +127,7 @@ function ChecklistEntry({ item, onGoTo }: { item: ChecklistItem; onGoTo: (sectio
       {notes.length > 0 && (
         <>
           <span aria-hidden className="text-crafd-grey-400">|</span>
-          <span className="text-xs font-medium text-red-700 tabular-nums">{notes.join(" · ")}</span>
+          <span className="text-xs font-medium text-red-600 tabular-nums">{notes.join(" · ")}</span>
         </>
       )}
     </span>
@@ -166,8 +167,13 @@ export function ReviewSubmitPage({
     items: items.filter((i) => groupOf(i.value) === g),
   }));
 
+  // Partner with incomplete sections: Submit looks disabled but stays clickable
+  // so the click can say why. A locked status (allowed = false) wins.
+  const incompleteBlocked = submit.allowed && incomplete.length > 0;
+  const blockNote = !submit.allowed ? submit.notAllowedNote : incompleteBlocked ? submit.incompleteNote : undefined;
+
   function handleSubmitClick() {
-    if (!submit.allowed) { setShowNotAllowed(true); return; }
+    if (!submit.allowed || incompleteBlocked) { setShowNotAllowed(true); return; }
     submit.onSubmit();
   }
 
@@ -247,30 +253,25 @@ export function ReviewSubmitPage({
             <ol className="list-decimal pl-5 space-y-1 text-xs text-muted-foreground leading-relaxed">
               {nextSteps.map((step, i) => <li key={i}>{step}</li>)}
             </ol>
-            {submit.open ? (
-              <div className="space-y-1.5 border-t pt-3">
-                <Button
-                  onClick={handleSubmitClick}
-                  // Partners: disabled until ready. Non-partners: greyed out but
-                  // clickable, so the click can explain why they can't submit.
-                  disabled={submit.allowed && (!ready || submit.loading)}
-                  aria-disabled={!submit.allowed || undefined}
-                  className={cn("w-full", !submit.allowed && "opacity-50")}
-                >
-                  {submit.loading ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Send className="size-4 mr-1.5" />}
-                  {t.submitButton}
-                </Button>
-                {(submit.error || (showNotAllowed && submit.notAllowedNote)) && (
-                  <p className="text-xs text-crafd-grey-800 leading-snug">
-                    {submit.error ?? submit.notAllowedNote}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="flex items-start gap-2 border-t pt-3 text-xs text-muted-foreground leading-relaxed">
-                <CheckCircle2 className="size-4 shrink-0 mt-0.5 text-green-700" />{t.submittedNote}
-              </p>
-            )}
+            <div className="space-y-1.5 border-t pt-3">
+              <Button
+                onClick={handleSubmitClick}
+                // Partners: disabled until ready. Non-partners: greyed out but
+                // clickable, so the click can explain why they can't submit.
+                disabled={submit.allowed && !incompleteBlocked && (!ready || submit.loading)}
+                aria-disabled={!submit.allowed || incompleteBlocked || undefined}
+                title={!submit.open || incompleteBlocked ? blockNote : undefined}
+                className={cn("w-full", (!submit.allowed || incompleteBlocked) && "opacity-50")}
+              >
+                {submit.loading ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Send className="size-4 mr-1.5" />}
+                {t.submitButton}
+              </Button>
+              {(submit.error || (showNotAllowed && blockNote)) && (
+                <p className="text-xs text-crafd-grey-800 leading-snug">
+                  {submit.error ?? blockNote}
+                </p>
+              )}
+            </div>
           </Card>
 
           {/* Print and Feedback: plain buttons side by side. Feedback opens the

@@ -17,7 +17,12 @@ import { SCALE_COLORS, FALLBACK_COLORS, likelihoodLabel, impactLabel, computeRis
 import type { Risk, RiskState, RiskStatus } from "@/components/report-editor/types";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Tag } from "@/components/ui/tag";
+import { STATUS_COLORS } from "@/lib/indicators";
 import { WordCounter } from "@/components/ui/word-counter";
+
+// Final report "During the project, this risk…" answers, coloured like the Indicators status
+// "Not achieved" (occurred, red) / "Achieved" (did not occur, green).
+const OCCURRED_COLORS = { happened: STATUS_COLORS.not_achieved, unchanged: STATUS_COLORS.achieved } as const;
 
 function RiskLevelBadge({ likelihood, impact }: { likelihood: number | null; impact: number | null }) {
   const key = computeRiskLevelKey(likelihood, impact);
@@ -430,13 +435,13 @@ export function RiskSection({
                         >
                           <SelectTrigger className="w-full h-8 px-2 gap-1.5">
                             {state.risk_status === "happened" || state.risk_status === "unchanged"
-                              ? <span className="text-sm truncate">{state.risk_status === "happened" ? labels.risk.occurredYes : labels.risk.occurredNo}</span>
+                              ? <Badge colors={OCCURRED_COLORS[state.risk_status]}>{state.risk_status === "happened" ? labels.risk.occurredYes : labels.risk.occurredNo}</Badge>
                               : <span className="text-muted-foreground text-sm px-1">{labels.risk.occurredPlaceholder}</span>}
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
-                            <SelectItem value="happened">{labels.risk.occurredYes}</SelectItem>
-                            <SelectItem value="unchanged">{labels.risk.occurredNo}</SelectItem>
+                            <SelectItem value="unchanged"><Badge colors={OCCURRED_COLORS.unchanged}>{labels.risk.occurredNo}</Badge></SelectItem>
+                            <SelectItem value="happened"><Badge colors={OCCURRED_COLORS.happened}>{labels.risk.occurredYes}</Badge></SelectItem>
                           </SelectContent>
                         </Select>
                       ) : (

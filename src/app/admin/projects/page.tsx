@@ -382,8 +382,6 @@ export default function ProjectsPage() {
   }
 
   // Sentinel for the "Automatic" item at the top of the Project Status dropdown.
-  const AUTO_STATUS = "__auto__";
-
   // Re-read the project list quietly (the GET also refreshes the automatic statuses).
   async function refreshProjects() {
     const res = await fetch("/api/projects");
@@ -392,19 +390,6 @@ export default function ProjectsPage() {
 
   async function handleStatusChange(id: number, newStatus: ProjectStatus) {
     const prev = projects;
-    if (newStatus === AUTO_STATUS) {
-      // Hand the status back to the automatic rules; the server recomputes it and
-      // returns the fresh row.
-      const res = await fetch(`/api/projects/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status_manual: false }),
-      });
-      if (!res.ok) return;
-      const row: Partial<Project> = await res.json();
-      setProjects((ps) => ps.map((p) => (p.id === id ? { ...p, ...row } : p)));
-      return;
-    }
     // A hand-picked status is saved as manual. Optimistic; roll back on failure.
     setProjects((ps) => ps.map((p) => (p.id === id ? { ...p, status: newStatus, status_manual: true } : p)));
     const res = await fetch(`/api/projects/${id}`, {
@@ -734,13 +719,11 @@ export default function ProjectsPage() {
                           </span>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={AUTO_STATUS}>{pp.statusAutomatic}</SelectItem>
                           {optionValues("projectStatus").map((s) => (
                             <SelectItem key={s} value={s}>{s}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      {p.status_manual && <span className="shrink-0 text-[11px] text-muted-foreground">{pp.statusManual}</span>}
                     </div>
                   </TableCell>
                   <TableCell className="text-xs font-mono">

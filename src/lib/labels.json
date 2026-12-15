@@ -1544,8 +1544,6 @@
     "emptyNoPartners": "Add a partner first, then create projects.",
     "empty": "No projects yet.",
     "noMatches": "No projects match the current filters.",
-    "statusAutomatic": "Automatic",
-    "statusManual": "Manual",
     "openOnGateway": "Open on MPTF Office Gateway",
     "extensionsOne": "{n} no-cost extension",
     "extensionsOther": "{n} no-cost extensions",

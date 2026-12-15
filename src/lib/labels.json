@@ -1791,24 +1791,6 @@
       "update": "Project Update",
       "partner": "Partner"
     },
-    "dayOne": "{count} day",
-    "dayOther": "{count} days",
-    "changeOne": "{count} change",
-    "changeOther": "{count} changes",
-    "flags": {
-      "late": "Submitted {days} late",
-      "onBehalf": "On partner’s behalf",
-      "noNote": "No note"
-    },
-    "timing": {
-      "sameDayAsCreation": "Same day as creation",
-      "afterCreation": "{days} after creation",
-      "sameDayAsPrevious": "Same day as previous status",
-      "inPreviousStatus": "{days} in previous status",
-      "onDueDate": "Submitted on the due date",
-      "earlyVsDue": "{days} early vs due date",
-      "lateVsDue": "{days} late vs due date"
-    },
     "csv": {
       "when": "When",
       "project": "Project",
@@ -1817,11 +1799,11 @@
       "from": "From",
       "to": "To",
       "changedBy": "Changed by",
+      "email": "Email",
       "role": "Role",
       "reason": "Reason",
       "daysInPreviousStatus": "Days in previous status",
       "daysVsDueDate": "Days vs due date (negative = early)",
-      "flags": "Flags",
       "roleAdmin": "CRAF'd",
       "rolePartner": "Partner"
     },
@@ -1831,9 +1813,6 @@
     "loadFailed": "Failed to load version log",
     "unknownError": "Unknown error",
     "deleted": "(deleted)",
-    "viewAll": "All changes",
-    "viewByProject": "By project",
-    "flaggedOnly": "Flagged only",
     "showProjectStatus": "Show project status changes",
     "downloadCsv": "Download CSV",
     "filters": {
@@ -1855,23 +1834,19 @@
     "resultNoun": "change",
     "emptyNone": "No status transitions recorded yet.",
     "emptyFiltered": "No changes match these filters.",
-    "mptfo": "MPTFO {number}",
-    "projectSummary": "{changes} · last {date}",
-    "by": "by {name}",
     "columns": {
       "when": "When",
       "projectDocument": "Project & document",
-      "change": "Change",
-      "by": "By",
+      "statusFrom": "Status from",
+      "statusTo": "Status to",
+      "comment": "Comment",
+      "changedBy": "Changed by",
       "days": "Days",
-      "daysInfo": "Days in the previous status",
-      "flags": "Flags"
+      "daysInfo": "Days in the previous status"
     },
     "partnerRow": "Partner",
     "nounChange": "change",
-    "nounChanges": "changes",
-    "nounProject": "project",
-    "nounProjects": "projects"
+    "nounChanges": "changes"
   },
   "adminPagesProjectUpdates": {
     "updateBadge": "Update",

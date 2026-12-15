@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import { hasUpdateIndex } from "@/lib/report-conflict";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { documentTitle } from "@/lib/project-updates";
-import { hasSnapshotCols } from "@/lib/version-log";
+import { hasSnapshotCols, hasActorEmailCol } from "@/lib/version-log";
 
 // GET /api/version-log — admin-only list of every status-transition entry, enriched for the
 // Version Log page. Entries are written by src/lib/version-log.ts and the table is append-only
@@ -26,7 +26,7 @@ import { hasSnapshotCols } from "@/lib/version-log";
 //   days_vs_due                on a submission (→ Under Review) of a report / update with a due
 //                              date (reports.report_submission_date): negative = early, positive = late
 //   by_label                   partner rows → the organisation; admin rows → actor_name
-//   flag_no_note / flag_on_behalf / flag_late computed from the above.
+//   actor_email                admin rows picked in the status-change dialog (null on older rows)
 // No row cap: the page loads everything and paginates in the browser.
 export async function GET() {
   const gate = await requireAdmin();
@@ -37,6 +37,7 @@ export async function GET() {
     const withUpdateIndex = await hasUpdateIndex();
     const withModules = await hasUpdateModuleColumns();
     const withSnapshot = await hasSnapshotCols(); // project_title / partner_name on the log rows
+    const withEmail = await hasActorEmailCol(); // actor_email (db/add-version-log-actor-email.sql)
 
     const rows = await query<Record<string, unknown>>(
       `WITH log AS (
@@ -46,7 +47,7 @@ export async function GET() {
        )
        SELECT
          l.id, l.entity_type, l.entity_id, l.entity_label, l.project_id,
-         l.from_status, l.to_status, l.actor_role, l.actor_org, l.actor_name, l.reason, l.created_at,
+         l.from_status, l.to_status, l.actor_role, l.actor_org, l.actor_name, ${withEmail ? "l.actor_email" : "NULL::text"} AS actor_email, l.reason, l.created_at,
          p.id          AS live_project_id,
          p.project_title,
          p.short_name  AS project_short_name,
@@ -133,7 +134,6 @@ export async function GET() {
           ? ((r.actor_org as string | null) ?? partnerName ?? "Partner")
           : ((r.actor_name as string | null)?.trim() || "CRAF’d Secretariat");
 
-      const isSubmission = r.to_status === "Under Review" && entityType !== "project";
       const daysVsDue = r.days_vs_due as number | null;
       return {
         id: r.id,
@@ -155,18 +155,12 @@ export async function GET() {
         to_status: r.to_status,
         actor_role: role,
         by_label: byLabel,
+        actor_email: (r.actor_email as string | null) ?? null,
         reason: r.reason,
         created_at: r.created_at,
         days_in_previous_status: r.days_in_previous_status ?? null,
         first_entry: r.first_entry,
         days_vs_due: daysVsDue,
-        // Admin status moves should carry a note (partner rows never do).
-        flag_no_note: role === "admin" && !isDeletion && !((r.reason as string | null) ?? "").trim() && entityType !== "project",
-        // Only when CRAF'd submits for the partner: an admin move from a partner-editable
-        // status (Open / Partner Review) into CRAF'd review.
-        flag_on_behalf:
-          role === "admin" && isSubmission && (r.from_status === "Open" || r.from_status === "Partner Review"),
-        flag_late: daysVsDue != null && daysVsDue > 0 && isSubmission ? daysVsDue : null,
       };
     });
 

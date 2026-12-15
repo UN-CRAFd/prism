@@ -43,7 +43,7 @@ export async function hasSnapshotCols(client?: PoolClient): Promise<boolean> {
 // Schema-drift guard for actor_email (db/add-version-log-actor-email.sql). Same approach as above:
 // only a positive answer is cached, so the column is used without a restart once it exists.
 let hasActorEmailCache = false;
-async function hasActorEmailCol(client?: PoolClient): Promise<boolean> {
+export async function hasActorEmailCol(client?: PoolClient): Promise<boolean> {
   if (hasActorEmailCache) return true;
   try {
     const sql = `SELECT COUNT(*)::int AS n

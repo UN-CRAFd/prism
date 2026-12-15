@@ -188,6 +188,7 @@ export async function PUT(
           actor_role: session.role,
           actor_org: session.org ?? null,
           actor_name: (body.actor_name as string | undefined) ?? null,
+          actor_email: typeof body.actor_email === "string" ? body.actor_email.trim().slice(0, 254) || null : null,
           reason: (body.reason as string | undefined) ?? null,
         },
         client

@@ -40,6 +40,25 @@ export async function hasSnapshotCols(client?: PoolClient): Promise<boolean> {
   return hasSnapshotColsCache;
 }
 
+// Schema-drift guard for actor_email (db/add-version-log-actor-email.sql). Same approach as above:
+// only a positive answer is cached, so the column is used without a restart once it exists.
+let hasActorEmailCache = false;
+async function hasActorEmailCol(client?: PoolClient): Promise<boolean> {
+  if (hasActorEmailCache) return true;
+  try {
+    const sql = `SELECT COUNT(*)::int AS n
+                   FROM information_schema.columns
+                  WHERE table_schema = 'reporting_platform'
+                    AND table_name   = 'version_log'
+                    AND column_name  = 'actor_email'`;
+    const rows = client ? (await client.query<{ n: number }>(sql)).rows : await query<{ n: number }>(sql);
+    hasActorEmailCache = rows[0]?.n === 1;
+  } catch {
+    hasActorEmailCache = false;
+  }
+  return hasActorEmailCache;
+}
+
 export interface VersionLogEntry {
   entity_type: "report" | "prodoc" | "project" | "partner" | "update";
   entity_id: number;
@@ -51,6 +70,8 @@ export interface VersionLogEntry {
   actor_role: "admin" | "partner";
   actor_org?: string | null;
   actor_name?: string | null;
+  /** Email of the admin picked in the status-change dialog; stored once the column exists. */
+  actor_email?: string | null;
   reason?: string | null;
 }
 
@@ -68,6 +89,7 @@ export async function logStatusChange(
     actor_role,
     actor_org,
     actor_name,
+    actor_email,
     reason,
   } = entry;
 
@@ -79,12 +101,15 @@ export async function logStatusChange(
   } catch {
     withSnapshot = false;
   }
+  const withEmail = await hasActorEmailCol(client);
+  const emailCol = withEmail ? ", actor_email" : "";
+  const emailVal = withEmail ? ", $11" : "";
   const sql = withSnapshot
     ? `
     INSERT INTO reporting_platform.version_log
       (entity_type, entity_id, entity_label, project_id,
        from_status, to_status, actor_role, actor_org, actor_name,
-       reason, snapshot, project_title, partner_name)
+       reason, snapshot, project_title, partner_name${emailCol})
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL,
       (SELECT p.project_title FROM reporting_platform.projects p WHERE p.id = $4),
       CASE WHEN $1::text = 'partner'
@@ -94,14 +119,14 @@ export async function logStatusChange(
                 FROM reporting_platform.projects p
                 JOIN reporting_platform.partners pt ON pt.id = p.partner_id
                WHERE p.id = $4)
-      END)
+      END${emailVal})
   `
     : `
     INSERT INTO reporting_platform.version_log
       (entity_type, entity_id, entity_label, project_id,
        from_status, to_status, actor_role, actor_org, actor_name,
-       reason, snapshot)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)
+       reason, snapshot${emailCol})
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL${emailVal})
   `;
 
   const params = [
@@ -115,6 +140,7 @@ export async function logStatusChange(
     actor_org ?? null,
     actor_name ?? null,
     reason ?? null,
+    ...(withEmail ? [actor_email ?? null] : []),
   ];
 
   if (client) {

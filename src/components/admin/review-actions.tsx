@@ -41,7 +41,7 @@ export function ReviewActions({
   const listPath = isProdoc ? "/admin/projects" : "/admin/reports";
   const printPath = `/${isProdoc ? "prodoc" : "report"}-print/${docId}?auto=1`;
 
-  async function confirm({ actorName, reason }: StatusChangeValues) {
+  async function confirm({ actorName, actorEmail, reason }: StatusChangeValues) {
     const action = pending;
     if (!action) return;
     setPending(null);
@@ -55,6 +55,7 @@ export function ReviewActions({
         body: JSON.stringify({
           status: action === "approve" ? approvedStatus : STATUS_PARTNER_REVIEW,
           actor_name: actorName || null,
+          actor_email: actorEmail || null,
           reason: reason || null,
         }),
       });
@@ -109,6 +110,7 @@ export function ReviewActions({
         toStatus={statusLabel(toStatus)}
         onCancel={() => setPending(null)}
         onConfirm={confirm}
+        people
       />
     </>
   );

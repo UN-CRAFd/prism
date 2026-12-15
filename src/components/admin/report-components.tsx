@@ -188,7 +188,7 @@ export function ReportStatusSelect({
   useEffect(() => { setStatus(report.status); }, [report.status]);
   const [pendingStatus, setPendingStatus] = useState<ReportRow["status"] | null>(null);
 
-  async function applyStatusChange({ actorName, reason }: { actorName: string; reason: string }) {
+  async function applyStatusChange({ actorName, actorEmail, reason }: { actorName: string; actorEmail?: string; reason: string }) {
     const newStatus = pendingStatus;
     if (!newStatus) return;
     setPendingStatus(null);
@@ -200,6 +200,7 @@ export function ReportStatusSelect({
       body: JSON.stringify({
         status: newStatus,
         actor_name: actorName || null,
+        actor_email: actorEmail || null,
         reason: reason || null,
       }),
     });
@@ -229,6 +230,7 @@ export function ReportStatusSelect({
         toStatus={reportStatusLabel(pendingStatus)}
         onCancel={() => setPendingStatus(null)}
         onConfirm={applyStatusChange}
+        people
       />
     </>
   );
@@ -398,7 +400,7 @@ export function ReportCard({
     setPendingStatus(newStatus);
   }
 
-  async function applyStatusChange({ actorName, reason }: { actorName: string; reason: string }) {
+  async function applyStatusChange({ actorName, actorEmail, reason }: { actorName: string; actorEmail?: string; reason: string }) {
     const newStatus = pendingStatus;
     if (!newStatus) return;
     setPendingStatus(null);
@@ -410,6 +412,7 @@ export function ReportCard({
       body: JSON.stringify({
         status: newStatus,
         actor_name: actorName || null,
+        actor_email: actorEmail || null,
         reason: reason || null,
       }),
     });
@@ -522,6 +525,7 @@ export function ReportCard({
       toStatus={reportStatusLabel(pendingStatus)}
       onCancel={() => setPendingStatus(null)}
       onConfirm={applyStatusChange}
+      people
     />
     </>
   );

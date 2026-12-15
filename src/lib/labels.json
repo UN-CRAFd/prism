@@ -1280,6 +1280,14 @@
     "stillRequired": "Still required: {fields}"
   },
   "adminUiCommon": {
+    "statusDialog": {
+      "selectPerson": "Select your name",
+      "addSomeoneElse": "Add someone else",
+      "newName": "Full name",
+      "newEmail": "Email",
+      "loadFailed": "Couldn't load the list of names.",
+      "addFailed": "Couldn't save the new person. Please try again."
+    },
     "searchPlaceholder": "Search.",
     "all": "All",
     "showUpdatesWith": "Show updates with",

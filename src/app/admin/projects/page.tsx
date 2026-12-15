@@ -450,7 +450,7 @@ export default function ProjectsPage() {
     });
   }
 
-  async function applyProdocStatusChange({ actorName, reason }: { actorName: string; reason: string }) {
+  async function applyProdocStatusChange({ actorName, actorEmail, reason }: { actorName: string; actorEmail?: string; reason: string }) {
     if (!pendingStatusChange) return;
     const { projectId, prodocId, status } = pendingStatusChange;
     setPendingStatusChange(null);
@@ -461,6 +461,7 @@ export default function ProjectsPage() {
       body: JSON.stringify({
         status,
         actor_name: actorName || null,
+        actor_email: actorEmail || null,
         reason: reason || null,
       }),
     });
@@ -834,6 +835,7 @@ export default function ProjectsPage() {
       toStatus={prodocStatusLabel(pendingStatusChange?.status)}
       onCancel={() => setPendingStatusChange(null)}
       onConfirm={applyProdocStatusChange}
+      people
     />
     <StatusChangeDialog
       open={pendingArchive !== null}

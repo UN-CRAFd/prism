@@ -344,6 +344,7 @@ CREATE TABLE IF NOT EXISTS version_log (
     actor_role    TEXT         NOT NULL,
     actor_org     TEXT,
     actor_name    TEXT,
+    actor_email   TEXT,                                                      -- admin status changes: the picked person's email (db/add-version-log-actor-email.sql)
     reason        TEXT,
     snapshot      JSONB,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()

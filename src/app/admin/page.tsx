@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Building2, ClipboardList, FilePen, FolderKanban, X, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, ClipboardList, FilePen, FolderKanban, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/shared";
 import { QueueFilterMenu } from "@/components/admin/queue-filter-menu";
@@ -78,6 +78,7 @@ interface QueueRow {
   submittedAt?: string;
 }
 
+const QUEUE_CLOSED_KEY = "prism.admin.home.closedQueueGroups";
 const PILL_BASE = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold shrink-0";
 const DAY_MS = 86_400_000;
 const DUE_WINDOW_DAYS = 30;
@@ -192,6 +193,23 @@ export default function AdminHomePage() {
   }
   // Pill filter for the Action queue (component state only; reload shows the normal view).
   const [filter, setFilter] = useState<"review" | "due" | "feedback" | "comments" | "organizations" | null>(null);
+  // Queue groups the admin has folded, remembered per browser. Storage can fail (private mode,
+  // blocked): then everything simply stays open.
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(QUEUE_CLOSED_KEY);
+      const v = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(v)) setClosedGroups(v.filter((x): x is string => typeof x === "string"));
+    } catch { /* default: all open */ }
+  }, []);
+  function toggleGroup(id: string) {
+    setClosedGroups((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try { localStorage.setItem(QUEUE_CLOSED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }
 
   useEffect(() => {
     // Client-only, to avoid a hydration mismatch.
@@ -524,6 +542,26 @@ export default function AdminHomePage() {
 
   const header = "px-4 py-2 bg-crafd-grey-100/50 text-xs font-semibold uppercase tracking-wide text-crafd-grey-600";
 
+  // A collapsible queue group: chevron + title · count; clicking the header folds it. While a
+  // pill filter is active its group is forced open (the saved state is left alone).
+  function renderGroup(id: string, title: string, rows: QueueRow[]) {
+    const open = !!filter || !closedGroups.includes(id);
+    return (
+      <div key={id}>
+        <button
+          type="button"
+          onClick={() => { if (!filter) toggleGroup(id); }}
+          aria-expanded={open}
+          className={cn(header, "flex w-full items-center gap-2 text-left", filter ? "cursor-default" : "cursor-pointer hover:bg-crafd-grey-100")}
+        >
+          <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} aria-hidden />
+          {title} · {rows.length}
+        </button>
+        <div className="divide-y divide-crafd-grey-100" hidden={!open}>{rows.map(renderRow)}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-full bg-white">
       <PageHeader
@@ -628,32 +666,9 @@ export default function AdminHomePage() {
                   {filter ? labels.adminPagesHome.emptyFiltered : labels.adminPagesHome.emptyQueue}
                 </p>
               )}
-              {groups.map(
-                (g) =>
-                  g.rows.length > 0 && (
-                    <div key={g.title}>
-                      <div className={header}>{g.title}</div>
-                      <div className="divide-y divide-crafd-grey-100">{g.rows.map(renderRow)}</div>
-                    </div>
-                  )
-              )}
-              {visibleActivity.length > 0 && (
-                <div>
-                  <div className={header}>{labels.adminPagesHome.recentEdits}</div>
-                  <div className="divide-y divide-crafd-grey-100">
-                    {visibleActivity.map(renderRow)}
-                  </div>
-                </div>
-              )}
-              {extraGroups.map(
-                (g) =>
-                  g.rows.length > 0 && (
-                    <div key={g.id}>
-                      <div className={header}>{g.title}</div>
-                      <div className="divide-y divide-crafd-grey-100">{g.rows.map(renderRow)}</div>
-                    </div>
-                  )
-              )}
+              {groups.map((g) => g.rows.length > 0 && renderGroup(g.id, g.title, g.rows))}
+              {visibleActivity.length > 0 && renderGroup("activity", labels.adminPagesHome.recentEdits, visibleActivity)}
+              {extraGroups.map((g) => g.rows.length > 0 && renderGroup(g.id, g.title, g.rows))}
             </div>
           )}
         </section>

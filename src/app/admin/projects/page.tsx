@@ -24,7 +24,7 @@ import { ChevronsUpDown, X } from "lucide-react";
 import { Plus, FolderKanban, ExternalLink, Printer, Loader2, Lightbulb, CircleDot, PauseCircle, Banknote, CheckCircle2, Building2, CalendarPlus, MoreHorizontal, FileText, Globe, Pencil, Trash2 } from "lucide-react";
 import {
   Dash, Field, LoadingState, ErrorBanner, FormShell, PageHeader,
-  FilterBar, FilterSelect, SearchInput, ResultCount, ALL, SortableHead, sortBy, useTableSort,
+  FilterBar, FilterMultiSelect, SearchInput, ResultCount, SortableHead, sortBy, useTableSort,
   ArchiveFilter, ArchiveSelect, matchesArchive, type ArchiveView,
 } from "@/components/admin/shared";
 import { reportStatusStyle, type ReportStatus } from "@/lib/reports";
@@ -184,10 +184,10 @@ export default function ProjectsPage() {
   const [error, setError] = useState<string | null>(null);
   // Filter bar state.
   const [search, setSearch] = useState("");
-  const [filterPartner, setFilterPartner] = useState<string>(ALL);
-  const [filterStatus, setFilterStatus] = useState<string>(ALL);
-  const [filterProdocStatus, setFilterProdocStatus] = useState<string>(ALL);
-  const [filterScope, setFilterScope] = useState<string>(ALL);
+  const [filterPartner, setFilterPartner] = useState<string[]>([]);
+  const [filterStatus, setFilterStatus] = useState<string[]>([]);
+  const [filterProdocStatus, setFilterProdocStatus] = useState<string[]>([]);
+  const [filterScope, setFilterScope] = useState<string[]>([]);
   // Archived projects are hidden unless asked for.
   const [archiveView, setArchiveView] = useState<ArchiveView>("active");
 
@@ -202,7 +202,7 @@ export default function ProjectsPage() {
   useEffect(() => {
     const partnerParam = searchParams.get("partner");
     if (partnerParam) {
-      setFilterPartner(partnerParam);
+      setFilterPartner([partnerParam]);
     }
   }, [searchParams]);
 
@@ -474,10 +474,10 @@ export default function ProjectsPage() {
     const q = search.trim().toLowerCase();
     const matched = projects.filter(
       (p) =>
-        (filterPartner === ALL || String(p.partner_id) === filterPartner) &&
-        (filterStatus === ALL || p.status === filterStatus) &&
-        (filterProdocStatus === ALL || prodocByProject[p.id]?.status === filterProdocStatus) &&
-        (filterScope === ALL || p.geographic_scope === filterScope) &&
+        (filterPartner.length === 0 || filterPartner.includes(String(p.partner_id))) &&
+        (filterStatus.length === 0 || filterStatus.includes(p.status)) &&
+        (filterProdocStatus.length === 0 || filterProdocStatus.includes(prodocByProject[p.id]?.status ?? "")) &&
+        (filterScope.length === 0 || filterScope.includes(p.geographic_scope ?? "")) &&
         matchesArchive(p.archived, archiveView) &&
         (!q ||
           [p.project_title, p.short_name, p.partner_short_name, p.partner_long_name, p.mptfo_project_number]
@@ -514,15 +514,15 @@ export default function ProjectsPage() {
   );
 
   const filtersActive =
-    !!search.trim() || filterPartner !== ALL || filterStatus !== ALL || filterProdocStatus !== ALL || filterScope !== ALL ||
+    !!search.trim() || filterPartner.length > 0 || filterStatus.length > 0 || filterProdocStatus.length > 0 || filterScope.length > 0 ||
     archiveView !== "active";
 
   function clearFilters() {
     setSearch("");
-    setFilterPartner(ALL);
-    setFilterStatus(ALL);
-    setFilterProdocStatus(ALL);
-    setFilterScope(ALL);
+    setFilterPartner([]);
+    setFilterStatus([]);
+    setFilterProdocStatus([]);
+    setFilterScope([]);
     setArchiveView("active");
   }
 
@@ -540,7 +540,7 @@ export default function ProjectsPage() {
 
       <FilterBar>
         <SearchInput value={search} onChange={setSearch} placeholder={pp.searchPlaceholder} className="max-w-[220px]" />
-        <FilterSelect
+        <FilterMultiSelect
           icon={Building2}
           label={pp.filters.partner}
           value={filterPartner}
@@ -549,7 +549,7 @@ export default function ProjectsPage() {
           width={160}
           options={partners.map((p) => ({ value: String(p.id), label: p.short_name?.toUpperCase() || p.long_name || "—" }))}
         />
-        <FilterSelect
+        <FilterMultiSelect
           icon={CircleDot}
           label={pp.filters.projectStatus}
           value={filterStatus}
@@ -558,7 +558,7 @@ export default function ProjectsPage() {
           width={180}
           options={optionValues("projectStatus").map((s) => ({ value: s, label: s }))}
         />
-        <FilterSelect
+        <FilterMultiSelect
           icon={FileText}
           label={pp.filters.workflow}
           value={filterProdocStatus}
@@ -568,7 +568,7 @@ export default function ProjectsPage() {
           options={optionValues("prodocStatus").map((s) => ({ value: s, label: prodocStatusLabel(s) }))}
         />
         {scopes.length > 0 && (
-          <FilterSelect
+          <FilterMultiSelect
             icon={Globe}
             label={pp.filters.scope}
             value={filterScope}

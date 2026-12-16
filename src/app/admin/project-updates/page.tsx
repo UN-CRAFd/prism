@@ -23,7 +23,7 @@ import {
 import { useRouter } from "next/navigation";
 import { formatDate, projectSlug, timeAgo, shortName } from "@/lib/utils";
 import {
-  PageHeader, FilterBar, FilterSelect, FilterMultiSelect, SearchInput, ResultCount, ALL,
+  PageHeader, FilterBar, FilterMultiSelect, SearchInput, ResultCount,
   SortableHead, sortBy, useTableSort,
   ArchiveFilter, matchesArchive, type ArchiveView, type MatchMode,
 } from "@/components/admin/shared";
@@ -106,14 +106,14 @@ export default function ProjectUpdatesPage() {
   const [showForm, setShowForm] = useState(false);
 
   const [search, setSearch] = useState("");
-  const [filterProject, setFilterProject] = useState<string>(ALL);
-  const [filterPartner, setFilterPartner] = useState<string>(ALL);
+  const [filterProject, setFilterProject] = useState<string[]>([]);
+  const [filterPartner, setFilterPartner] = useState<string[]>([]);
   // Several types can be ticked; `typeMatch` decides whether an update needs
   // any of them (BR or NCE) or all of them (BR and NCE).
   const [filterTypes, setFilterTypes] = useState<string[]>([]);
   const [typeMatch, setTypeMatch] = useState<MatchMode>("any");
-  const [filterStatus, setFilterStatus] = useState<string>(ALL);
-  const [filterYear, setFilterYear] = useState<string>(ALL);
+  const [filterStatus, setFilterStatus] = useState<string[]>([]);
+  const [filterYear, setFilterYear] = useState<string[]>([]);
   // Documents of archived projects are hidden unless asked for (archiving is
   // done per project, on the Projects page).
   const [archiveView, setArchiveView] = useState<ArchiveView>("active");
@@ -123,7 +123,7 @@ export default function ProjectUpdatesPage() {
 
   useEffect(() => {
     const projectParam = searchParams.get("project");
-    if (projectParam) setFilterProject(projectParam);
+    if (projectParam) setFilterProject([projectParam]);
   }, [searchParams]);
 
   const loadData = useCallback(async () => {
@@ -184,11 +184,11 @@ export default function ProjectUpdatesPage() {
     const q = search.trim().toLowerCase();
     const matched = reports.filter(
       (r) =>
-        (filterProject === ALL || String(r.project_id) === filterProject) &&
-        (filterPartner === ALL || r.partner_short_name === filterPartner) &&
+        (filterProject.length === 0 || filterProject.includes(String(r.project_id))) &&
+        (filterPartner.length === 0 || filterPartner.includes(r.partner_short_name)) &&
         matchesTypes(r, filterTypes, typeMatch) &&
-        (filterStatus === ALL || r.status === filterStatus) &&
-        (filterYear === ALL || String(r.year) === filterYear) &&
+        (filterStatus.length === 0 || filterStatus.includes(r.status)) &&
+        (filterYear.length === 0 || filterYear.includes(String(r.year))) &&
         matchesArchive(r.archived, archiveView) &&
         (!q ||
           [r.project_title, r.project_short_name, r.partner_short_name, r.partner_long_name, String(r.year)]
@@ -216,17 +216,17 @@ export default function ProjectUpdatesPage() {
   }, [reports, completion, search, filterProject, filterPartner, filterTypes, typeMatch, filterStatus, filterYear, archiveView, sortKey, sortDir]);
 
   const filtersActive =
-    !!search.trim() || filterProject !== ALL || filterPartner !== ALL || filterTypes.length > 0 ||
-    filterStatus !== ALL || filterYear !== ALL ||
+    !!search.trim() || filterProject.length > 0 || filterPartner.length > 0 || filterTypes.length > 0 ||
+    filterStatus.length > 0 || filterYear.length > 0 ||
     archiveView !== "active";
 
   function clearFilters() {
     setSearch("");
-    setFilterProject(ALL);
-    setFilterPartner(ALL);
+    setFilterProject([]);
+    setFilterPartner([]);
     setFilterTypes([]);
-    setFilterStatus(ALL);
-    setFilterYear(ALL);
+    setFilterStatus([]);
+    setFilterYear([]);
     setArchiveView("active");
   }
 
@@ -275,7 +275,7 @@ export default function ProjectUpdatesPage() {
 
       <FilterBar>
         <SearchInput value={search} onChange={setSearch} placeholder={t.searchPlaceholder} className="max-w-[200px]" />
-        <FilterSelect
+        <FilterMultiSelect
           icon={FolderKanban}
           label={t.filterProject}
           value={filterProject}
@@ -287,7 +287,7 @@ export default function ProjectUpdatesPage() {
             label: p.partner_short_name ? `${shortName(p.partner_short_name)} · ${p.project_title}` : p.project_title,
           }))}
         />
-        <FilterSelect
+        <FilterMultiSelect
           icon={Building2}
           label={t.filterPartner}
           value={filterPartner}
@@ -307,7 +307,7 @@ export default function ProjectUpdatesPage() {
           match={typeMatch}
           onMatchChange={setTypeMatch}
         />
-        <FilterSelect
+        <FilterMultiSelect
           icon={CircleDot}
           label={t.filterWorkflow}
           value={filterStatus}
@@ -316,7 +316,7 @@ export default function ProjectUpdatesPage() {
           width={190}
           options={STATUS_ORDER.map((s) => ({ value: s, label: reportStatusLabel(s) }))}
         />
-        <FilterSelect
+        <FilterMultiSelect
           icon={CalendarDays}
           label={t.filterYear}
           value={filterYear}

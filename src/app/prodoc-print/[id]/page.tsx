@@ -326,6 +326,9 @@ export default function ProdocPrintPage() {
   // Top-level section numbers, in render order; only sections that render take a number.
   let sectionNo = 0;
   const nextNo = () => ++sectionNo;
+  // General Information is the first numbered section; its sub-headings are 1.1, 1.2, …
+  const generalNo = nextNo();
+  let generalSub = 0;
 
   // MPTFO number links to the MPTF gateway page (same link style as the lead organisation).
   const mptfoNumber = String(m.mptfo_project_number ?? "").trim();
@@ -436,7 +439,7 @@ export default function ProdocPrintPage() {
         </div>
 
         {/* ── General Information ── */}
-        <Section num={nextNo()} title={labels.sections.general}>
+        <Section num={generalNo} title={labels.sections.general}>
           <div data-block className="avoid-break">
             <MetaGrid
               items={[
@@ -450,7 +453,7 @@ export default function ProdocPrintPage() {
           </div>
           {m.description ? (
             <div style={{ marginTop: 16 }}>
-              <SubHeading>{labels.generalInfo.fields.description}</SubHeading>
+              <SubHeading>{generalNo}.{++generalSub} {labels.generalInfo.fields.description}</SubHeading>
               <div
                 className="rich-html"
                 style={{ fontSize: 12.5, color: "#374151" }}
@@ -471,7 +474,7 @@ export default function ProdocPrintPage() {
           ) : null}
             {data.contacts.length > 0 && (
               <div data-block style={{ marginTop: 18 }}>
-                <SubHeading>{labels.generalInfo.contactsHeading}</SubHeading>
+                <SubHeading>{generalNo}.{++generalSub} {labels.generalInfo.contactsHeading}</SubHeading>
                 <Table
                   head={[labels.generalInfo.contactName, labels.generalInfo.columns.organisation, labels.generalInfo.contactRole, labels.generalInfo.contactEmail, labels.generalInfo.columns.roles]}
                   widths={["20%", "20%", "18%", "24%", "18%"]}
@@ -763,22 +766,27 @@ export default function ProdocPrintPage() {
           const orgTotal = (orgId: number) => tranches.reduce((s, t) => s + cellAmt(orgId, t), 0);
           const grandTotal = orgs.reduce((s, o) => s + orgTotal(o.id), 0);
           const tl = labels.generalInfo.tranches;
+          // Share of the requested funding (not of the tranche sum); "—" without a funding amount.
+          const requested = m.grant_size_usd != null ? num(m.grant_size_usd) : 0;
+          const pct = (part: number) => (requested > 0 ? `${((part / requested) * 100).toFixed(1)}%` : "—");
 
           // One group per organisation: a header row (name + org total), then one row per tranche.
           const orgRows = (org: { id: number; name: string }) => (
             <Fragment key={org.id}>
               <tr>
-                <td colSpan={3} style={{ ...TD_STYLE, background: SOFT, fontWeight: 700 }}>{org.name}</td>
-                <td style={{ ...TD_STYLE, background: SOFT, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(orgTotal(org.id))}</td>
+                <td colSpan={3} style={{ ...TD_STYLE, background: "#f3f4f6", fontWeight: 700 }}>{org.name}</td>
+                <td style={{ ...TD_STYLE, background: "#f3f4f6", fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(orgTotal(org.id))}</td>
+                <td style={{ ...TD_STYLE, background: "#f3f4f6", fontWeight: 700, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(orgTotal(org.id))}</td>
               </tr>
               {tranches.map((t) => {
                 const c = cell(org.id, t);
                 return (
                   <tr key={t}>
-                    <td style={TD_STYLE}>{P.tranches.trancheN.replace("{n}", String(t))}</td>
-                    <td style={TD_STYLE}>{fmtDate(c?.release_date ?? null)}</td>
+                    <td style={{ ...TD_STYLE, whiteSpace: "nowrap" }}>{P.tranches.trancheN.replace("{n}", String(t))}</td>
+                    <td style={{ ...TD_STYLE, whiteSpace: "nowrap" }}>{fmtDate(c?.release_date ?? null)}</td>
                     <td style={{ ...TD_STYLE, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{c?.date_description || "—"}</td>
-                    <td style={{ ...TD_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(cellAmt(org.id, t))}</td>
+                    <td style={{ ...TD_STYLE, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(cellAmt(org.id, t))}</td>
+                    <td style={{ ...TD_STYLE, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(cellAmt(org.id, t))}</td>
                   </tr>
                 );
               })}
@@ -818,7 +826,7 @@ export default function ProdocPrintPage() {
                   </tbody>
                   {/* The last category plus Sub total, Indirect support costs and Total stay together on
                       one page, so Total is never alone and the three summary rows are never split. */}
-                  <tbody className="avoid-break">
+                  <tbody className="avoid-break" style={{ breakInside: "avoid" }}>
                     {categories.slice(-1).map((c) => (
                       <tr key={c}>
                         <Td><span style={{ fontWeight: 600 }}>{c}</span></Td>
@@ -839,30 +847,35 @@ export default function ProdocPrintPage() {
             {hasTranche && (
               <div style={{ marginTop: hasBudget ? 22 : 0 }}>
                 <SubHeading>{budgetNo}.{++sub} {P.tranches.heading}</SubHeading>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, tableLayout: "fixed" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                  {/* Auto layout: the two nowrap number columns shrink to their content (1% + nowrap),
+                      Tranche / Release date keep their share, Activities covered takes the rest. */}
                   <colgroup>
-                    <col style={{ width: "12%" }} />
-                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "11%" }} />
+                    <col style={{ width: "14%" }} />
                     <col />
-                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "1%" }} />
+                    <col style={{ width: "1%" }} />
                   </colgroup>
                   <thead>
                     <tr>
-                      <Th align="left">{tl.columns.amount}</Th>
-                      <Th align="left">{tl.columns.releaseDate}</Th>
+                      <Th align="left" nowrap>{tl.columns.amount}</Th>
+                      <Th align="left" nowrap>{tl.columns.releaseDate}</Th>
                       <Th align="left">{tl.columns.activities}</Th>
-                      <Th align="right">{P.tranches.amountUsd}</Th>
+                      <Th align="right" nowrap>{P.tranches.amountUsd}</Th>
+                      <Th align="right" nowrap>{tl.columns.percent}</Th>
                     </tr>
                   </thead>
                   {orgs.slice(0, -1).map((org) => (
-                    <tbody key={org.id} className="avoid-break">{orgRows(org)}</tbody>
+                    <tbody key={org.id} className="avoid-break" style={{ breakInside: "avoid" }}>{orgRows(org)}</tbody>
                   ))}
                   {/* Last organisation + Total stay together, so Total is never alone on a page. */}
-                  <tbody className="avoid-break">
+                  <tbody className="avoid-break" style={{ breakInside: "avoid" }}>
                     {orgs.slice(-1).map((org) => orgRows(org))}
                     <tr style={TOTAL_ROW_STYLE}>
                       <td colSpan={3} style={TOTAL_CELL_STYLE}>{tl.total}</td>
-                      <td style={{ ...TOTAL_CELL_STYLE, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(grandTotal)}</td>
+                      <td style={{ ...TOTAL_CELL_STYLE, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatUsd(grandTotal)}</td>
+                      <td style={{ ...TOTAL_CELL_STYLE, whiteSpace: "nowrap", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{pct(grandTotal)}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1066,8 +1079,8 @@ function Table({
   );
 }
 
-function Th({ children, align = "left", width }: { children: React.ReactNode; align?: "left" | "center" | "right"; width?: string }) {
-  return <th style={{ ...TH_STYLE, textAlign: align, width }}>{children}</th>;
+function Th({ children, align = "left", width, nowrap = false }: { children: React.ReactNode; align?: "left" | "center" | "right"; width?: string; nowrap?: boolean }) {
+  return <th style={{ ...TH_STYLE, textAlign: align, width, ...(nowrap ? { whiteSpace: "nowrap" } : {}) }}>{children}</th>;
 }
 
 // `plain`: short values (likelihood, impact, …) wrap between words only; other body
@@ -1076,15 +1089,15 @@ function Td({ children, align = "left", plain = false }: { children: React.React
   return <td style={{ ...TD_STYLE, textAlign: align, ...(align === "right" ? { fontVariantNumeric: "tabular-nums" } : {}), ...(plain ? { overflowWrap: "normal", padding: "6px 6px" } : {}) }}>{children}</td>;
 }
 
-// Budget summary rows. "subtotal": bold on grey. "normal": looks like a category row
-// (Indirect support costs). "total": bold, darker grey, stronger top border.
+// Budget summary rows. "subtotal": regular weight on light grey. "normal": looks like a category
+// row (Indirect support costs). "total": bold, darker grey, 2px dark top border.
 function SummaryRow({
   label, cells, total, kind,
 }: {
   label: string; cells: number[]; total: number; kind: "subtotal" | "normal" | "total";
 }) {
   const rowStyle: React.CSSProperties =
-    kind === "total" ? TOTAL_ROW_STYLE : kind === "subtotal" ? { background: "#f3f4f6", fontWeight: 700 } : {};
+    kind === "total" ? TOTAL_ROW_STYLE : kind === "subtotal" ? { background: "#f3f4f6" } : {};
   const cs = kind === "total" ? TOTAL_CELL_STYLE : TD_STYLE;
   return (
     <tr style={rowStyle}>

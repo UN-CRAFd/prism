@@ -195,6 +195,11 @@ export function TrancheScheduleEditor({
   const activeCells = trancheCells.filter((c) => participatingOrgIds.has(c.organization_id));
   const cellAmount = (c: CellForm) => (c.amount.trim() === "" ? 0 : parseAmount(c.amount) || 0);
   const trancheTotal = activeCells.reduce((sum, c) => sum + cellAmount(c), 0);
+  // Read-only share of the requested funding, one decimal (nothing stored); "—" without a funding amount.
+  const pct = (part: number) => (grantSize && grantSize > 0 ? `${((part / grantSize) * 100).toFixed(1)}%` : "—");
+  const PctNote = ({ value }: { value: number }) => (
+    <div className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums" title={g.tranches.columns.percent}>{pct(value)}</div>
+  );
   const getRowTotal = (orgId: number) =>
     activeCells.filter((c) => c.organization_id === orgId).reduce((sum, c) => sum + cellAmount(c), 0);
   const getTrancheTotal = (trancheNumber: number) =>
@@ -304,9 +309,10 @@ export function TrancheScheduleEditor({
                 const rowTotal = getRowTotal(org.id);
                 return (
                   <tr key={org.id} className="transition-colors hover:bg-muted/20">
-                    <td className="px-4 py-3 align-middle font-medium text-sm whitespace-nowrap">{org.name}</td>
+                    <td className="px-4 py-3 align-middle font-medium text-sm min-w-[200px]">{org.name}</td>
                     <td className="px-4 py-3 align-middle text-right tabular-nums text-sm text-muted-foreground whitespace-nowrap">
                       {formatAmount(rowTotal)}
+                      <PctNote value={rowTotal} />
                     </td>
                     {Array.from({ length: trancheCount }, (_, i) => {
                       const tn = i + 1;
@@ -342,6 +348,7 @@ export function TrancheScheduleEditor({
                               aria-label={`Tranche ${tn} amount for ${org.name}`}
                               disabled={readOnly}
                             />
+                            <div className="text-right"><PctNote value={amtVal} /></div>
                           </td>
                           <td className="px-4 py-3 align-middle w-44 min-w-[160px]">
                             <DateInput
@@ -374,13 +381,14 @@ export function TrancheScheduleEditor({
                 <td className="px-4 py-3 align-middle text-sm font-semibold">{g.tranches.total}</td>
                 <td className="px-4 py-3 align-middle text-right">
                   <span className="text-sm font-semibold tabular-nums">{formatAmount(trancheTotal)}</span>
+                  <PctNote value={trancheTotal} />
                 </td>
                 {Array.from({ length: trancheCount * 3 }, (_, i) => {
                   const tn = Math.floor(i / 3) + 1;
                   const isAmountCol = i % 3 === 0;
                   return (
                     <td key={i} className={cn(isAmountCol ? "border-l px-4 py-3 text-right text-sm font-semibold tabular-nums" : "")}>
-                      {isAmountCol ? formatAmount(getTrancheTotal(tn)) : null}
+                      {isAmountCol ? (<>{formatAmount(getTrancheTotal(tn))}<PctNote value={getTrancheTotal(tn)} /></>) : null}
                     </td>
                   );
                 })}

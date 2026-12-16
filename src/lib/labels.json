@@ -225,7 +225,8 @@
         "releaseDate": "Release date",
         "activities": "Activities covered",
         "organization": "Organization",
-        "amountTotal": "Amount total (USD)"
+        "amountTotal": "Amount total (USD)",
+        "percent": "% of funding"
       },
       "total": "Total",
       "grantSize": "Funding amount",

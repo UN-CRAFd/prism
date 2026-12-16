@@ -546,7 +546,8 @@
     "organizationWebsite": "Organization Website",
     "durationMonths": "Duration (months)",
     "grantSizeUsd": "Grant Size (USD)",
-    "startDate": "Start Date",
+    "startDate": "Start date (dd/mm/yyyy)",
+    "endDate": "End date (dd/mm/yyyy)",
     "reportSubmissionDate": "Report Submission Date",
     "participatingOrganizations": "Project Partners",
     "implementingPartners": "Implementing Organizations",
@@ -653,6 +654,9 @@
       "partnerOrganization": "Partner organization",
       "result": "Partner's contribution"
     },
+    "placeholders": {
+      "partnerOrganization": "Select organization name"
+    },
     "remarks": {
       "partnerOrganization": "List the organizations that contributed as an implementing, counterpart, or ecosystem partner to the project.",
       "result": "Contribution refers to what changed because of the partnership, including concrete outputs (e.g. better data, wider access, shared standards).\n\nFor example: The organization collaborated with two additional data partners on multi-sectoral needs assessments, aligning data collection approaches and improving consistency.",
@@ -693,6 +697,7 @@
     "activityPrefix": "Activity:"
   },
   "indicators": {
+    "selectStatus": "Select status",
     "statuses": {
       "on_track": "On track",
       "off_track": "Off track",
@@ -964,7 +969,7 @@
       "overSteering": "Above 20%: the budget needs steering committee approval. CRAF'd will be in contact.",
       "overCrafd": "Above 10%: CRAF'd will be in contact to review the budget.",
       "iscShare": "ISC of Total Spent",
-      "iscShareOver": "Above the allowed {pct}. CRAF'd will be in contact."
+      "iscShareOver": "The Indirect Support Costs are {percent}% – the maximum allotted is {rate}%."
     },
     "forecastsUnavailable": "Estimated expenditure cannot be saved on this database yet — the administrator needs to run",
     "columns": {
@@ -998,7 +1003,7 @@
     "warnings": {
       "categoriesOverspent": "Categories are overspent by ${amount} ({share}). CRAF'd will be in contact.",
       "iscOverspent": "Indirect support costs are overspent by ${amount}",
-      "iscOverspentShare": ": they are {share} of the approved budget, above the {rate} allowed",
+      "iscOverspentMax": "The Indirect Support Costs are {percent}% – the maximum allotted is {rate}%.",
       "iscOverspentEnd": ". CRAF'd will be in contact."
     }
   },
@@ -2567,7 +2572,8 @@
     "submitFailedRetry": "Failed to submit {noun}. Please try again.",
     "agreementSaveFailed": "Failed to save the data-use agreement. Please try again.",
     "lockCheckFailed": "The editing lock could not be checked. Please reload the page.",
-    "reportingPeriod": "Reporting period",
+    "reportingPeriodTooltip": "Reporting period: {period}. Submit a report covering this entire period. Please avoid double counting or double reporting.",
+    "reportingPeriodTooltipUpdate": "Reporting period: {period}. Submit a Project Update covering this entire period. Please avoid double counting or double reporting.",
     "print": "Print",
     "checkingLock": "Checking editor availability…",
     "startEditing": "Start editing",

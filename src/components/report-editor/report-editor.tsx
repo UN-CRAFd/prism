@@ -43,6 +43,7 @@ import {
   type IndicatorState,
 } from "@/components/report-editor/types";
 import { OverviewSection } from "@/components/report-editor/sections/overview-section";
+import { PeriodChip } from "@/components/report-editor/period-chip";
 import { SurveysSection } from "@/components/report-editor/sections/surveys-section";
 import { RiskSection } from "@/components/report-editor/sections/risk-section";
 import { IndicatorsSection } from "@/components/report-editor/sections/indicators-section";
@@ -944,16 +945,9 @@ export function ReportEditor({
                   <div className="flex items-center gap-3 min-w-0">
                     <h1 className="t-title-banner capitalize truncate min-w-0">{shownTitle}</h1>
                     {period && (
-                      // Static chip, not a control: outlined pill with no hover or
-                      // pointer so it doesn't read as clickable; the screen-reader
-                      // label and tooltip say what the dates are.
-                      <span
-                        className="inline-flex items-center h-7 px-3 rounded-full border border-white/25 bg-white/10 text-neutral-100 text-sm font-medium tabular-nums whitespace-nowrap shrink-0 cursor-default select-text"
-                        title={labels.reportUi.reportingPeriod}
-                      >
-                        <span className="sr-only">Reporting period: </span>
-                        {period}
-                      </span>
+                      // Info chip: hover / focus shows what the dates mean, a click or
+                      // tap pins the tooltip open (labels.reportUi.reportingPeriodTooltip).
+                      <PeriodChip period={period} isUpdate={dataType === "update"} />
                     )}
                   </div>
                 );

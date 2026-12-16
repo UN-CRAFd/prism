@@ -253,7 +253,7 @@ export function IndicatorsSection({
                             <SelectTrigger className="w-full h-8 px-2 gap-1.5 justify-center">
                               {state.status
                                 ? <StatusBadge value={state.status as IndicatorStatus} />
-                                : <span className="text-muted-foreground text-sm px-1">—</span>}
+                                : <span className="text-muted-foreground/60 text-sm px-1 whitespace-nowrap">{labels.indicators.selectStatus}</span>}
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>

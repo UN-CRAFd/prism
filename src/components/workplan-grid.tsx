@@ -811,7 +811,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                       timeline, greyed, then the explanation (spanning). */}
                   <tr className={cn(ACTIVITY_ROW_TOP, lastInOutput && !split && ACTIVITY_ROW_BOTTOM)}>
                     {activityCell}
-                    <td rowSpan={rowSpan} className={cn("px-2 py-2 align-middle border-l", closeSpan)}>
+                    <td rowSpan={rowSpan} className={cn("px-2 py-2 align-middle border-l", editable && "bg-crafd-yellow/10", closeSpan)}>
                       {/* Renders the dropdown even when read-only: the surrounding
                           <ReadOnlyProvider> disables it, as in every other section. */}
                       {activeUpdate ? (
@@ -836,7 +836,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                         <QuarterCell checked={prev.quarters.includes(q)} variant="baseline" />
                       </td>
                     ))}
-                    <td rowSpan={rowSpan} className={cn("px-2 py-2 border-l", closeSpan)}>
+                    <td rowSpan={rowSpan} className={cn("px-2 py-2 border-l", editable && explain && "bg-crafd-yellow/10", closeSpan)}>
                       {!explain ? null : editable ? (
                         <>
                           <Textarea

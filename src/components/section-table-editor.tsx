@@ -1162,7 +1162,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     emptyText: labels.partnerEditor.emptyPartnerships,
     noRows: { section: "partnerships", label: labels.partnerships.noRows, confirmedLabel: labels.partnerships.noRowsConfirmed },
     fields: [
-      { key: "partner_organization", header: labels.partnerships.columns.partnerOrganization, remark: labels.partnerships.remarks.partnerOrganization, type: "searchable", optionKey: "implementingOrganizations", placeholder: labels.common.placeholders.organizationName, headClass: "w-[28%]", required: true },
+      { key: "partner_organization", header: labels.partnerships.columns.partnerOrganization, remark: labels.partnerships.remarks.partnerOrganization, type: "searchable", optionKey: "implementingOrganizations", placeholder: labels.partnerships.placeholders.partnerOrganization, headClass: "w-[28%]", required: true },
       { key: "result", header: labels.partnerships.columns.result, remark: labels.partnerships.remarks.result, type: "textarea", placeholder: labels.placeholders.partnershipResult, limitKey: "partnerships.result", required: true },
       { key: "links", header: labels.common.columns.links, remark: labels.partnerships.remarks.links, type: "links", placeholder: labels.common.placeholders.url, headClass: "w-64" },
     ],

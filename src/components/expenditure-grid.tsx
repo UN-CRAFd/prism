@@ -706,8 +706,8 @@ export function ExpenditurePartnerEditor({
   const iscShare = sumApprovedTotal > 0 ? (iscCounted / sumApprovedTotal) * 100 : null;
   const iscShareAllowed = indirectRate * 100;
   const pct = (v: number) => `${v.toFixed(1)}%`;
-  // A rate as people say it: "8%", or "8.3%" when it isn't whole.
-  const ratePct = (v: number) => `${Number(v.toFixed(1))}%`;
+  // A rate as people say it: "8", or "8.3" when it isn't whole (the label adds the "%").
+  const rateNumber = (v: number) => String(Number(v.toFixed(1)));
 
   // Columns each year spans: the report's three (approved / spent / difference)
   // or the approved budget alone, plus a planned-budget column where the year
@@ -895,7 +895,7 @@ export function ExpenditurePartnerEditor({
             tone={iscShare === null ? "neutral" : iscShare - iscShareAllowed > 0.05 ? "bad" : "good"}
             note={
               iscShare !== null && iscShare - iscShareAllowed > 0.05
-                ? labels.expenditure.summary.iscShareOver.replace("{pct}", pct(iscShareAllowed))
+                ? labels.expenditure.summary.iscShareOver.replace("{percent}", iscShare.toFixed(1)).replace("{rate}", rateNumber(iscShareAllowed))
                 : undefined
             }
           />
@@ -1196,9 +1196,9 @@ export function ExpenditurePartnerEditor({
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-red-600" aria-hidden />
               {/* The ISC as a share of the approved budget (same basis as iscLeft), against the rate allowed. */}
               <span>
-                {labels.expenditure.warnings.iscOverspent.replace("{amount}", formatAmount(-iscLeft))}
-                {iscShare !== null && labels.expenditure.warnings.iscOverspentShare.replace("{share}", pct(iscShare)).replace("{rate}", ratePct(indirectRate * 100))}
-                {labels.expenditure.warnings.iscOverspentEnd}
+                {iscShare !== null
+                  ? labels.expenditure.warnings.iscOverspentMax.replace("{percent}", iscShare.toFixed(1)).replace("{rate}", rateNumber(indirectRate * 100))
+                  : <>{labels.expenditure.warnings.iscOverspent.replace("{amount}", formatAmount(-iscLeft))}{labels.expenditure.warnings.iscOverspentEnd}</>}
               </span>
             </p>
           )}

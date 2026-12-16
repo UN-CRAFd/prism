@@ -13,6 +13,16 @@ function Label({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground mb-1.5">{children}</p>;
 }
 
+// The project's end: start date + duration in months (the same rule as the partner
+// timeline and the reporting-period chip). Null when either is missing.
+function projectEndDate(start: string | null, rawMonths: string | number | null): string | null {
+  const months = Number(rawMonths);
+  if (!start || !Number.isFinite(months) || months <= 0) return null;
+  const [y, m, d] = start.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return formatDate(new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10));
+}
+
 // Read-only overview field: label + value (admin-owned project data shown to partners).
 function ReadField({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -104,6 +114,7 @@ export function OverviewSection({
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <ReadField label={labels.overviewFields.grantSizeUsd} value={overview.grant_size_usd != null ? formatUsd(overview.grant_size_usd) : null} />
           <ReadField label={labels.overviewFields.startDate} value={overview.project_start_date ? formatDate(overview.project_start_date) : null} />
+          <ReadField label={labels.overviewFields.endDate} value={projectEndDate(overview.project_start_date, overview.project_duration_months)} />
           <ReadField label={labels.overviewFields.durationMonths} value={overview.project_duration_months ? labels.overviewFields.durationValue.replace("{months}", String(overview.project_duration_months)) : null} />
         </div>
 

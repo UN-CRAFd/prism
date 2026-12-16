@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Tag } from "@/components/ui/tag";
 import { STATUS_COLORS } from "@/lib/indicators";
 import { WordCounter } from "@/components/ui/word-counter";
+import { useReadOnly } from "@/components/ui/read-only-context";
 
 // Final report "During the project, this risk…" answers, coloured like the Indicators status
 // "Not achieved" (occurred, red) / "Achieved" (did not occur, green).
@@ -118,6 +119,10 @@ export function RiskSection({
   updateRisk,
   handleRiskDelete,
 }: RiskSectionProps) {
+  // Input cells get the light-yellow input-column background (as in Work Plan, Indicators and
+  // Funding & Expenditure) only while they can be edited; computed / empty cells stay white.
+  const readOnly = useReadOnly();
+  const inputBg = (isInput: boolean) => isInput && !readOnly && "bg-crafd-yellow/10";
   const [editingRiskId, setEditingRiskId] = useState<number | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
@@ -423,7 +428,7 @@ export function RiskSection({
                     {/* Annual: "Since the last report, this risk…"; final: "During the
                         project, this risk… occurred / did not occur" (carried-over risks
                         only; a risk added in a final report occurred). */}
-                    <td className="px-3 py-3 border-t border-l">
+                    <td className={cn("px-3 py-3 border-t border-l", inputBg(!isNew))}>
                       {isNew ? (
                         isFinal
                           ? <span className="flex h-8 items-center text-sm text-muted-foreground">{labels.risk.occurredYes}</span>
@@ -463,7 +468,7 @@ export function RiskSection({
 
                     {/* Updated likelihood (empty unless editable; not on final reports) */}
                     {showLikelihood && (
-                      <td className="px-3 py-3 border-t">
+                      <td className={cn("px-3 py-3 border-t", inputBg(editLikelihood))}>
                         {editLikelihood && (
                           <ScaleSelect
                             kind="likelihood"
@@ -476,7 +481,7 @@ export function RiskSection({
                     )}
 
                     {/* Updated impact (empty unless editable) */}
-                    <td className="px-3 py-3 border-t">
+                    <td className={cn("px-3 py-3 border-t", inputBg(editImpact))}>
                       {editImpact && (
                         <ScaleSelect
                           kind="impact"
@@ -509,7 +514,7 @@ export function RiskSection({
                     )}
 
                     {/* Updated mitigation (empty unless editable) */}
-                    <td className="px-3 py-3 border-t">
+                    <td className={cn("px-3 py-3 border-t", inputBg(editMitigation))}>
                       {editMitigation && (
                         <>
                           <Textarea

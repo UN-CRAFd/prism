@@ -1907,7 +1907,7 @@
     "title": "Contacts",
     "description": "Manage people working at partner organizations",
     "addButton": "Add contact",
-    "searchPlaceholder": "Search contacts by name, organization, job title, email, or partner.",
+    "searchPlaceholder": "Search contacts by name, email, or organization.",
     "editTitle": "Edit contact",
     "newTitle": "New contact",
     "fieldPartner": "Partner",
@@ -1928,12 +1928,35 @@
     "empty": "No contacts yet.",
     "emptySearch": "No contacts match your search.",
     "colName": "Name",
+    "colFirstName": "First name",
+    "colLastName": "Last name",
     "colOrganization": "Organization",
     "colJobTitle": "Job title",
     "colEmail": "Email",
+    "colProjectRole": "Project role",
     "colProjects": "Projects",
     "contactOne": "contact",
-    "contactOther": "contacts"
+    "contactOther": "contacts",
+    "resultNoun": "contact",
+    "downloadCsv": "Download CSV",
+    "filters": {
+      "organization": "Organization",
+      "allOrganizations": "All organizations",
+      "project": "Project",
+      "allProjects": "All projects",
+      "role": "Project role",
+      "allRoles": "All roles"
+    },
+    "csv": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "organization": "Organization",
+      "jobTitle": "Job title",
+      "email": "Email",
+      "projectRole": "Project role",
+      "projects": "Projects"
+    },
+    "openProdoc": "Open the project document of {project}"
   },
   "adminPagesSettings": {
     "passwordMismatchError": "New password and confirmation do not match.",

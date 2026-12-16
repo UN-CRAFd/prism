@@ -2,11 +2,11 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -14,13 +14,13 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { Plus, Contact, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Contact, Trash2, Download, Building2, FolderKanban, UserRound } from "lucide-react";
 import {
   Dash, Field, LoadingState, ErrorBanner, FormShell, RowActions, PageHeader,
-  FilterBar, SearchInput,
+  FilterBar, SearchInput, FilterMultiSelect, ResultCount, SortableHead, sortBy, useTableSort,
 } from "@/components/admin/shared";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
-import { cn, shortName, LINK_CLASS } from "@/lib/utils";
+import { cn, shortName, projectSlug, LINK_CLASS } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { CONTACT_ROLES } from "@/lib/contact-roles";
 import { Hint } from "@/components/ui/hint";
@@ -65,6 +65,25 @@ interface PartnerContact {
 
 const ERR_INPUT = "border-destructive focus-visible:ring-destructive";
 
+// Contacts store one `name`; split it for the table: last word = last name, the rest = first name(s).
+function splitName(full: string): { first: string; last: string } {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { first: parts[0] ?? "", last: "" };
+  return { first: parts.slice(0, -1).join(" "), last: parts[parts.length - 1] };
+}
+
+const TAG_MAX = 28;
+function truncate(s: string): string {
+  return s.length > TAG_MAX ? `${s.slice(0, TAG_MAX - 1).trimEnd()}…` : s;
+}
+
+function csvCell(v: unknown): string {
+  const s = v == null ? "" : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+type SortKey = "first" | "last" | "organization" | "job" | "email";
+
 export default function ContactsPage() {
   const t = labels.adminPagesContacts;
   const [contacts, setContacts] = useState<PartnerContact[]>([]);
@@ -74,16 +93,12 @@ export default function ContactsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [addingLink, setAddingLink] = useState(false);
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
-
-  function toggleGroup(partnerId: number) {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(partnerId)) next.delete(partnerId); else next.add(partnerId);
-      return next;
-    });
-  }
+  const [filterOrg, setFilterOrg] = useState<string[]>([]);
+  const [filterProject, setFilterProject] = useState<string[]>([]);
+  const [filterRole, setFilterRole] = useState<string[]>([]);
+  const { sortKey, sortDir, toggle } = useTableSort<SortKey>("first", "asc");
+  const router = useRouter();
 
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
@@ -206,25 +221,67 @@ export default function ContactsPage() {
     .filter((p) => !editLinks.some((l) => l.project_id === p.id))
     .map((p) => ({ id: p.id, label: p.short_name || p.project_title }));
 
-  // Search across name / job_title / email / partner name.
-  const filteredContacts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return contacts;
-    return contacts.filter((c) =>
-      [c.name, c.organization, c.job_title, c.email, c.partner_short_name, c.partner_long_name]
-        .some((v) => v?.toLowerCase().includes(q))
-    );
-  }, [contacts, search]);
+  // Flat rows: the name split in two, plus the contact's project links and their distinct roles.
+  const rows = useMemo(() => contacts.map((c) => {
+    const cl = links.filter((l) => l.contact_id === c.id);
+    const roleSet = new Set(cl.flatMap((l) => l.roles?.split("|").filter(Boolean) ?? []));
+    const roles = [...CONTACT_ROLES].filter((r) => roleSet.has(r));
+    return { c, ...splitName(c.name), links: cl, roles };
+  }), [contacts, links]);
 
-  // One group per partner (contacts already arrive ordered by partner).
-  const groups: { partnerId: number; label: string; rows: PartnerContact[] }[] = [];
-  for (const c of filteredContacts) {
-    let g = groups.find((x) => x.partnerId === c.partner_id);
-    if (!g) {
-      g = { partnerId: c.partner_id, label: shortName(c.partner_short_name) || c.partner_long_name || "—", rows: [] };
-      groups.push(g);
-    }
-    g.rows.push(c);
+  const orgOptions = useMemo(
+    () => [...new Set(contacts.map((c) => c.organization?.trim()).filter((v): v is string => !!v))]
+      .sort((x, y) => x.localeCompare(y)).map((v) => ({ value: v, label: v })),
+    [contacts]
+  );
+  const projectOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const l of links) m.set(String(l.project_id), l.project_short_name || l.project_title);
+    return [...m.entries()].sort((x, y) => x[1].localeCompare(y[1])).map(([value, label]) => ({ value, label }));
+  }, [links]);
+  const roleOptions = CONTACT_ROLES.map((r) => ({ value: r, label: r }));
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (q && ![r.c.name, r.c.email, r.c.organization].some((v) => v?.toLowerCase().includes(q))) return false;
+      if (filterOrg.length && !filterOrg.includes(r.c.organization?.trim() ?? "")) return false;
+      if (filterProject.length && !r.links.some((l) => filterProject.includes(String(l.project_id)))) return false;
+      if (filterRole.length && !r.roles.some((x) => filterRole.includes(x))) return false;
+      return true;
+    });
+  }, [rows, search, filterOrg, filterProject, filterRole]);
+
+  const sorted = useMemo(() => sortBy(filtered, (r) =>
+    sortKey === "first" ? r.first
+    : sortKey === "last" ? r.last
+    : sortKey === "organization" ? r.c.organization
+    : sortKey === "job" ? r.c.job_title
+    : r.c.email, sortDir), [filtered, sortKey, sortDir]);
+
+  const filtersActive = !!search.trim() || filterOrg.length > 0 || filterProject.length > 0 || filterRole.length > 0;
+  function clearFilters() { setSearch(""); setFilterOrg([]); setFilterProject([]); setFilterRole([]); }
+
+  function openProdoc(l: ProjectLink) {
+    router.push(`/admin/prodoc-editor/${projectSlug(l.project_short_name, l.project_title)}/general`);
+  }
+
+  // Exports the rows as currently filtered and sorted. BOM so Excel / Airtable read UTF-8.
+  function downloadCsv() {
+    const C = t.csv;
+    const header = [C.firstName, C.lastName, C.organization, C.jobTitle, C.email, C.projectRole, C.projects];
+    const lines = sorted.map((r) => [
+      r.first, r.last, r.c.organization ?? "", r.c.job_title ?? "", r.c.email ?? "",
+      r.roles.join("; "),
+      r.links.map((l) => l.project_title).join("; "),
+    ].map(csvCell).join(","));
+    const blob = new Blob(["\uFEFF" + [header.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "contacts.csv";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -239,6 +296,13 @@ export default function ContactsPage() {
 
       <FilterBar>
         <SearchInput value={search} onChange={setSearch} placeholder={t.searchPlaceholder} />
+        <FilterMultiSelect icon={Building2} label={t.filters.organization} value={filterOrg} onChange={setFilterOrg} allLabel={t.filters.allOrganizations} width={170} options={orgOptions} />
+        <FilterMultiSelect icon={FolderKanban} label={t.filters.project} value={filterProject} onChange={setFilterProject} allLabel={t.filters.allProjects} width={170} options={projectOptions} />
+        <FilterMultiSelect icon={UserRound} label={t.filters.role} value={filterRole} onChange={setFilterRole} allLabel={t.filters.allRoles} width={150} options={roleOptions} />
+        <ResultCount shown={filtered.length} total={rows.length} noun={t.resultNoun} onClear={filtersActive ? clearFilters : undefined} />
+        <Button type="button" variant="add" size="sm" className="gap-1" disabled={sorted.length === 0} onClick={downloadCsv}>
+          <Download className="size-4" /> {t.downloadCsv}
+        </Button>
       </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6">
@@ -348,7 +412,7 @@ export default function ContactsPage() {
               {partners.length === 0 ? t.emptyNoPartners : t.empty}
             </p>
           </div>
-        ) : groups.length === 0 ? (
+        ) : sorted.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
             <Contact className="size-8 opacity-30" />
             <p className="text-sm">{t.emptySearch}</p>
@@ -358,67 +422,60 @@ export default function ContactsPage() {
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[16%]">{t.colName}</TableHead>
-                  <TableHead className="w-[18%]">{t.colOrganization}</TableHead>
-                  <TableHead className="w-[16%]">{t.colJobTitle}</TableHead>
-                  <TableHead className="w-[18%]">{t.colEmail}</TableHead>
-                  <TableHead className="w-[24%]">{t.colProjects}</TableHead>
-                  <TableHead className="w-[8%]" />
+                  <SortableHead<SortKey> label={t.colFirstName} column="first" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[11%]" />
+                  <SortableHead<SortKey> label={t.colLastName} column="last" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[11%]" />
+                  <SortableHead<SortKey> label={t.colOrganization} column="organization" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[14%]" />
+                  <SortableHead<SortKey> label={t.colJobTitle} column="job" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[13%]" />
+                  <SortableHead<SortKey> label={t.colEmail} column="email" sortKey={sortKey} sortDir={sortDir} onSort={toggle} className="w-[17%]" />
+                  <TableHead className="w-[12%]">{t.colProjectRole}</TableHead>
+                  <TableHead className="w-[16%]">{t.colProjects}</TableHead>
+                  <TableHead className="w-[6%]" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {groups.map((g) => {
-                  const isCollapsed = collapsed.has(g.partnerId);
-                  return (
-                    <Fragment key={g.partnerId}>
-                      <TableRow className="border-t-2 hover:bg-transparent">
-                        <TableCell colSpan={6} className="bg-muted/50 p-0">
-                          <button
-                            type="button"
-                            onClick={() => toggleGroup(g.partnerId)}
-                            className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-muted transition-colors"
-                          >
-                            {isCollapsed
-                              ? <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-                              : <ChevronDown className="size-4 text-muted-foreground shrink-0" />}
-                            <span className="text-sm font-bold">{g.label}</span>
-                            <span className="text-xs text-muted-foreground">{g.rows.length} {g.rows.length === 1 ? t.contactOne : t.contactOther}</span>
-                          </button>
-                        </TableCell>
-                      </TableRow>
-                      {!isCollapsed && g.rows.map((c) => (
-                        <TableRow key={c.id}>
-                          <TableCell className={cn(WRAP, "font-medium")}>{c.name}</TableCell>
-                          <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.organization || <Dash />}</TableCell>
-                          <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.job_title || <Dash />}</TableCell>
-                          <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>
-                            {c.email ? <a href={`mailto:${c.email}`} className={LINK_CLASS}>{c.email}</a> : <Dash />}
-                          </TableCell>
-                          <TableCell className={WRAP}>
-                            {(() => {
-                              const cl = links.filter((l) => l.contact_id === c.id);
-                              if (cl.length === 0) return <Dash />;
-                              return (
-                                <div className="flex flex-wrap gap-1">
-                                  {cl.map((l) => (
-                                    <Hint key={l.id} label={l.roles ?? undefined}>
-                                      <Badge variant="outline" className="h-auto max-w-full whitespace-normal break-words text-left text-xs font-normal">
-                                        {l.project_short_name || l.project_title}
-                                      </Badge>
-                                    </Hint>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                          </TableCell>
-                          <TableCell>
-                            <RowActions onEdit={() => startEdit(c)} onDelete={() => handleDelete(c.id)} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </Fragment>
-                  );
-                })}
+                {sorted.map(({ c, first, last, links: cl, roles }) => (
+                  <TableRow key={c.id}>
+                    <TableCell className={cn(WRAP, "font-medium")}>{first || <Dash />}</TableCell>
+                    <TableCell className={cn(WRAP, "font-medium")}>{last || <Dash />}</TableCell>
+                    <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.organization || <Dash />}</TableCell>
+                    <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.job_title || <Dash />}</TableCell>
+                    <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>
+                      {c.email ? <a href={`mailto:${c.email}`} className={LINK_CLASS}>{c.email}</a> : <Dash />}
+                    </TableCell>
+                    <TableCell className={WRAP}>
+                      {roles.length === 0 ? <Dash /> : (
+                        <div className="flex flex-wrap gap-1">
+                          {roles.map((r) => (
+                            <span key={r} className="rounded bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">{r}</span>
+                          ))}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className={WRAP}>
+                      {cl.length === 0 ? <Dash /> : (
+                        <div className="flex flex-wrap gap-1">
+                          {cl.map((l) => {
+                            const full = l.project_title;
+                            return (
+                              <Hint key={l.id} label={t.openProdoc.replace("{project}", full)}>
+                                <button
+                                  type="button"
+                                  onClick={() => openProdoc(l)}
+                                  className="rounded bg-muted px-1.5 py-0.5 text-left text-xs text-foreground hover:bg-muted/70 transition-colors"
+                                >
+                                  {l.project_short_name || truncate(full)}
+                                </button>
+                              </Hint>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <RowActions onEdit={() => startEdit(c)} onDelete={() => handleDelete(c.id)} />
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>

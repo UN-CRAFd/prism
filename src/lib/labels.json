@@ -664,6 +664,8 @@
     }
   },
   "workplanHelp": {
+    "descriptionAria": "Description",
+    "showDescriptionsToggle": "Show Work Plan descriptions to partner",
     "heading": "Definition",
     "approvedPlan": "Approved plan",
     "updatedPlan": "Updated plan",
@@ -2199,6 +2201,14 @@
     "add": "Add"
   },
   "workplanGrid": {
+    "description": {
+      "add": "Add a description",
+      "placeholder": "Write a description.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "outputAria": "Output description",
+      "activityAria": "Activity description"
+    },
     "loadFailed": "Failed to load work plan structure",
     "createFailed": "Failed to create activity",
     "saveActivityFailed": "Failed to save activity {id}",

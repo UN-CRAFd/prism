@@ -8,6 +8,7 @@ import { sectionExtensionMonths } from "@/lib/update-modules";
 import { isPartnerEditable, STATUS_APPROVED, STATUS_CLOSED } from "@/lib/report-status";
 import { hasUpdateIndex } from "@/lib/report-conflict";
 import { documentTitle } from "@/lib/project-updates";
+import { hasWorkplanDescriptionCols, hasShowDescriptionsCol } from "@/lib/workplan-descriptions";
 
 // The document a timeline comes from, as named on the work plan grid.
 interface WindowDocument {
@@ -130,6 +131,20 @@ export async function GET(req: NextRequest) {
         ? quartersBetween(quarterFromDate(end_date), quarterFromDate(extended_end))
         : 0;
 
+    // Descriptions come live from the ProDoc rows (db/add-workplan-descriptions.sql); the
+    // per-report admin switch decides whether partners get them at all — checked here, not
+    // just in the UI. Until the migration has run there are none.
+    const descriptionsAvailable = await hasWorkplanDescriptionCols();
+    let showDescriptions = true;
+    if (descriptionsAvailable && (await hasShowDescriptionsCol())) {
+      const flag = await query<{ show: boolean }>(
+        `SELECT show_workplan_descriptions AS show FROM reporting_platform.reports WHERE id = $1`,
+        [reportId]
+      );
+      showDescriptions = flag[0]?.show !== false;
+    }
+    const sendDescriptions = descriptionsAvailable && (session.role === "admin" || showDescriptions);
+
     // Project structure + baseline (admin-owned; read-only to partners).
     const activities = await query<Record<string, unknown> & { id: number }>(
       `SELECT
@@ -140,6 +155,7 @@ export async function GET(req: NextRequest) {
          a.activity_num,
          a.activity_text,
          a.implementing_agent,
+         ${sendDescriptions ? "a.objective_description, a.description," : ""}
          a.planned_quarters,
          a.sort_order
        FROM reporting_platform.workplan_activities a
@@ -255,6 +271,8 @@ export async function GET(req: NextRequest) {
       extension: { months: extensionMonths > 0 ? extensionMonths : null, quarters: extensionQuarters },
       updates: updates.map((u) => ({ ...u, document: windowDocs[u.id] ?? null })),
       baselineDocument: prodoc ? toDoc(prodoc) : null,
+      descriptionsAvailable,
+      showDescriptions,
       activeUpdateId,
       activities: activities.map((a) => ({ ...a, byUpdate: byActivity.get(a.id) ?? {} })),
     });
@@ -268,6 +286,29 @@ export async function PATCH(req: NextRequest) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  // Admin switch: show the Work Plan descriptions to the partner on this report.
+  if (typeof body.show_workplan_descriptions === "boolean" && body.reportId && !body.activityId) {
+    const admin = await requireAdmin();
+    if (admin instanceof NextResponse) return admin;
+    try {
+      if (!(await hasShowDescriptionsCol())) {
+        return NextResponse.json(
+          { error: "Work Plan descriptions are not available on this database yet — run db/add-workplan-descriptions.sql" },
+          { status: 400 }
+        );
+      }
+      const rows = await query(
+        `UPDATE reporting_platform.reports SET show_workplan_descriptions = $2 WHERE id = $1 RETURNING id`,
+        [body.reportId, body.show_workplan_descriptions]
+      );
+      if (!rows.length) return NextResponse.json({ error: "Report not found" }, { status: 404 });
+      return NextResponse.json({ ok: true, showDescriptions: body.show_workplan_descriptions });
+    } catch (err) {
+      logger.error("PATCH /api/workplan (show descriptions) error:", err);
+      return NextResponse.json({ error: "Request failed" }, { status: 500 });
+    }
   }
 
   const { reportId, updateId, activityId } = body;

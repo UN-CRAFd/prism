@@ -295,6 +295,7 @@ CREATE TABLE IF NOT EXISTS reports (
     risk_shared_years      INTEGER[]      NOT NULL DEFAULT '{}',
     unlocked_sections      TEXT[]         NOT NULL DEFAULT '{}',  -- tabs an admin has unlocked: workplan, risk, expenditure (derived from update_modules)
     update_types           TEXT[]         NOT NULL DEFAULT '{}',  -- project update: categories covered (budget_revision, tranche_release, …)
+    show_workplan_descriptions BOOLEAN    NOT NULL DEFAULT true,  -- admin switch: partners see the Work Plan descriptions (db/add-workplan-descriptions.sql)
     update_modules         TEXT[]         NOT NULL DEFAULT '{}',  -- project update: modules included (justification, workplan_months, expenditure_budget, …)
     update_months          INTEGER,                               -- project update: length of the extension, when an "+ extended time frame" module is included
     update_index           TEXT           NOT NULL DEFAULT '',    -- project update: free-text tag telling apart several updates in one year ("Project Update 2027 (2)"); always '' for reports and prodocs
@@ -737,8 +738,10 @@ CREATE TABLE IF NOT EXISTS workplan_activities (
     outcome            TEXT,                                    -- outcome grouping heading
     objective_num      TEXT,
     objective_text     TEXT,
+    objective_description TEXT,                             -- the output's description (same on each row of the output); db/add-workplan-descriptions.sql
     activity_num       TEXT,
     activity_text      TEXT,
+    description        TEXT,                                -- the activity's description
     implementing_agent TEXT,
     planned_quarters   JSONB        NOT NULL DEFAULT '[]',      -- baseline timeline
     sort_order         INTEGER      NOT NULL DEFAULT 0,

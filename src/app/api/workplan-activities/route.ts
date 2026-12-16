@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { quarterFromDate } from "@/lib/workplan";
-import { requireSession, guardProject, guardProjectRow } from "@/lib/authz";
+import { requireSession, guardProject, guardProjectRow, guardProjectOpen } from "@/lib/authz";
+import { hasWorkplanDescriptionCols, cleanDescription } from "@/lib/workplan-descriptions";
 import { logger } from "@/lib/logger";
 
 // ── Master workplan structure (project-level, admin-owned) ───────────────────
@@ -12,6 +13,11 @@ import { logger } from "@/lib/logger";
 // POST   { projectId, ...activityFields }        → create activity
 // PATCH  { id, ...activityFields }               → update one activity
 // DELETE ?id=         → delete activity
+//
+// Descriptions (db/add-workplan-descriptions.sql): `description` is the activity's own,
+// `objective_description` the output's (sent with every row of the output, like objective_text).
+// Ignored until the migration has run, and for a partner once the project document is no
+// longer editable (Open / Partner Review) — the rest of the row still saves as before.
 
 const ACTIVITY_FIELDS = [
   "outcome",
@@ -58,7 +64,7 @@ export async function GET(req: NextRequest) {
       [projectId]
     );
     const range = await loadRange(projectId);
-    return NextResponse.json({ range, activities });
+    return NextResponse.json({ range, activities, descriptionsAvailable: await hasWorkplanDescriptionCols() });
   } catch (err) {
     logger.error("GET /api/workplan-activities error:", err);
     return NextResponse.json({ error: "Request failed" }, { status: 500 });
@@ -91,11 +97,14 @@ export async function POST(req: NextRequest) {
       sortOrder = (maxRow[0]?.max ?? 0) + 1;
     }
 
+    const withDescriptions = (await hasWorkplanDescriptionCols())
+      && ("description" in body || "objective_description" in body)
+      && (await guardProjectOpen(session, projectId as string | number)) === null;
     const rows = await query(
       `INSERT INTO reporting_platform.workplan_activities
          (project_id, outcome, objective_num, objective_text,
-          activity_num, activity_text, implementing_agent, planned_quarters, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+          activity_num, activity_text, implementing_agent, planned_quarters, sort_order${withDescriptions ? ", description, objective_description" : ""})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9${withDescriptions ? ", $10, $11" : ""})
        RETURNING *`,
       [
         projectId,
@@ -107,6 +116,7 @@ export async function POST(req: NextRequest) {
         (body.implementing_agent as string) || null,
         JSON.stringify(toQuarters(body.planned_quarters)),
         sortOrder,
+        ...(withDescriptions ? [cleanDescription(body.description), cleanDescription(body.objective_description)] : []),
       ]
     );
     return NextResponse.json(rows[0], { status: 201 });
@@ -146,6 +156,19 @@ export async function PATCH(req: NextRequest) {
   if (typeof body.sort_order === "number") {
     values.push(body.sort_order);
     updates.push(`sort_order = $${values.length}`);
+  }
+  if (("description" in body || "objective_description" in body) && (await hasWorkplanDescriptionCols())) {
+    const owner = await query<{ project_id: number }>(
+      `SELECT project_id FROM reporting_platform.workplan_activities WHERE id = $1`,
+      [id]
+    );
+    if (owner.length && (await guardProjectOpen(session, owner[0].project_id)) === null) {
+      for (const field of ["description", "objective_description"] as const) {
+        if (!(field in body)) continue;
+        values.push(cleanDescription(body[field]));
+        updates.push(`${field} = $${values.length}`);
+      }
+    }
   }
   if (updates.length === 0) return NextResponse.json({ error: "No fields to update" }, { status: 400 });
 

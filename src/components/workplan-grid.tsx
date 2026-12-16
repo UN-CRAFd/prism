@@ -47,6 +47,7 @@ import {
   WORKPLAN_STATUS_NOT_COMPLETED,
 } from "@/lib/workplan";
 import { WordCounter } from "@/components/ui/word-counter";
+import { WorkplanDescription } from "@/components/workplan-description";
 
 const AGENT_DELIM = " | ";
 function parseAgents(v: string) { return v.split(AGENT_DELIM).map((s) => s.trim()).filter(Boolean); }
@@ -68,6 +69,30 @@ function AgentStack({ tokens, className }: { tokens: string[]; className?: strin
 const HEAD_SHADOW = `inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // bottom
 const HEAD_SHADOW_L = `inset 1px 0 0 ${HEAD_DIVIDER_COLOR}, inset 0 -1px 0 ${HEAD_DIVIDER_COLOR}`; // left + bottom
 
+// The description icon of an Output / Activity, wired to the shared texts.
+function DescriptionButton({ value, editable, onSave, fullTooltip, aria }: {
+  value: string | null | undefined;
+  editable: boolean;
+  onSave?: (next: string) => void;
+  fullTooltip?: boolean;
+  aria: string;
+}) {
+  const d = labels.workplanGrid.description;
+  return (
+    <WorkplanDescription
+      value={value}
+      editable={editable}
+      onSave={onSave}
+      fullTooltip={fullTooltip}
+      ariaLabel={aria}
+      addLabel={d.add}
+      placeholder={d.placeholder}
+      saveLabel={d.save}
+      cancelLabel={d.cancel}
+    />
+  );
+}
+
 // ── Shared types ─────────────────────────────────────────────────────────────
 
 interface Activity {
@@ -80,6 +105,9 @@ interface Activity {
   implementing_agent: string | null;
   planned_quarters: string[];
   sort_order: number;
+  // Work Plan descriptions (db/add-workplan-descriptions.sql): the activity's own, and its output's.
+  description?: string | null;
+  objective_description?: string | null;
   // partner GET only:
   entry_id?: number | null;
   updated_quarters?: string[] | null;
@@ -418,6 +446,8 @@ interface MatrixActivity {
   implementing_agent: string | null;
   planned_quarters: string[];
   sort_order: number;
+  description?: string | null;
+  objective_description?: string | null;
   byUpdate: Record<number, WindowEntry | undefined>;
 }
 
@@ -454,6 +484,10 @@ interface WorkplanMatrix {
   extension?: WorkplanExtension;
   updates: UpdateWindow[];
   baselineDocument?: PlanDocument | null;
+  /** The descriptions migration has run. */
+  descriptionsAvailable?: boolean;
+  /** Admin switch for this report: partners see the descriptions. */
+  showDescriptions?: boolean;
   activeUpdateId: number | null;
   activities: MatrixActivity[];
 }
@@ -464,7 +498,7 @@ interface ProgressState {
   comment: string;
 }
 
-export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight, readOnly = false, pushCommand }: { reportId: number; onSaveStateChange?: (s: SaveState) => void; fillHeight?: boolean; readOnly?: boolean; pushCommand: (cmd: { undo: () => void; redo: () => void }) => void }) {
+export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight, readOnly = false, isAdmin = false, pushCommand }: { reportId: number; onSaveStateChange?: (s: SaveState) => void; fillHeight?: boolean; readOnly?: boolean; isAdmin?: boolean; pushCommand: (cmd: { undo: () => void; redo: () => void }) => void }) {
   const [data, setData] = useState<WorkplanMatrix | null>(null);
   const [progress, setProgress] = useState<Record<number, ProgressState>>({});
   const [loading, setLoading] = useState(true);
@@ -472,6 +506,8 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const [saveState, setSaveState] = useState<SaveState>("idle");
   // Folded outcomes, by number.
   const [collapsedOutcomes, setCollapsedOutcomes] = useState<Record<string, boolean>>({});
+  // Admin switch "Show Work Plan descriptions to partner" (per report; the API enforces it too).
+  const [showDesc, setShowDesc] = useState(true);
 
   useEffect(() => { onSaveStateChange?.(saveState); }, [saveState, onSaveStateChange]);
 
@@ -492,6 +528,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
       if (!res.ok) throw new Error(labels.workplanHelp.loadFailed);
       const d: WorkplanMatrix = await res.json();
       setData(d);
+      setShowDesc(d.showDescriptions !== false);
       const prog: Record<number, ProgressState> = {};
       const sorted = sortUpdates(d.updates);
       for (const a of d.activities) {
@@ -655,6 +692,24 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   let lastObjective: string | null = null;
   let outcomeOrdinal = 0;
 
+  // Work Plan descriptions: read-only here, read live from the ProDoc rows. Partners only get
+  // them while the admin switch is on (the API leaves them out otherwise); admins always see them.
+  const descOn = data?.descriptionsAvailable === true && (isAdmin || showDesc);
+  async function toggleShowDesc() {
+    const next = !showDesc;
+    setShowDesc(next);
+    const res = await fetch("/api/workplan", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId, show_workplan_descriptions: next }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      setShowDesc(!next);
+      const err = res ? await res.json().catch(() => ({})) : {};
+      setError((err as { error?: string }).error || labels.common.saveFailed);
+    }
+  }
+
   // A final report's own window (type code FR) asks only Completed / Not
   // completed — "Not completed" wants an explanation but no updated timeline.
   const isFinal = activeUpdate?.type_code === "FR";
@@ -668,6 +723,23 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
 
   return (
     <div className={cn(fillHeight ? "flex flex-col flex-1 min-h-0" : "")}>
+      {/* Admin only. A span with role="switch", not a checkbox: the admin view sits in a
+          disabled fieldset, which would kill a native control. */}
+      {isAdmin && data?.descriptionsAvailable && (
+        <div
+          role="switch"
+          aria-checked={showDesc}
+          tabIndex={0}
+          onClick={toggleShowDesc}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleShowDesc(); } }}
+          className="mb-3 inline-flex cursor-pointer select-none items-center gap-2 self-start text-xs text-crafd-grey-800"
+        >
+          <span className={cn("relative inline-block h-5 w-9 shrink-0 rounded-full border transition-colors", showDesc ? "border-crafd-yellow-600 bg-crafd-yellow-400" : "border-crafd-grey-200 bg-crafd-grey-100")}>
+            <span className={cn("absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-all", showDesc ? "left-[18px]" : "left-0.5")} />
+          </span>
+          {labels.workplanHelp.showDescriptionsToggle}
+        </div>
+      )}
       {/* Which plans the two timeline rows compare: source document + date. */}
       <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs">
         <span className="text-muted-foreground">{labels.workplanHelp.approvedPlan}:</span>
@@ -766,6 +838,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                       </span>
                       {a.activity_text}
                     </p>
+                    {descOn && <DescriptionButton value={a.description} editable={false} fullTooltip aria={labels.workplanHelp.descriptionAria} />}
                     {/* Per-activity comment thread (admin↔partner), keyed on this
                         report + the activity row — same infra as risk/indicators. */}
                     <ItemComments section="workplan" itemId={a.id} />
@@ -799,6 +872,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                             )}
                             {a.objective_text}
                           </p>
+                          {descOn && <DescriptionButton value={a.objective_description} editable={false} fullTooltip aria={labels.workplanHelp.descriptionAria} />}
                         </div>
                       </td>
                       <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} plain />
@@ -898,6 +972,9 @@ interface AdminRow {
   activity_num: string;
   activity_text: string;
   implementing_agent: string;
+  /** The activity's description / its output's (the same on every row of the output). */
+  description: string;
+  objective_description: string;
   planned_quarters: string[];
   sort_order: number;
   dirty: boolean;
@@ -927,6 +1004,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [agentOptions, setAgentOptions] = useState<string[]>([]);
+  // The descriptions migration has run (db/add-workplan-descriptions.sql); without it no icon shows.
+  const [descriptionsAvailable, setDescriptionsAvailable] = useState(false);
 
   // Report the autosave state up so a parent (the partner editor) can render a
   // single shared indicator instead of the inline one below.
@@ -977,7 +1056,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
           setAgentOptions(names);
         } catch { /* ignore — fall back to text input */ }
       }
-      const data: { range: Range; activities: Activity[] } = await res.json();
+      const data: { range: Range; activities: Activity[]; descriptionsAvailable?: boolean } = await res.json();
+      setDescriptionsAvailable(data.descriptionsAvailable === true);
       setStart(data.range.start);
       setEnd(data.range.end);
 
@@ -1016,6 +1096,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
           activity_num: a.activity_num ?? "",
           activity_text: a.activity_text ?? "",
           implementing_agent: a.implementing_agent ?? "",
+          description: a.description ?? "",
+          objective_description: a.objective_description ?? "",
           planned_quarters: a.planned_quarters ?? [],
           sort_order: i,
           dirty: false,
@@ -1137,6 +1219,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
           activity_num: row.activity_num || null,
           activity_text: row.activity_text || null,
           implementing_agent: row.implementing_agent || null,
+          description: row.description || null,
+          objective_description: row.objective_description || null,
           planned_quarters: row.planned_quarters,
           sort_order: row.sort_order,
         };
@@ -1274,7 +1358,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
     });
   }
 
-  function updateSection(sectionId: number, patch: { objective_num?: string; objective_text?: string }) {
+  function updateSection(sectionId: number, patch: { objective_num?: string; objective_text?: string; objective_description?: string }) {
     setRows((prev) => prev.map((r) => (r.sectionId === sectionId ? { ...r, ...patch, dirty: true, rev: r.rev + 1 } : r)));
     scheduleFlush();
   }
@@ -1303,6 +1387,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
         activity_num: "",
         activity_text: "",
         implementing_agent: "",
+        description: "",
+        objective_description: template?.objective_description ?? "",
         planned_quarters: [],
         sort_order: 0,
         dirty: true,
@@ -1330,7 +1416,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
             key: newKey, id: null, clusterId: template?.clusterId ?? 0, sectionId,
             outcome: template?.outcome ?? "", objective_num: template?.objective_num ?? "",
             objective_text: template?.objective_text ?? "", activity_num: "", activity_text: "",
-            implementing_agent: "", planned_quarters: [], sort_order: 0, dirty: true, rev: 0,
+            implementing_agent: "", description: "", objective_description: template?.objective_description ?? "",
+            planned_quarters: [], sort_order: 0, dirty: true, rev: 0,
           };
           return normalize([...prev.slice(0, lastIdx + 1), reRow, ...prev.slice(lastIdx + 1)]);
         });
@@ -1358,6 +1445,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
         activity_num: "",
         activity_text: "",
         implementing_agent: "",
+        description: "",
+        objective_description: "",
         planned_quarters: [],
         sort_order: 0,
         dirty: true,
@@ -1385,6 +1474,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
             key: newKey, id: null, clusterId, sectionId: newSectionId,
             outcome: template?.outcome ?? "", objective_num: "", objective_text: "",
             activity_num: "", activity_text: "", implementing_agent: "",
+            description: "", objective_description: "",
             planned_quarters: [], sort_order: 0, dirty: true, rev: 0,
           };
           const next = lastIdx >= 0 ? [...prev.slice(0, lastIdx + 1), reRow, ...prev.slice(lastIdx + 1)] : [...prev, reRow];
@@ -1409,6 +1499,8 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
       activity_num: "",
       activity_text: "",
       implementing_agent: "",
+      description: "",
+      objective_description: "",
       planned_quarters: [],
       sort_order: 0,
       dirty: true,
@@ -1480,7 +1572,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
   // ── Derive sections for render ────────────────────────────────────────────
 
   const clusters = useMemo(() => {
-    type Section = { sectionId: number; objective_num: string; objective_text: string; rows: AdminRow[] };
+    type Section = { sectionId: number; objective_num: string; objective_text: string; objective_description: string; rows: AdminRow[] };
     const out: { clusterId: number; outcome: string; sections: Section[] }[] = [];
     for (const r of rows) {
       let cluster = out[out.length - 1];
@@ -1490,7 +1582,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
       }
       let sec = cluster.sections[cluster.sections.length - 1];
       if (!sec || sec.sectionId !== r.sectionId) {
-        sec = { sectionId: r.sectionId, objective_num: r.objective_num, objective_text: r.objective_text, rows: [] };
+        sec = { sectionId: r.sectionId, objective_num: r.objective_num, objective_text: r.objective_text, objective_description: r.objective_description, rows: [] };
         cluster.sections.push(sec);
       }
       sec.rows.push(r);
@@ -1632,6 +1724,17 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                           placeholder={labels.workplanGrid.outputPlaceholder}
                           className="min-h-9 flex-1 text-sm bg-white placeholder:text-muted-foreground/60"
                         />
+                        {/* The output's one description (editable while the ProDoc is). */}
+                        {descriptionsAvailable && (
+                          <span className="pt-1.5 shrink-0">
+                            <DescriptionButton
+                              value={sec.objective_description}
+                              editable={!readOnly}
+                              onSave={(v) => updateSection(sec.sectionId, { objective_description: v })}
+                              aria={labels.workplanGrid.description.outputAria}
+                            />
+                          </span>
+                        )}
                       </div>
                     </td>
                     <BandFill
@@ -1671,6 +1774,17 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
                             placeholder={labels.workplanGrid.activityPlaceholder}
                             className="text-sm min-h-[36px] resize-y flex-1 bg-white placeholder:text-muted-foreground/60"
                           />
+                          {/* The activity's one description (editable while the ProDoc is). */}
+                          {descriptionsAvailable && (
+                            <span className="pt-1.5 shrink-0">
+                              <DescriptionButton
+                                value={row.description}
+                                editable={!readOnly}
+                                onSave={(v) => updateRow(row.key, { description: v })}
+                                aria={labels.workplanGrid.description.activityAria}
+                              />
+                            </span>
+                          )}
                           {/* Per-activity comment thread — only once the activity has
                               been persisted (an unsaved row has no id to key on). */}
                           {row.id != null && (

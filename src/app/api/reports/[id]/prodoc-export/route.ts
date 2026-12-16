@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { requireSession, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { ROLE_SIGNATORY } from "@/lib/contact-roles";
+import { hasWorkplanDescriptionCols } from "@/lib/workplan-descriptions";
 
 // Consolidated prodoc data for the print/PDF view. Returns every section of a
 // project document in one payload so the print page can render it in one pass.
@@ -93,6 +94,7 @@ export async function GET(
       ),
       query(
         `SELECT outcome, objective_num, objective_text, activity_num, activity_text,
+                ${(await hasWorkplanDescriptionCols()) ? "objective_description, description," : ""}
                 implementing_agent, planned_quarters
            FROM reporting_platform.workplan_activities
           WHERE project_id = $1

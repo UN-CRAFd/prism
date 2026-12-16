@@ -118,6 +118,7 @@ interface ProdocData {
   activities: {
     outcome: string | null; objective_num: string | null; objective_text: string | null;
     activity_num: string | null; activity_text: string | null;
+    objective_description?: string | null; description?: string | null;
     implementing_agent: string | null; planned_quarters: string[] | null;
   }[];
   budgets: { category_name: string; sort_order: number; year: number; approved_amount: string | null }[];
@@ -281,7 +282,7 @@ export default function ProdocPrintPage() {
 
   // Group workplan activities by outcome → objective → activity
   const outcomeGroups = (() => {
-    type ObjGroup = { num: string | null; text: string | null; activities: ProdocData["activities"] };
+    type ObjGroup = { num: string | null; text: string | null; description: string | null; activities: ProdocData["activities"] };
     const result: { outcome: string; objectives: ObjGroup[] }[] = [];
     const outcomeIdx = new Map<string, number>();
     const objIdx = new Map<string, Map<string, number>>();
@@ -300,7 +301,7 @@ export default function ProdocPrintPage() {
       if (ji == null) {
         ji = result[oi].objectives.length;
         ojMap.set(objKey, ji);
-        result[oi].objectives.push({ num: a.objective_num, text: a.objective_text, activities: [] });
+        result[oi].objectives.push({ num: a.objective_num, text: a.objective_text, description: a.objective_description?.trim() || null, activities: [] });
       }
       result[oi].objectives[ji].activities.push(a);
     }
@@ -568,6 +569,9 @@ export default function ProdocPrintPage() {
                                 whiteSpace: "normal", overflowWrap: "anywhere",
                               }}>
                                 {obj.num ? P.workplan.outputPrefix.replace("{num}", obj.num) : ""}{obj.text || ""}
+                                {obj.description && (
+                                  <div style={{ fontWeight: 400, fontSize: 9.5, color: "#6b7280", marginTop: 2, whiteSpace: "pre-wrap" }}>{obj.description}</div>
+                                )}
                               </td>
                             </tr>
                           )}
@@ -579,6 +583,9 @@ export default function ProdocPrintPage() {
                                   <div style={{ fontWeight: 600 }}>
                                     {a.activity_num ? `${a.activity_num} ` : ""}{a.activity_text || "—"}
                                   </div>
+                                  {a.description?.trim() && (
+                                    <div style={{ fontSize: 9.5, color: "#6b7280", marginTop: 1, whiteSpace: "pre-wrap" }}>{a.description.trim()}</div>
+                                  )}
                                   {a.implementing_agent && (
                                     <div style={{ fontSize: 9.5, marginTop: 1 }}>
                                       <LabelText>{C.projectPartner}: </LabelText>
@@ -610,6 +617,9 @@ export default function ProdocPrintPage() {
                       {(obj.num || obj.text) && (
                         <div style={{ fontWeight: 600, fontSize: 11.5, color: "#374151", padding: "3px 0 3px 12px", marginBottom: 3 }}>
                           {obj.num ? P.workplan.outputPrefix.replace("{num}", obj.num) : ""}{obj.text || ""}
+                          {obj.description && (
+                            <div style={{ fontWeight: 400, fontSize: 9.5, color: "#6b7280", marginTop: 2, whiteSpace: "pre-wrap" }}>{obj.description}</div>
+                          )}
                         </div>
                       )}
                       <Table
@@ -617,7 +627,9 @@ export default function ProdocPrintPage() {
                         widths={["8%", "62%", "30%"]}
                         rows={obj.activities.map((a) => [
                           a.activity_num || "—",
-                          a.activity_text || "—",
+                          a.description?.trim()
+                            ? <>{a.activity_text || "—"}<div style={{ fontSize: 9.5, color: "#6b7280", marginTop: 1, whiteSpace: "pre-wrap" }}>{a.description.trim()}</div></>
+                            : a.activity_text || "—",
                           a.implementing_agent ? a.implementing_agent.replace(/ \| /g, ", ") : "—",
                         ])}
                       />
@@ -1015,7 +1027,7 @@ function Table({
   head, rows, widths, align,
 }: {
   head: (string | number)[];
-  rows: (string | number | null)[][];
+  rows: (React.ReactNode)[][];
   widths?: string[];
   align?: ("left" | "center" | "right")[];
 }) {

@@ -1215,6 +1215,7 @@ export function ReportEditor({
                   onSaveStateChange={handleChildSaveStateChange}
                   fillHeight
                   readOnly={readOnly}
+                  isAdmin={mode === "admin"}
                   pushCommand={pushCommand}
                 />
               </div>

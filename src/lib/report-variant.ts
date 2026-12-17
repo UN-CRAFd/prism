@@ -131,6 +131,7 @@ const SHARED_LABEL_KEYS = [
   "sections.workplan", "sections.indicators", "sections.risk", "sections.expenditure", "sections.review",
   "risk.likelihood", "risk.impact", "risk.levels", "risk.selectLikelihood", "risk.selectImpact",
   "risk.columns.number", "risk.columns.risk", "risk.columns.riskLevel",
+  "risk.owner",
   "indicators.cycles",
   "placeholders.riskName", "placeholders.riskDescription", "placeholders.riskCategories",
   "placeholders.indicatorName", "placeholders.indicatorDescription", "placeholders.meansOfVerification",

@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Loader2, Printer } from "lucide-react";
 import { formatDate, shortName, formatUsd } from "@/lib/utils";
 import { likelihoodLabel, impactLabel, mitigationRequired } from "@/lib/risk";
+import { ownerValueOf, type RiskOwnerOption } from "@/components/risk-owner";
 import { statusLabel } from "@/lib/indicators";
 import { documentTitle } from "@/lib/project-updates";
 import labels from "@/lib/labels";
@@ -205,6 +206,8 @@ interface RiskRow {
   updated_likelihood: number | null; updated_impact: number | null;
   updated_mitigation: string | null;
   project_revision: boolean | null; source_risk_id: number | null;
+  /** Owner (db/add-risk-owner.sql): participating organization id of the origin risk; null = the lead organization. */
+  effective_owner_org?: number | null;
   risk_status: "unchanged" | "changed" | "happened" | null;
 }
 
@@ -276,10 +279,24 @@ export default function ReportPrintPage() {
   const [indicators, setIndicators] = useState<IndicatorData | null>(null);
   const [expenditure, setExpenditure] = useState<ExpenditureData | null>(null);
   const [risks, setRisks] = useState<RiskRow[] | null>(null);
+  // Lead + participating organizations (risk owners); empty until db/add-risk-owner.sql has run.
+  const [ownerOptions, setOwnerOptions] = useState<RiskOwnerOption[]>([]);
   const [coverage, setCoverage] = useState<CoverageRow[] | null>(null);
   const [testimonials, setTestimonials] = useState<TestimonialRow[] | null>(null);
   const [hact, setHact] = useState<HactRow[] | null>(null);
   const [justifications, setJustifications] = useState<{ update_type: string; justification: string }[] | null>(null);
+
+  // Small tag with the risk owner's abbreviation, next to the risk name.
+  const ownerTag = (r: RiskRow) => {
+    if (ownerOptions.length === 0) return null;
+    const o = ownerOptions.find((x) => x.value === ownerValueOf(r.effective_owner_org));
+    if (!o) return null;
+    return (
+      <span style={{ display: "inline-block", marginTop: 2, padding: "0 4px", fontSize: 9, lineHeight: "14px", color: MUTED, border: `1px solid ${LINE}`, borderRadius: 3, whiteSpace: "nowrap" }}>
+        {o.abbr}
+      </span>
+    );
+  };
   // Project updates: the pages this update has (HACT and Justification print only when present).
   const [unlockedSections, setUnlockedSections] = useState<string[]>([]);
   const [transfers, setTransfers] = useState<TransferData | null>(null);
@@ -321,6 +338,12 @@ export default function ReportPrintPage() {
       indicatorsRes, expenditureRes, risksRes, transfersRes, complementaryRes,
       coverageRes, testimonialsRes, hactRes, justificationsRes,
     ]) => {
+      if (reportRes.data?.project_id) {
+        try {
+          const o = await fetch(`/api/risk-owners?project_id=${reportRes.data.project_id}`).then((r) => (r.ok ? r.json() : null));
+          if (o?.available) setOwnerOptions(o.options ?? []);
+        } catch { /* no owners shown */ }
+      }
       setReport(reportRes.data);
       setOverview(overviewRes.data);
       setSurveys(surveysRes.data);
@@ -1238,6 +1261,7 @@ export default function ReportPrintPage() {
                       <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{idx + 1}</td>
                       <Td>
                         <div style={{ fontWeight: 600 }}>{r.risk_name}</div>
+                        {ownerTag(r)}
                         {r.risk_description && (
                           <div style={{ color: MUTED, marginTop: 2 }}>{r.risk_description}</div>
                         )}
@@ -1278,6 +1302,7 @@ export default function ReportPrintPage() {
                     <td style={{ ...TD_STYLE, textAlign: "right", color: MUTED, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{idx + 1}</td>
                     <Td>
                       <div style={{ fontWeight: 600 }}>{r.risk_name}</div>
+                      {ownerTag(r)}
                       {r.risk_description && (
                         <div style={{ color: MUTED, marginTop: 2 }}>{r.risk_description}</div>
                       )}

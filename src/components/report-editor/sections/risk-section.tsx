@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Tag } from "@/components/ui/tag";
 import { STATUS_COLORS } from "@/lib/indicators";
 import { WordCounter } from "@/components/ui/word-counter";
+import { useRiskOwners, RiskOwnerTag, RiskOwnerSelect, ownerValueOf } from "@/components/risk-owner";
 import { useReadOnly } from "@/components/ui/read-only-context";
 
 // Final report "During the project, this risk…" answers, coloured like the Indicators status
@@ -60,6 +61,8 @@ export interface RiskSectionProps {
   risks: Risk[];
   riskStates: Record<number, RiskState>;
   reportYear: number;
+  /** The report's project: the risk owners are its lead + participating organizations. */
+  projectId?: number | null;
   isAdmin: boolean;
   /** Final report: "During the project, this risk… occurred / did not occur", no updated likelihood. */
   isFinal?: boolean;
@@ -71,7 +74,7 @@ export interface RiskSectionProps {
   newRiskCategory: string[];
   setNewRiskCategory: (v: string[]) => void;
   addingRisk: boolean;
-  handleRiskAdd: (assessment?: { updated_likelihood: number | null; updated_impact: number | null }) => Promise<boolean>;
+  handleRiskAdd: (assessment?: { updated_likelihood: number | null; updated_impact: number | null }, owner?: string) => Promise<boolean>;
 
   updateRisk: (id: number, patch: Partial<RiskState>) => void;
   handleRiskDelete: (id: number) => Promise<void>;
@@ -106,6 +109,7 @@ export function RiskSection({
   risks,
   riskStates,
   reportYear,
+  projectId = null,
   isAdmin,
   isFinal = false,
   newRiskName,
@@ -127,6 +131,11 @@ export function RiskSection({
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
   const [draftCategory, setDraftCategory] = useState<string[]>([]);
+  // Risk owner (lead + participating organizations of the project); nothing shows until
+  // db/add-risk-owner.sql has run. Carried-over risks show it read-only; risks added here pick it.
+  const owners = useRiskOwners(projectId);
+  const [draftOwner, setDraftOwner] = useState("lead");
+  const [newOwner, setNewOwner] = useState("lead");
 
   // The draft row for a new risk: opened by "Add risk", nothing is created until
   // Save. Its field values live in the parent (newRisk*), as the old form's did.
@@ -159,18 +168,20 @@ export function RiskSection({
 
   async function saveNewRisk() {
     // A final report records no likelihood for a new risk (it occurred), only its impact.
-    if (!newRiskName.trim() || !newRiskDescription.trim() || newImpact == null || (!isFinal && newLikelihood == null)) {
+    const ownerMissing = owners.available && !owners.options.some((o) => o.value === newOwner);
+    if (!newRiskName.trim() || !newRiskDescription.trim() || newImpact == null || (!isFinal && newLikelihood == null) || ownerMissing) {
       setAddTried(true);
       return;
     }
     idsBeforeAddRef.current = new Set(risks.map((r) => r.id));
-    const added = await handleRiskAdd({ updated_likelihood: isFinal ? null : newLikelihood, updated_impact: newImpact });
+    const added = await handleRiskAdd({ updated_likelihood: isFinal ? null : newLikelihood, updated_impact: newImpact }, owners.available ? newOwner : undefined);
     if (!added) idsBeforeAddRef.current = null;
     if (added) {
       setShowAddRow(false);
       setAddTried(false);
       setNewLikelihood(null);
       setNewImpact(null);
+      setNewOwner("lead");
     }
   }
 
@@ -182,6 +193,7 @@ export function RiskSection({
     setNewRiskName("");
     setNewRiskDescription("");
     setNewRiskCategory([]);
+    setNewOwner("lead");
   }
 
   // The Actions column only exists when there is something to act on: a
@@ -223,11 +235,13 @@ export function RiskSection({
     setDraftName(state.risk_name);
     setDraftDescription(state.risk_description);
     setDraftCategory(state.risk_category);
+    setDraftOwner(state.risk_owner);
   }
 
   function handleSaveEdit(id: number) {
     if (!draftName.trim()) return;
-    updateRisk(id, { risk_name: draftName.trim(), risk_description: draftDescription, risk_category: draftCategory });
+    if (owners.available && !owners.options.some((o) => o.value === draftOwner)) return;
+    updateRisk(id, { risk_name: draftName.trim(), risk_description: draftDescription, risk_category: draftCategory, ...(owners.available ? { risk_owner: draftOwner } : {}) });
     setEditingRiskId(null);
   }
 
@@ -369,6 +383,7 @@ export function RiskSection({
                             onChange={setDraftCategory}
                             placeholder={labels.placeholders.riskCategories}
                           />
+                          {owners.available && <RiskOwnerSelect compact options={owners.options} value={draftOwner} onChange={setDraftOwner} />}
                           <div className="flex items-center gap-1.5 pt-0.5">
                             <AddedBadge year={reportYear} />
                             <Button size="sm" className="h-6 px-2 text-xs" onClick={() => handleSaveEdit(risk.id)} disabled={!draftName.trim()}>{labels.adminEditor.save}</Button>
@@ -384,8 +399,9 @@ export function RiskSection({
                             )}
                             {(() => {
                               const cats = isNew ? state.risk_category : (risk.risk_category ?? []);
-                              return cats.length > 0 ? (
+                              return cats.length > 0 || owners.available ? (
                                 <div className="mt-1.5 flex flex-wrap gap-1">
+                                  {owners.available && <RiskOwnerTag options={owners.options} value={isNew ? state.risk_owner : ownerValueOf(risk.effective_owner_org)} />}
                                   {cats.map((cat) => (
                                     <Tag key={cat}>{cat}</Tag>
                                   ))}
@@ -590,6 +606,11 @@ export function RiskSection({
                           <div className="w-64 max-w-full">
                             <MultiSelect optionKey="riskCategory" value={newRiskCategory} onChange={setNewRiskCategory} placeholder={labels.placeholders.riskCategories} />
                           </div>
+                          {owners.available && (
+                            <div className="w-56 max-w-full">
+                              <RiskOwnerSelect compact options={owners.options} value={newOwner} onChange={setNewOwner} invalid={addTried && !owners.options.some((o) => o.value === newOwner)} />
+                            </div>
+                          )}
                           {showLikelihood && (
                             <div className={cn(addTried && newLikelihood == null && "rounded-md ring-1 ring-destructive")}>
                               <ScaleSelect kind="likelihood" value={newLikelihood} onValueChange={setNewLikelihood} placeholder={labels.risk.selectLikelihood} />

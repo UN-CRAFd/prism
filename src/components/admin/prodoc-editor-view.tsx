@@ -36,6 +36,7 @@ import { CommentsProvider, ItemComments } from "@/components/report-editor/comme
 import { Badge, ScaleSelect } from "@/components/report-editor/scale-select";
 import { ClampedText } from "@/components/report-editor/clamped-text";
 import { riskLevelLabel, computeRiskLevelKey, RISK_LEVEL_COLORS } from "@/lib/risk";
+import { useRiskOwners, RiskOwnerTag, RiskOwnerSelect, ownerValueOf, ownerToApi } from "@/components/risk-owner";
 import { cycleLabel } from "@/lib/indicators";
 import { getEditorSessionId } from "@/lib/editor-session-id";
 import { useUndoHistory } from "@/components/report-editor/use-undo-history";
@@ -101,6 +102,8 @@ interface Risk {
   approved_mitigation: string | null;
   updated_mitigation: string | null;
   project_revision: boolean;
+  /** Owner (db/add-risk-owner.sql): participating organization id; null/absent = the lead organization. */
+  effective_owner_org?: number | null;
 }
 
 interface IndicatorLine {
@@ -221,6 +224,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   const [editingRiskCategory, setEditingRiskCategory] = useState<string[]>([]);
   const [editingRiskApprovedMitigation, setEditingRiskApprovedMitigation] = useState("");
   const [editRiskErrors, setEditRiskErrors] = useState({ name: false, description: false });
+  // Risk owner: dropdown value ("lead" or a participating organization id) of the draft / edited risk.
+  const [newRiskOwner, setNewRiskOwner] = useState("lead");
+  const [editingRiskOwner, setEditingRiskOwner] = useState("lead");
 
   // Indicator inline edit — custom indicators are partner-editable; standard indicators are admin-only.
   const [editingIndicatorId, setEditingIndicatorId] = useState<number | null>(null);
@@ -412,6 +418,8 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   //   server); admins are locked only by the final statuses.
   // Computed here (before lock effects) so the acquire effect can depend on it.
   const selectedDoc = docs.find((d) => String(d.id) === selectedProdocId);
+  // Lead + participating organizations the risk owner can be (none until db/add-risk-owner.sql has run).
+  const riskOwners = useRiskOwners(selectedDoc?.project_id ?? null);
   const statusReadOnly =
     !!selectedDoc &&
     (isPartner ? !isPartnerEditable(selectedDoc.status) : isFinalStatus(selectedDoc.status));
@@ -668,11 +676,16 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
       setNewRiskErrors(errs);
       return;
     }
+    // The owner is required: it must be one of the listed organizations (the default is the lead).
+    if (riskOwners.available && !riskOwners.options.some((o) => o.value === newRiskOwner)) {
+      setError(labels.risk.owner.required);
+      return;
+    }
     setNewRiskErrors({ name: false, description: false, likelihood: false, impact: false });
     handleSaveStateChange("saving");
     setAddingRisk(true); setError(null);
     try {
-      const addBody = { reportId: Number(selectedProdocId), risk_name: newRiskName, risk_description: newRiskDescription, likelihood: newRiskLikelihood, impact: newRiskImpact, risk_category: newRiskCategory, approved_mitigation: newRiskApprovedMitigation || null };
+      const addBody = { reportId: Number(selectedProdocId), risk_name: newRiskName, risk_description: newRiskDescription, likelihood: newRiskLikelihood, impact: newRiskImpact, risk_category: newRiskCategory, approved_mitigation: newRiskApprovedMitigation || null, ...(riskOwners.available ? { risk_owner_org: ownerToApi(newRiskOwner) } : {}) };
       const res = await fetch("/api/risk", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(addBody),
@@ -708,13 +721,17 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
   async function handleRiskEditSave(id: number) {
     const editErrs = { name: !editingRiskName.trim(), description: !editingRiskDescription.trim() };
     if (editErrs.name || editErrs.description) { setEditRiskErrors(editErrs); return; }
+    if (riskOwners.available && !riskOwners.options.some((o) => o.value === editingRiskOwner)) {
+      setError(labels.risk.owner.required);
+      return;
+    }
     setEditRiskErrors({ name: false, description: false });
     handleSaveStateChange("saving");
     setError(null);
     try {
       const prevRisk = risks.find((r) => r.id === id);
-      const prevValues = prevRisk ? { risk_name: prevRisk.risk_name, risk_description: prevRisk.risk_description, risk_category: prevRisk.risk_category, approved_mitigation: prevRisk.approved_mitigation } : null;
-      const newValues = { risk_name: editingRiskName, risk_description: editingRiskDescription || null, risk_category: editingRiskCategory, approved_mitigation: editingRiskApprovedMitigation || null };
+      const prevValues = prevRisk ? { risk_name: prevRisk.risk_name, risk_description: prevRisk.risk_description, risk_category: prevRisk.risk_category, approved_mitigation: prevRisk.approved_mitigation, ...(riskOwners.available ? { risk_owner_org: prevRisk.effective_owner_org ?? null } : {}) } : null;
+      const newValues = { risk_name: editingRiskName, risk_description: editingRiskDescription || null, risk_category: editingRiskCategory, approved_mitigation: editingRiskApprovedMitigation || null, ...(riskOwners.available ? { risk_owner_org: ownerToApi(editingRiskOwner) } : {}) };
       const res = await fetch("/api/risk", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...newValues }),
@@ -898,7 +915,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
         undo: async () => {
           const cRes = await fetch("/api/risk", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reportId: capturedRisk.report_id, risk_name: capturedRisk.risk_name, risk_description: capturedRisk.risk_description ?? null, risk_category: capturedRisk.risk_category ?? [], approved_mitigation: capturedRisk.approved_mitigation ?? null }),
+            body: JSON.stringify({ reportId: capturedRisk.report_id, risk_name: capturedRisk.risk_name, risk_description: capturedRisk.risk_description ?? null, risk_category: capturedRisk.risk_category ?? [], approved_mitigation: capturedRisk.approved_mitigation ?? null, ...(riskOwners.available ? { risk_owner_org: capturedRisk.effective_owner_org ?? null } : {}) }),
           });
           if (!cRes.ok) { setError(labels.prodocEditor.errors.restoreRisk); return; }
           const created: Risk = await cRes.json();
@@ -1696,6 +1713,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                       <Input value={editingRiskName} onChange={(e) => { setEditingRiskName(e.target.value); if (editRiskErrors.name) setEditRiskErrors((p) => ({ ...p, name: false })); }} placeholder={labels.placeholders.riskName} className={cn("text-sm", editRiskErrors.name && "border-destructive focus-visible:ring-destructive")} autoFocus />
                                       <Textarea value={editingRiskDescription} onChange={(e) => { setEditingRiskDescription(e.target.value); if (editRiskErrors.description) setEditRiskErrors((p) => ({ ...p, description: false })); }} placeholder={labels.placeholders.riskDescription} className={cn("text-sm min-h-[60px] resize-y", editRiskErrors.description && "border-destructive focus-visible:ring-destructive")} />
                                       <MultiSelect optionKey="riskCategory" value={editingRiskCategory} onChange={setEditingRiskCategory} placeholder={labels.placeholders.riskCategories} />
+                                      {riskOwners.available && <RiskOwnerSelect options={riskOwners.options} value={editingRiskOwner} onChange={setEditingRiskOwner} />}
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 align-top">
@@ -1726,9 +1744,10 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                         {risk.risk_description && (
                                           <ClampedText text={risk.risk_description} className="text-xs text-muted-foreground mt-0.5" expanded={expandedRiskIds.has(risk.id)} onToggle={() => toggleRiskExpanded(risk.id)} />
                                         )}
-                                        {risk.risk_category && risk.risk_category.length > 0 && (
+                                        {((risk.risk_category && risk.risk_category.length > 0) || riskOwners.available) && (
                                           <div className="mt-1.5 flex flex-wrap gap-1">
-                                            {risk.risk_category.map((cat) => (
+                                            {riskOwners.available && <RiskOwnerTag options={riskOwners.options} value={ownerValueOf(risk.effective_owner_org)} />}
+                                            {(risk.risk_category ?? []).map((cat) => (
                                               <Tag key={cat}>{cat}</Tag>
                                             ))}
                                           </div>
@@ -1752,7 +1771,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   </td>
                                   <td className="px-4 py-3 align-top">
                                     <div className="flex h-8 items-center justify-start gap-2">
-                                      <button onClick={() => { setEditingRiskId(risk.id); setEditingRiskName(risk.risk_name); setEditingRiskDescription(risk.risk_description ?? ""); setEditingRiskCategory(risk.risk_category ?? []); setEditingRiskApprovedMitigation(risk.approved_mitigation ?? ""); setEditRiskErrors({ name: false, description: false }); }} className="text-muted-foreground enabled:hover:text-foreground transition-colors disabled:cursor-default disabled:opacity-40">
+                                      <button onClick={() => { setEditingRiskId(risk.id); setEditingRiskOwner(ownerValueOf(risk.effective_owner_org)); setEditingRiskName(risk.risk_name); setEditingRiskDescription(risk.risk_description ?? ""); setEditingRiskCategory(risk.risk_category ?? []); setEditingRiskApprovedMitigation(risk.approved_mitigation ?? ""); setEditRiskErrors({ name: false, description: false }); }} className="text-muted-foreground enabled:hover:text-foreground transition-colors disabled:cursor-default disabled:opacity-40">
                                         <Pencil className="size-3.5" />
                                       </button>
                                       <button onClick={() => handleRiskDelete(risk.id)} disabled={deletingRiskId === risk.id} className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default">
@@ -1796,6 +1815,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                                   <Input placeholder={labels.placeholders.riskName} value={newRiskName} onChange={(e) => { setNewRiskName(e.target.value); if (newRiskErrors.name) setNewRiskErrors((p) => ({ ...p, name: false })); }} className={cn("text-sm", newRiskErrors.name && "border-destructive focus-visible:ring-destructive")} autoFocus />
                                   <Textarea placeholder={labels.placeholders.riskDescription} value={newRiskDescription} onChange={(e) => { setNewRiskDescription(e.target.value); if (newRiskErrors.description) setNewRiskErrors((p) => ({ ...p, description: false })); }} className={cn("text-sm min-h-[60px] resize-y", newRiskErrors.description && "border-destructive focus-visible:ring-destructive")} />
                                   <MultiSelect optionKey="riskCategory" value={newRiskCategory} onChange={setNewRiskCategory} placeholder={labels.placeholders.riskCategories} />
+                                  {riskOwners.available && <RiskOwnerSelect options={riskOwners.options} value={newRiskOwner} onChange={setNewRiskOwner} />}
                                   {(newRiskErrors.name || newRiskErrors.description || newRiskErrors.likelihood || newRiskErrors.impact) && (
                                     <p className="text-xs text-destructive">{labels.prodocEditor.riskIncomplete}</p>
                                   )}
@@ -1836,7 +1856,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                 )}
                 {!showAddRiskRow && !readOnly && (
                   <div className="flex justify-end">
-                    <Button type="button" variant="add" size="sm" onClick={() => setShowAddRiskRow(true)} className="gap-1 disabled:cursor-default disabled:opacity-40">
+                    <Button type="button" variant="add" size="sm" onClick={() => { setNewRiskOwner("lead"); setShowAddRiskRow(true); }} className="gap-1 disabled:cursor-default disabled:opacity-40">
                       <Plus className="size-4" />{labels.prodocEditor.addRisk}
                     </Button>
                   </div>

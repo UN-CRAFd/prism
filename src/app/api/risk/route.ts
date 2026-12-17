@@ -5,6 +5,7 @@ import { requireSession, requireAdmin, guardReport, guardRow } from "@/lib/authz
 import { parseBody, invalidJson, badRequest, serverError, deleted, toNumber } from "@/lib/http";
 import { logger } from "@/lib/logger";
 import { reportVariant } from "@/lib/report-variant";
+import { hasRiskOwnerCol, ownerSelect, resolveOwnerInput } from "@/lib/risk-owner";
 
 // risk_category was normalized out of risk_management into the risk_categories
 // junction table (migration 014). Every read assembles it back into a string[]
@@ -83,9 +84,19 @@ async function latestPreviousAssessment(
   return { likelihood: l ?? base[0]?.likelihood ?? null, impact: i ?? base[0]?.impact ?? null };
 }
 
+// The project a report belongs to (for validating a risk owner against its organizations).
+async function projectOfReport(reportId: string | number): Promise<number | null> {
+  const rows = await query<{ project_id: number }>(
+    `SELECT project_id FROM reporting_platform.reports WHERE id = $1`,
+    [reportId]
+  );
+  return rows[0]?.project_id ?? null;
+}
+
 async function fetchRisk(id: number) {
+  const owner = await ownerSelect();
   const rows = await query(
-    `SELECT rm.*, ${CATEGORY_AGG}, ${ORIGIN_YEAR_EXPR}
+    `SELECT rm.*, ${CATEGORY_AGG}, ${ORIGIN_YEAR_EXPR}${owner}
        FROM reporting_platform.risk_management rm ${ORIGIN_JOIN}
       WHERE rm.id = $1`,
     [id]
@@ -107,8 +118,11 @@ export async function GET(req: NextRequest) {
       // project (data_type 'report', year < this one) with a value for the risk's
       // origin_risk_id, else the ProDoc value; NULL for risks added in this report. Same
       // logic as latestPreviousAssessment, computed for every risk in this one query.
+      // effective_owner_org (once db/add-risk-owner.sql has run): the owner of the risk's origin
+      // risk, so carried-over risks show the owner chosen where they were first added; NULL = lead.
+      const owner = await ownerSelect();
       const rows = await query(
-        `SELECT rm.*, ${CATEGORY_AGG}, ${ORIGIN_YEAR_EXPR},
+        `SELECT rm.*, ${CATEGORY_AGG}, ${ORIGIN_YEAR_EXPR}${owner},
                 CASE WHEN rm.source_risk_id IS NULL THEN NULL
                      ELSE COALESCE(pl.v, pdb.likelihood) END AS previous_likelihood,
                 CASE WHEN rm.source_risk_id IS NULL THEN NULL
@@ -202,6 +216,16 @@ export async function POST(req: NextRequest) {
   const lh = toNumber(likelihood);
   const imp = toNumber(impact);
 
+  // Risk Owner: null / "lead" = the lead organization; otherwise one of the project's
+  // participating organizations. Ignored until db/add-risk-owner.sql has run.
+  let ownerValue: number | null | undefined;
+  if ("risk_owner_org" in body && (await hasRiskOwnerCol())) {
+    const pid = await projectOfReport(reportId as string | number);
+    const resolved = pid == null ? { ok: false as const } : await resolveOwnerInput(pid, body.risk_owner_org);
+    if (!resolved.ok) return badRequest("risk_owner_org must be the lead or a participating organization of this project");
+    ownerValue = resolved.value;
+  }
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -211,6 +235,9 @@ export async function POST(req: NextRequest) {
       [reportId, risk_name, (risk_description as string) || null, lh, imp, (approved_mitigation as string) || null]
     );
     const id = rows.rows[0].id;
+    if (ownerValue !== undefined) {
+      await client.query(`UPDATE reporting_platform.risk_management SET risk_owner_org = $2 WHERE id = $1`, [id, ownerValue]);
+    }
     await syncCategories(client, id, categories);
     await client.query("COMMIT");
     return NextResponse.json(await fetchRisk(id), { status: 201 });
@@ -251,7 +278,7 @@ export async function PATCH(req: NextRequest) {
     if (meta.length && meta[0].data_type !== "prodoc") {
       const isOld = meta[0].source_risk_id !== null;
       const locked = isOld
-        ? ["risk_name", "risk_description", "risk_category", "approved_mitigation", "likelihood", "impact"]
+        ? ["risk_name", "risk_description", "risk_category", "approved_mitigation", "likelihood", "impact", "risk_owner_org"]
         : ["approved_mitigation", "likelihood", "impact"];
       if (locked.some((f) => f in fields)) {
         return NextResponse.json(
@@ -310,6 +337,20 @@ export async function PATCH(req: NextRequest) {
     else val = val || null;
     values.push(val);
     updates.push(`${field} = $${values.length}`);
+  }
+
+  // Risk Owner (null / "lead" = lead organization). Validated against the project's participating
+  // organizations; ignored until db/add-risk-owner.sql has run.
+  if ("risk_owner_org" in fields && (await hasRiskOwnerCol())) {
+    const owner = await query<{ project_id: number }>(
+      `SELECT r.project_id FROM reporting_platform.risk_management rm
+         JOIN reporting_platform.reports r ON r.id = rm.report_id WHERE rm.id = $1`,
+      [id]
+    );
+    const resolved = owner.length ? await resolveOwnerInput(owner[0].project_id, fields.risk_owner_org) : { ok: false as const };
+    if (!resolved.ok) return badRequest("risk_owner_org must be the lead or a participating organization of this project");
+    values.push(resolved.value);
+    updates.push(`risk_owner_org = $${values.length}`);
   }
 
   const hasCategories = "risk_category" in fields;

@@ -108,6 +108,8 @@ interface ProdocData {
   risks: {
     risk_name: string; risk_description: string | null; likelihood: number | null; impact: number | null;
     approved_mitigation: string | null; categories: string[];
+    /** Abbreviation of the risk owner; absent until db/add-risk-owner.sql has run. */
+    risk_owner?: string;
   }[];
   indicators: {
     indicator_name: string; indicator_description: string | null; category: string | null;
@@ -347,6 +349,8 @@ export default function ProdocPrintPage() {
       ? <>{m.partner_long_name as string}{abbr ? <> ({abbrNode})</> : null}</>
       : abbrNode;
   })();
+  // The Risk owner column only exists once db/add-risk-owner.sql has run (the export then sends risk_owner).
+  const hasOwner = data.risks.some((r) => r.risk_owner !== undefined);
   const names = (v: unknown) =>
     Array.isArray(v) ? (v as { name: string }[]).map((o) => o.name).join(", ") : "";
   const partnersText = names(m.participating_organizations);
@@ -700,12 +704,13 @@ export default function ProdocPrintPage() {
             <table data-block style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, tableLayout: "fixed" }}>
               <thead>
                 <tr>
-                  <Th align="left" width="16%">{labels.risk.columns.risk}</Th>
-                  <Th align="left" width="13%">{P.risk.categories}</Th>
-                  <Th align="left" width="11%">{labels.risk.columns.likelihood}</Th>
-                  <Th align="left" width="12%">{labels.risk.columns.impact}</Th>
-                  <Th align="left" width="10%">{labels.risk.columns.riskLevel}</Th>
-                  <Th align="left" width="38%">{labels.risk.columns.approvedMitigation}</Th>
+                  <Th align="left" width={hasOwner ? "21%" : "16%"}>{labels.risk.columns.risk}</Th>
+                  <Th align="left" width={hasOwner ? "12%" : "13%"}>{P.risk.categories}</Th>
+                  {hasOwner && <Th align="left" width="11%">{P.risk.owner}</Th>}
+                  <Th align="left" width={hasOwner ? "10%" : "11%"}>{labels.risk.columns.likelihood}</Th>
+                  <Th align="left" width={hasOwner ? "11%" : "12%"}>{labels.risk.columns.impact}</Th>
+                  <Th align="left" width="10%">{P.risk.level}</Th>
+                  <Th align="left" width={hasOwner ? "25%" : "38%"}>{labels.risk.columns.approvedMitigation}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -718,6 +723,7 @@ export default function ProdocPrintPage() {
                       )}
                     </Td>
                     <Td plain>{r.categories.length ? r.categories.join(", ") : "—"}</Td>
+                    {hasOwner && <Td plain>{r.risk_owner || "—"}</Td>}
                     <Td plain>{likelihoodLabel(r.likelihood) || "—"}</Td>
                     <Td plain>{impactLabel(r.impact) || "—"}</Td>
                     <Td plain>

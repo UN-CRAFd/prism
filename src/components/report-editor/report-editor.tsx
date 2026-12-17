@@ -52,6 +52,7 @@ import { useReportLock } from "@/components/report-editor/use-report-lock";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable, isFinalStatus } from "@/lib/report-status";
 import { SectionNavBar } from "@/components/ui/section-nav-bar";
+import { ownerValueOf, ownerToApi } from "@/components/risk-owner";
 import { ReviewActions } from "@/components/admin/review-actions";
 
 // Fixed view-only sentence, chosen by status VALUE (not the admin-editable label).
@@ -328,6 +329,7 @@ export function ReportEditor({
           updated_mitigation: r.updated_mitigation ?? "",
           project_revision: r.project_revision,
           risk_status: r.risk_status ?? null,
+          risk_owner: ownerValueOf(r.effective_owner_org),
           dirty: false,
         };
       }
@@ -583,7 +585,7 @@ export function ReportEditor({
     const dirtySurveys = surveys.filter((s) => rowStates[s.id]?.dirty);
     const surveySnap = new Map(dirtySurveys.map((s) => [s.id, JSON.stringify({ a: rowStates[s.id].assessment, c: rowStates[s.id].context })]));
     const dirtyRisks = risks.filter((r) => riskStates[r.id]?.dirty);
-    const riskSnap = new Map(dirtyRisks.map((r) => [r.id, JSON.stringify({ n: riskStates[r.id].risk_name, d: riskStates[r.id].risk_description, c: riskStates[r.id].risk_category, ul: riskStates[r.id].updated_likelihood, ui: riskStates[r.id].updated_impact, m: riskStates[r.id].updated_mitigation, p: riskStates[r.id].project_revision, s: riskStates[r.id].risk_status })]));
+    const riskSnap = new Map(dirtyRisks.map((r) => [r.id, JSON.stringify({ n: riskStates[r.id].risk_name, d: riskStates[r.id].risk_description, c: riskStates[r.id].risk_category, ul: riskStates[r.id].updated_likelihood, ui: riskStates[r.id].updated_impact, m: riskStates[r.id].updated_mitigation, p: riskStates[r.id].project_revision, s: riskStates[r.id].risk_status, o: riskStates[r.id].risk_owner })]));
     // Rows the server rewrote for 'unchanged' risks (see the risk PATCH below).
     const copiedByServer = new Map<number, Risk>();
     const dirtyInd = indicatorRows.filter((r) => indicatorStates[r.currentLineId]?.dirty);
@@ -606,7 +608,11 @@ export function ReportEditor({
         ...dirtyRisks.map((r) => {
           const st = riskStates[r.id];
           const patch: Record<string, unknown> = { id: r.id, updated_likelihood: st.updated_likelihood, updated_impact: st.updated_impact, updated_mitigation: st.updated_mitigation || null, project_revision: st.project_revision };
-          if (r.source_risk_id === null) { patch.risk_name = st.risk_name; patch.risk_description = st.risk_description || null; patch.risk_category = st.risk_category; }
+          if (r.source_risk_id === null) {
+            patch.risk_name = st.risk_name; patch.risk_description = st.risk_description || null; patch.risk_category = st.risk_category;
+            // Only a changed owner is sent (carried-over risks read theirs from the origin risk).
+            if (st.risk_owner !== ownerValueOf(r.effective_owner_org)) patch.risk_owner_org = ownerToApi(st.risk_owner);
+          }
           else patch.risk_status = st.risk_status;
           return fetch("/api/risk", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).then(async (res) => {
             await ok(res);
@@ -701,7 +707,7 @@ export function ReportEditor({
   // updated_likelihood / updated_impact with dirty = true, which autosave then sends
   // as a PATCH to /api/risk. (Calling updateRisk right after the create would read a
   // stale riskStates, so the entry is built here, where the created risk is known.)
-  async function handleRiskAdd(assessment?: { updated_likelihood: number | null; updated_impact: number | null }): Promise<boolean> {
+  async function handleRiskAdd(assessment?: { updated_likelihood: number | null; updated_impact: number | null }, owner?: string): Promise<boolean> {
     if (!newRiskName.trim() || !reportId) return false;
     setAddingRisk(true);
     setError(null);
@@ -714,6 +720,7 @@ export function ReportEditor({
           risk_name: newRiskName,
           risk_description: newRiskDescription || null,
           risk_category: newRiskCategory,
+          ...(owner !== undefined ? { risk_owner_org: ownerToApi(owner) } : {}),
         }),
       });
       if (!res.ok) throw new Error(labels.risk.addFailed);
@@ -730,6 +737,7 @@ export function ReportEditor({
           updated_mitigation: created.updated_mitigation ?? "",
           project_revision: created.project_revision,
           risk_status: null, // risks added in this report have no status
+          risk_owner: ownerValueOf(created.effective_owner_org),
           dirty: assessment != null,
         },
       }));
@@ -1143,6 +1151,7 @@ export function ReportEditor({
                     risks={risks}
                     riskStates={riskStates}
                     reportYear={selectedReport?.year ?? 0}
+                    projectId={selectedReport?.project_id ?? null}
                     isAdmin={mode === "admin"}
                     isFinal={variant === "final"}
                     newRiskName={newRiskName}

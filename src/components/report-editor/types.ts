@@ -79,6 +79,8 @@ export interface Risk {
   source_risk_id: number | null;
   origin_risk_id: number | null;
   origin_year: number | null;
+  /** Owner (db/add-risk-owner.sql): participating organization id of the ORIGIN risk; null / absent = the lead organization. */
+  effective_owner_org?: number | null;
 }
 
 export interface RiskState {
@@ -90,6 +92,8 @@ export interface RiskState {
   updated_mitigation: string;
   project_revision: boolean;
   risk_status: RiskStatus | null;
+  /** Owner dropdown value: "lead" or a participating organization id. Editable on risks added in this report only. */
+  risk_owner: string;
   dirty: boolean;
 }
 

@@ -514,6 +514,14 @@
       "reportLikelihood": "Likelihood",
       "reportImpact": "Impact"
     },
+    "owner": {
+      "label": "Risk owner",
+      "placeholder": "Select the risk owner.",
+      "selectPlaceholder": "Select risk owner",
+      "notListed": "Not listed? Add the organization in General Information first.",
+      "missing": "Owner not listed",
+      "required": "Choose a risk owner."
+    },
     "lastReport": "Last report",
     "statusPlaceholder": "Select a response",
     "selectLikelihood": "Select likelihood",
@@ -2385,7 +2393,9 @@
       "custom": "Custom"
     },
     "risk": {
-      "categories": "Categories"
+      "categories": "Categories",
+      "owner": "Owner",
+      "level": "Level"
     },
     "expenditure": {
       "title": "Expenditure",

@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { requireSession, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { ROLE_SIGNATORY } from "@/lib/contact-roles";
+import { hasRiskOwnerCol, loadOwnerOptions, LEAD_OWNER_VALUE } from "@/lib/risk-owner";
 import { hasWorkplanDescriptionCols } from "@/lib/workplan-descriptions";
 
 // Consolidated prodoc data for the print/PDF view. Returns every section of a
@@ -60,6 +61,8 @@ export async function GET(
     const meta = metaRows[0];
     const projectId = meta.project_id as number;
 
+    // Risk owner (db/add-risk-owner.sql): the owner's abbreviation per risk; NULL = the lead organization.
+    const riskOwnerCol = await hasRiskOwnerCol();
     const [narratives, risks, indicators, activities, budgets, categoryNotes, trancheCells, projectContacts, signatureContacts, standaloneSignatories, sdgTargets] = await Promise.all([
       query(
         `SELECT narrative_key, label, answer
@@ -70,6 +73,7 @@ export async function GET(
       ),
       query(
         `SELECT rm.risk_name, rm.risk_description, rm.likelihood, rm.impact, rm.approved_mitigation,
+                ${riskOwnerCol ? "rm.risk_owner_org," : ""}
                 COALESCE(
                   (SELECT ARRAY_AGG(rc.category ORDER BY rc.category)
                      FROM reporting_platform.risk_categories rc
@@ -183,7 +187,19 @@ export async function GET(
       standaloneSignatories: standaloneSignatories as { title: string | null; signee_name: string | null; organization: string | null }[],
     };
 
-    return NextResponse.json({ meta, narratives, risks, indicators, activities, budgets, categoryNotes, trancheCells, contacts: projectContacts, signatures, sdgTargets });
+    // `risk_owner`: abbreviation of each risk's owner (lead organization when none stored); absent
+    // until db/add-risk-owner.sql has run, so the print shows no Risk owner column before then.
+    let risksOut: unknown[] = risks;
+    if (riskOwnerCol) {
+      const owners = await loadOwnerOptions(projectId);
+      const abbr = new Map(owners.map((o) => [o.value, o.abbr]));
+      risksOut = (risks as { risk_owner_org?: number | null }[]).map((r) => ({
+        ...r,
+        risk_owner: abbr.get(r.risk_owner_org == null ? LEAD_OWNER_VALUE : String(r.risk_owner_org)) ?? "",
+      }));
+    }
+
+    return NextResponse.json({ meta, narratives, risks: risksOut, indicators, activities, budgets, categoryNotes, trancheCells, contacts: projectContacts, signatures, sdgTargets });
   } catch (err) {
     logger.error("GET /api/reports/[id]/prodoc-export error:", err);
     return NextResponse.json({ error: "Request failed" }, { status: 500 });

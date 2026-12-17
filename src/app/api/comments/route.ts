@@ -170,7 +170,7 @@ export async function GET(req: NextRequest) {
       const rows = await query(
         `SELECT c.id, c.report_id, c.section, c.item_id, c.body, c.resolved, c.partner_addressed, c.created_at,
                 c.parent_id, c.author, c.author_role,
-                r.year, r.report_type, r.data_type,
+                r.year, r.report_type, r.data_type, r.status AS doc_status,
                 p.project_title,
                 p.short_name  AS project_short_name,
                 pt.short_name AS partner_short_name

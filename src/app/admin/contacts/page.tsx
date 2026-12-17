@@ -20,7 +20,7 @@ import {
   FilterBar, SearchInput, FilterMultiSelect, ResultCount, SortableHead, sortBy, useTableSort,
 } from "@/components/admin/shared";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
-import { cn, shortName, projectSlug, LINK_CLASS } from "@/lib/utils";
+import { cn, shortName, projectSlug, PLAIN_LINK_CLASS } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { CONTACT_ROLES } from "@/lib/contact-roles";
 import { Hint } from "@/components/ui/hint";
@@ -440,7 +440,7 @@ export default function ContactsPage() {
                     <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.organization || <Dash />}</TableCell>
                     <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>{c.job_title || <Dash />}</TableCell>
                     <TableCell className={cn(WRAP, "text-muted-foreground text-xs")}>
-                      {c.email ? <a href={`mailto:${c.email}`} className={LINK_CLASS}>{c.email}</a> : <Dash />}
+                      {c.email ? <a href={`mailto:${c.email}`} className={PLAIN_LINK_CLASS}>{c.email}</a> : <Dash />}
                     </TableCell>
                     <TableCell className={WRAP}>
                       {roles.length === 0 ? <Dash /> : (

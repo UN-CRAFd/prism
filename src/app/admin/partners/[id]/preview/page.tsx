@@ -7,7 +7,7 @@ import { Eye } from "lucide-react";
 import { Notice } from "@/components/ui/notice";
 import { LoadingState } from "@/components/admin/shared";
 import { PartnerHomeView } from "@/components/partner/partner-home-view";
-import { LINK_CLASS } from "@/lib/utils";
+import { PLAIN_LINK_CLASS } from "@/lib/utils";
 import labels from "@/lib/labels";
 
 interface PartnerRow {
@@ -45,7 +45,7 @@ export default function PartnerPreviewPage() {
   );
 
   const t = labels.adminPagesPartnerPreview;
-  const back = <Link href="/admin/partners" className={LINK_CLASS}>{t.backToPartners}</Link>;
+  const back = <Link href="/admin/partners" className={PLAIN_LINK_CLASS}>{t.backToPartners}</Link>;
 
   if (state === "loading") return <LoadingState className="py-16" />;
   if (state === "missing" || !partner || !identity) {

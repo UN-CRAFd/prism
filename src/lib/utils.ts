@@ -10,6 +10,11 @@ export function cn(...inputs: ClassValue[]) {
 export const LINK_CLASS =
   "text-crafd-grey-800 underline underline-offset-2 hover:text-crafd-yellow-900 transition-colors";
 
+// Plain text links on the admin pages (MPTFO numbers, websites, emails, …): grey text with a grey
+// underline, both turning CRAF'd dark yellow (#C98C0E) on hover. No icon, no blue.
+export const PLAIN_LINK_CLASS =
+  "text-[#6F6F6F] underline decoration-[#6F6F6F] underline-offset-2 transition-colors hover:text-[#C98C0E] hover:decoration-[#C98C0E]";
+
 // The one definition of the URL slug form for project names.
 export function projectSlug(shortName: string | null | undefined, title: string): string {
   const base = (shortName != null && shortName.trim() !== "" ? shortName : title);

@@ -29,7 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Loader2, TableIcon, ChevronDown, ChevronUp, Search } from "lucide-react";
-import { cn, shortName, LINK_CLASS } from "@/lib/utils";
+import { cn, shortName, PLAIN_LINK_CLASS } from "@/lib/utils";
 import { optionLabel } from "@/lib/options";
 import labels from "@/lib/labels";
 import {
@@ -152,7 +152,7 @@ function LinksList({ raw }: { raw: string | null }) {
     <ul className="space-y-0.5">
       {urls.map((url, i) => (
         <li key={i}>
-          <a href={url} target="_blank" rel="noopener noreferrer" className={cn("text-xs break-all", LINK_CLASS)}>
+          <a href={url} target="_blank" rel="noopener noreferrer" className={cn("text-xs break-all", PLAIN_LINK_CLASS)}>
             {url}
           </a>
         </li>
@@ -228,7 +228,7 @@ function TestimonialPhotosCell({ photos }: { photos: AdminTestimonialPhoto[] }) 
   const firstEl = first.photo_link
     ? <LinksList raw={first.photo_link} />
     : first.has_file
-      ? <a href={`/api/testimonial-photos/${first.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{first.photo_file_name || labels.adminPagesData.fileFallback}</a>
+      ? <a href={`/api/testimonial-photos/${first.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", PLAIN_LINK_CLASS)}>{first.photo_file_name || labels.adminPagesData.fileFallback}</a>
       : <span className="text-muted-foreground">{first.photo_label || "—"}</span>;
   if (!expanded) {
     return (
@@ -246,9 +246,9 @@ function TestimonialPhotosCell({ photos }: { photos: AdminTestimonialPhoto[] }) 
     <div className="space-y-2">
       {photos.map((photo) => {
         const linkEl = photo.photo_link
-          ? <a href={photo.photo_link} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{photo.photo_link}</a>
+          ? <a href={photo.photo_link} target="_blank" rel="noreferrer" className={cn("break-all", PLAIN_LINK_CLASS)}>{photo.photo_link}</a>
           : photo.has_file
-            ? <a href={`/api/testimonial-photos/${photo.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", LINK_CLASS)}>{photo.photo_file_name || labels.adminPagesData.fileFallback}</a>
+            ? <a href={`/api/testimonial-photos/${photo.id}/file`} target="_blank" rel="noreferrer" className={cn("break-all", PLAIN_LINK_CLASS)}>{photo.photo_file_name || labels.adminPagesData.fileFallback}</a>
             : <span className="text-muted-foreground">—</span>;
         const meta = [photo.photo_label, photo.photo_credits].filter(Boolean).join(" · ");
         return (

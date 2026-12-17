@@ -1194,7 +1194,8 @@
   },
   "adminUiComments": {
     "prodocBadge": "Project Document",
-    "reportBadge": "{type} Report {year}"
+    "reportBadge": "{type} Report {year}",
+    "updateBadge": "Project Update {year}"
   },
   "adminUiQueue": {
     "sortOldest": "Oldest submitted first",
@@ -1563,6 +1564,7 @@
     "empty": "No projects yet.",
     "noMatches": "No projects match the current filters.",
     "openOnGateway": "Open on MPTF Office Gateway",
+    "startDateHint": "DD/MM/YYYY",
     "extensionsOne": "{n} no-cost extension",
     "extensionsOther": "{n} no-cost extensions",
     "monthsAddedOne": "{n} month added",
@@ -2135,14 +2137,32 @@
     "deleteTooltip": "Delete comment",
     "empty": "No comments yet. Add feedback from the report editor and it appears here.",
     "completedHeading": "Completed by partner",
-    "completedSub": "confirm or deny · {count}",
+    "completedSub": "confirm or deny",
     "completedEmpty": "No comments awaiting your confirmation.",
     "sentOutHeading": "Sent out",
-    "sentOutSub": "awaiting the partner · {count}",
+    "sentOutSub": "awaiting the partner",
     "sentOutEmpty": "Nothing outstanding.",
     "resolvedHeading": "Resolved",
-    "resolvedSub": "confirmed by CRAF'd · {count}",
-    "resolvedEmpty": "Nothing resolved yet."
+    "resolvedSub": "confirmed by CRAF'd",
+    "resolvedEmpty": "Nothing resolved yet.",
+    "resultNoun": "comment",
+    "emptyFiltered": "No comments match the filters.",
+    "filters": {
+      "project": "Project",
+      "allProjects": "All projects",
+      "partner": "Partner",
+      "allPartners": "All partners",
+      "document": "Document",
+      "allDocuments": "All documents",
+      "status": "Status",
+      "anyStatus": "Any status"
+    },
+    "docTypes": {
+      "prodoc": "Project Document",
+      "annual": "Annual Report",
+      "final": "Final Report",
+      "update": "Project Update"
+    }
   },
   "adminPagesSecurity": {
     "title": "Security",

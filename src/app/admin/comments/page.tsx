@@ -7,12 +7,15 @@ import { editorTabFor } from "@/lib/report-sections";
 import { useRouter } from "next/navigation";
 import {
   MessageSquare, ArrowRight, Pencil, Check, X, RotateCcw, Loader2, Send, CheckCircle2, Archive, Trash2,
+  ChevronRight, FolderKanban, Building2, FileText, CircleDot,
 } from "lucide-react";
 import { cn, projectSlug, shortName } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { PageHeader, LoadingState, ErrorBanner } from "@/components/admin/shared";
+import { PageHeader, LoadingState, ErrorBanner, FilterBar, FilterMultiSelect, ResultCount } from "@/components/admin/shared";
+import { reportStatusStyle } from "@/lib/reports";
+import { documentStatusLabel } from "@/lib/status-label";
 import { CommentContextBadges } from "@/components/comment-context-badges";
 import { toDisplayHtml, richTextLength } from "@/lib/richtext";
 import labels from "@/lib/labels";
@@ -29,12 +32,22 @@ interface AdminComment {
   created_at: string;
   year: number;
   report_type: "annual" | "final" | null;
-  data_type: "report" | "prodoc";
+  data_type: "report" | "prodoc" | "update";
+  doc_status?: string | null;
   project_title: string;
   project_short_name: string | null;
   partner_short_name: string | null;
   item_label: string | null;
 }
+
+// Which document a comment sits on: the filter's "Document" values.
+function docTypeOf(c: AdminComment): "prodoc" | "annual" | "final" | "update" {
+  if (c.data_type === "prodoc") return "prodoc";
+  if (c.data_type === "update") return "update";
+  return c.report_type === "final" ? "final" : "annual";
+}
+const commentStatusOf = (c: AdminComment): "completed" | "sent" | "resolved" =>
+  c.resolved ? "resolved" : c.partner_addressed ? "completed" : "sent";
 
 function toSlug(c: AdminComment): string {
   return projectSlug(c.project_short_name, c.project_title);
@@ -89,6 +102,13 @@ export default function AdminCommentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [filterProject, setFilterProject] = useState<string[]>([]);
+  const [filterPartner, setFilterPartner] = useState<string[]>([]);
+  const [filterDoc, setFilterDoc] = useState<string[]>([]);
+  const [filterStatus, setFilterStatus] = useState<string[]>([]);
+  // Folded groups (all open by default).
+  const [closed, setClosed] = useState<string[]>([]);
+  const toggleGroup = (id: string) => setClosed((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const [editingId, setEditingId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -159,17 +179,42 @@ export default function AdminCommentsPage() {
 
   // resolved = CRAF'd confirmed → Resolved. Otherwise split by whether the
   // partner has marked it addressed yet.
+  const projectKey = (c: AdminComment) => c.project_short_name ?? c.project_title;
+  const filtered = useMemo(() => comments.filter((c) =>
+    (filterProject.length === 0 || filterProject.includes(projectKey(c))) &&
+    (filterPartner.length === 0 || filterPartner.includes(c.partner_short_name ?? "")) &&
+    (filterDoc.length === 0 || filterDoc.includes(docTypeOf(c))) &&
+    (filterStatus.length === 0 || filterStatus.includes(commentStatusOf(c)))
+  ), [comments, filterProject, filterPartner, filterDoc, filterStatus]);
+  const projectOptions = useMemo(
+    () => [...new Set(comments.map(projectKey))].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v, label: v })),
+    [comments]
+  );
+  const partnerOptions = useMemo(
+    () => [...new Set(comments.map((c) => c.partner_short_name).filter((v): v is string => !!v))]
+      .sort((a, b) => shortName(a).localeCompare(shortName(b))).map((v) => ({ value: v, label: shortName(v) })),
+    [comments]
+  );
+  const docOptions = (["prodoc", "annual", "final", "update"] as const).map((v) => ({ value: v, label: t.docTypes[v] }));
+  const statusOptions = [
+    { value: "completed", label: t.completedHeading },
+    { value: "sent", label: t.sentOutHeading },
+    { value: "resolved", label: t.resolvedHeading },
+  ];
+  const filtersActive = filterProject.length > 0 || filterPartner.length > 0 || filterDoc.length > 0 || filterStatus.length > 0;
+  function clearFilters() { setFilterProject([]); setFilterPartner([]); setFilterDoc([]); setFilterStatus([]); }
+
   const { completed, sentOut, archived } = useMemo(() => {
     const completed: AdminComment[] = [];
     const sentOut: AdminComment[] = [];
     const archived: AdminComment[] = [];
-    for (const c of comments) {
+    for (const c of filtered) {
       if (c.resolved) archived.push(c);
       else if (c.partner_addressed) completed.push(c);
       else sentOut.push(c);
     }
     return { completed, sentOut, archived };
-  }, [comments]);
+  }, [filtered]);
 
   function CommentCard({ c }: { c: AdminComment }) {
     const editing = editingId === c.id;
@@ -187,6 +232,12 @@ export default function AdminCommentsPage() {
             )}
 
             <div className={cn("flex items-center justify-between gap-2 mt-2", archived && "opacity-80")}>
+              <div className="flex flex-wrap items-center gap-1.5">
+              {c.doc_status && (
+                <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap", reportStatusStyle(c.doc_status))}>
+                  {documentStatusLabel(c.data_type, c.doc_status)}
+                </span>
+              )}
               <CommentContextBadges
                 partner={shortName(c.partner_short_name)}
                 reportType={c.report_type}
@@ -197,6 +248,7 @@ export default function AdminCommentsPage() {
                 dataType={c.data_type}
                 className="!gap-1"
               />
+              </div>
               {/* Confirmation buttons right-aligned */}
               <div className="flex items-center gap-1 shrink-0">
                 {archived ? (
@@ -255,9 +307,44 @@ export default function AdminCommentsPage() {
     );
   }
 
+  // A collapsible group: chevron + icon + heading · count, open by default.
+  function group(id: string, icon: React.ReactNode, heading: string, sub: string, rows: AdminComment[], emptyText: string) {
+    const open = !closed.includes(id);
+    return (
+      <section className="space-y-3">
+        <button
+          type="button"
+          onClick={() => toggleGroup(id)}
+          aria-expanded={open}
+          className="flex w-full cursor-pointer items-center gap-2 text-left"
+        >
+          <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden />
+          {icon}
+          <h2 className="t-heading-section">{heading} · {rows.length}</h2>
+          <span className="text-xs text-muted-foreground">{sub}</span>
+        </button>
+        <div hidden={!open}>
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground px-1">{emptyText}</p>
+          ) : (
+            <div className="space-y-2.5">{rows.map((c) => <CommentCard key={c.id} c={c} />)}</div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full">
       <PageHeader title={t.title} description={t.description} />
+
+      <FilterBar>
+        <FilterMultiSelect icon={FolderKanban} label={t.filters.project} value={filterProject} onChange={setFilterProject} allLabel={t.filters.allProjects} width={170} options={projectOptions} />
+        <FilterMultiSelect icon={Building2} label={t.filters.partner} value={filterPartner} onChange={setFilterPartner} allLabel={t.filters.allPartners} width={130} options={partnerOptions} />
+        <FilterMultiSelect icon={FileText} label={t.filters.document} value={filterDoc} onChange={setFilterDoc} allLabel={t.filters.allDocuments} width={170} options={docOptions} />
+        <FilterMultiSelect icon={CircleDot} label={t.filters.status} value={filterStatus} onChange={setFilterStatus} allLabel={t.filters.anyStatus} width={170} options={statusOptions} />
+        <ResultCount shown={filtered.length} total={comments.length} noun={t.resultNoun} onClear={filtersActive ? clearFilters : undefined} />
+      </FilterBar>
 
       <div className="flex-1 overflow-auto px-8 py-6 space-y-8">
         {error && <ErrorBanner message={error} />}
@@ -270,44 +357,15 @@ export default function AdminCommentsPage() {
           </div>
         ) : (
           <>
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-green-600" />
-                <h2 className="t-heading-section">{t.completedHeading}</h2>
-                <span className="text-xs text-muted-foreground">{t.completedSub.replace("{count}", String(completed.length))}</span>
-              </div>
-              {completed.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-1">{t.completedEmpty}</p>
-              ) : (
-                <div className="space-y-2.5">{completed.map((c) => <CommentCard key={c.id} c={c} />)}</div>
-              )}
-            </section>
-
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Send className="size-4 text-crafd-yellow-900" />
-                <h2 className="t-heading-section">{t.sentOutHeading}</h2>
-                <span className="text-xs text-muted-foreground">{t.sentOutSub.replace("{count}", String(sentOut.length))}</span>
-              </div>
-              {sentOut.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-1">{t.sentOutEmpty}</p>
-              ) : (
-                <div className="space-y-2.5">{sentOut.map((c) => <CommentCard key={c.id} c={c} />)}</div>
-              )}
-            </section>
-
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Archive className="size-4 text-muted-foreground" />
-                <h2 className="t-heading-section">{t.resolvedHeading}</h2>
-                <span className="text-xs text-muted-foreground">{t.resolvedSub.replace("{count}", String(archived.length))}</span>
-              </div>
-              {archived.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-1">{t.resolvedEmpty}</p>
-              ) : (
-                <div className="space-y-2.5">{archived.map((c) => <CommentCard key={c.id} c={c} />)}</div>
-              )}
-            </section>
+            {filtered.length === 0 ? (
+              <div className="rounded-lg border border-dashed py-16 text-center text-sm text-muted-foreground">{t.emptyFiltered}</div>
+            ) : (
+              <>
+                {group("completed", <CheckCircle2 className="size-4 text-green-600" />, t.completedHeading, t.completedSub, completed, t.completedEmpty)}
+                {group("sent", <Send className="size-4 text-crafd-yellow-900" />, t.sentOutHeading, t.sentOutSub, sentOut, t.sentOutEmpty)}
+                {group("resolved", <Archive className="size-4 text-muted-foreground" />, t.resolvedHeading, t.resolvedSub, archived, t.resolvedEmpty)}
+              </>
+            )}
           </>
         )}
       </div>

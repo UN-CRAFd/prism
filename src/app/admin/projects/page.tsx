@@ -9,7 +9,6 @@ import { StatusChangeDialog } from "@/components/ui/status-change-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateInput } from "@/components/ui/date-input";
-import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -21,7 +20,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronsUpDown, X } from "lucide-react";
-import { Plus, FolderKanban, ExternalLink, Printer, Loader2, Lightbulb, CircleDot, PauseCircle, Banknote, CheckCircle2, Building2, CalendarPlus, MoreHorizontal, FileText, Globe, Pencil, Trash2 } from "lucide-react";
+import { Plus, FolderKanban, Printer, Loader2, Lightbulb, CircleDot, PauseCircle, Banknote, CheckCircle2, Building2, CalendarPlus, MoreHorizontal, FileText, Globe, Pencil, Trash2 } from "lucide-react";
 import {
   Dash, Field, LoadingState, ErrorBanner, FormShell, PageHeader,
   FilterBar, FilterMultiSelect, SearchInput, ResultCount, SortableHead, sortBy, useTableSort,
@@ -32,7 +31,7 @@ import labels from "@/lib/labels";
 import { ReportProgressCell } from "@/components/admin/report-components";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { optionValues } from "@/lib/options";
-import { formatDate, projectSlug, timeAgo, formatUsd, LINK_CLASS, cn } from "@/lib/utils";
+import { formatDate, projectSlug, timeAgo, formatUsd, PLAIN_LINK_CLASS, cn } from "@/lib/utils";
 import { clampDuration, numericAmount } from "@/lib/numeric-input";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable } from "@/lib/report-status";
@@ -683,7 +682,7 @@ export default function ProjectsPage() {
                 <SortableHead label={pp.columns.projectStatus} column="status" className="w-48" {...sortProps} />
                 <SortableHead label={pp.columns.mptfo} column="mptfo_project_number" {...sortProps} />
                 <SortableHead label={pp.columns.grantSize} column="grant_size_usd" align="right" className="text-right" {...sortProps} />
-                <SortableHead label={pp.columns.startDate} column="project_start_date" {...sortProps} />
+                <SortableHead label={pp.columns.startDate} column="project_start_date" hint={pp.startDateHint} {...sortProps} />
                 <SortableHead label={pp.columns.duration} column="project_duration_months" align="right" className="text-right" {...sortProps} />
                 <SortableHead label={pp.columns.scope} column="geographic_scope" {...sortProps} />
                 <SortableHead label={pp.columns.workflow} column="prodoc" {...sortProps} />
@@ -699,11 +698,7 @@ export default function ProjectsPage() {
                 return (
                 <TableRow key={p.id} className={`cursor-pointer ${p.archived ? "text-muted-foreground [&_td]:opacity-70" : ""}`} onClick={() => openProdoc(p)}>
                   <TableCell className="text-right text-sm tabular-nums text-crafd-grey-600">{i + 1}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="text-xs font-semibold">
-                      {p.partner_short_name?.toUpperCase() || "—"}
-                    </Badge>
-                  </TableCell>
+                  <TableCell className="text-sm">{p.partner_short_name?.toUpperCase() || "—"}</TableCell>
                   <Tooltip delayDuration={0}>
                     <TooltipTrigger asChild>
                       <TableCell className="min-w-[240px] max-w-[340px] truncate text-sm">{p.project_title}</TableCell>
@@ -727,7 +722,7 @@ export default function ProjectsPage() {
                       </Select>
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs font-mono">
+                  <TableCell className="text-sm">
                     {p.mptfo_project_number ? (
                       <Hint label={pp.openOnGateway}>
                         <a aria-label="Open on MPTF Office Gateway"
@@ -735,15 +730,14 @@ export default function ProjectsPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className={cn("inline-flex items-center gap-0.5", LINK_CLASS)}
+                          className={PLAIN_LINK_CLASS}
                         >
                           {p.mptfo_project_number}
-                          <ExternalLink className="size-3" />
                         </a>
                       </Hint>
                     ) : <Dash />}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatUsd(p.grant_size_usd)}</TableCell>
+                  <TableCell className="text-right text-sm tabular-nums">{formatUsd(p.grant_size_usd)}</TableCell>
                   <TableCell className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
                     {p.project_start_date ? formatDate(p.project_start_date) : <Dash />}
                   </TableCell>

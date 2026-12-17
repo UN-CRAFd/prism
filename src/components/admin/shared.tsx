@@ -443,6 +443,7 @@ export function SortableHead<K extends string>({
   className,
   align = "left",
   info,
+  hint,
 }: {
   label: string;
   column: K;
@@ -453,6 +454,8 @@ export function SortableHead<K extends string>({
   align?: "left" | "right";
   /** Optional tooltip text, shown behind a small info icon after the label. */
   info?: string;
+  /** Replaces the default "Sort by …" tooltip on the header (e.g. a date format). */
+  hint?: string;
 }) {
   const active = sortKey === column;
   const Icon = !active ? ArrowUpDown : sortDir === "asc" ? ArrowUp : ArrowDown;
@@ -461,7 +464,7 @@ export function SortableHead<K extends string>({
       className={className}
       aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
     >
-      <Hint label={labels.adminUiCommon.sortByColumn.replace("{column}", label.toLowerCase())}>
+      <Hint label={hint ?? labels.adminUiCommon.sortByColumn.replace("{column}", label.toLowerCase())}>
         <button
           type="button"
           onClick={() => onSort(column)}

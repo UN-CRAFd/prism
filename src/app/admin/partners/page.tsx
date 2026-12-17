@@ -12,13 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Plus, Building2, ExternalLink, Check, X, Copy, Link2, Eye } from "lucide-react";
+import { Plus, Building2, Check, X, Copy, Link2, Eye } from "lucide-react";
 import { ShareLinkDialog } from "@/components/ui/share-link-dialog";
 import {
   Dash, Field, ViewToggle, LoadingState, ErrorBanner, FormShell, RowActions, PageHeader, HoverActions,
   FilterBar, SearchInput, SortSelect, sortBy, type SortDir,
 } from "@/components/admin/shared";
-import { projectSlug, shortName as displayShortName, LINK_CLASS, cn } from "@/lib/utils";
+import { projectSlug, shortName as displayShortName, PLAIN_LINK_CLASS, cn } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
 import labels from "@/lib/labels";
 
@@ -43,7 +43,7 @@ function ProjectTag({ title, label, onOpen }: { title: string; label: string; on
     <Hint label={title}>
       <Badge
         variant="secondary"
-        className="h-auto max-w-full min-w-0 cursor-pointer whitespace-normal break-words text-left text-xs font-normal transition-colors hover:bg-secondary/80"
+        className="h-auto max-w-full min-w-0 cursor-pointer whitespace-normal break-words text-left text-xs font-normal transition-colors hover:bg-black/10 hover:text-[#C98C0E]"
         onClick={(e) => { e.stopPropagation(); onOpen(); }}
       >
         <span className="line-clamp-2 min-w-0">{label}</span>
@@ -439,8 +439,8 @@ export default function PartnersPage() {
                     {p.organization_website
                       ? <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className={cn("inline-flex items-center gap-1 text-xs", LINK_CLASS)}>
-                          {labels.adminPagesPartners.link} <ExternalLink className="size-3" />
+                          className={cn("text-xs", PLAIN_LINK_CLASS)}>
+                          {labels.adminPagesPartners.link}
                         </a>
                       : <Dash />}
                   </TableCell>
@@ -521,8 +521,7 @@ export default function PartnersPage() {
                     {p.organization_website && (
                       <a href={p.organization_website} target="_blank" rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                        className={cn("inline-flex items-center gap-1.5 w-fit", LINK_CLASS)}>
-                        <ExternalLink className="size-3" />
+                        className={cn("w-fit", PLAIN_LINK_CLASS)}>
                         {labels.adminPagesPartners.website}
                       </a>
                     )}

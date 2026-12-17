@@ -59,6 +59,8 @@ export function CommentContextBadges({
   const rt = reportType ?? "annual";
   const reportLabel = isProdoc
     ? labels.adminUiComments.prodocBadge
+    : dataType === "update"
+    ? labels.adminUiComments.updateBadge.replace("{year}", String(year))
     : labels.adminUiComments.reportBadge
         .replace("{type}", `${rt.charAt(0).toUpperCase()}${rt.slice(1)}`)
         .replace("{year}", String(year));

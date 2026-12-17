@@ -1012,7 +1012,7 @@
   },
   "guideEditor": {
     "title": "Guide",
-    "description": "Edit the partner-facing Guide — every section's title, icon, and content",
+    "description": "Edit the Guide's sections, including titles, icons and content.",
     "addSection": "Add section",
     "newSectionTitle": "New section title.",
     "titleLabel": "Section title",
@@ -1366,7 +1366,7 @@
   },
   "adminPagesDashboards": {
     "title": "Dashboards",
-    "description": "Visual overview of the CRAF'd portfolio",
+    "description": "See an overview of the CRAF'd portfolio.",
     "projectPeriods": "Project periods",
     "projectPeriodsHint": "Start date through end of duration for every project.",
     "loadProjectsFailed": "Failed to load projects",
@@ -1380,20 +1380,20 @@
   },
   "adminPagesHactRecommendations": {
     "title": "HACT Recommendations",
-    "description": "Select a project to add, edit and track its HACT recommendations. Each project's list also appears in its project updates.",
+    "description": "Select a project to add, edit and track its HACT recommendations. Each project's list also appears in its Project Updates.",
     "searchPlaceholder": "Search projects.",
     "noProjects": "No projects found.",
     "loadProjectsFailed": "Failed to load projects",
     "loadProjectFailed": "Failed to load project",
     "unknownError": "Unknown error",
-    "projectDescription": "{partner} · HACT Recommendations",
+    "projectDescription": "Add, edit and track the HACT recommendations of {partner}.",
     "allProjects": "All projects",
     "projectNotice": "Add one row per finding; use a row's pencil to edit it. This list is shared with all of the project's updates. The partner can respond in the Partner comment column only."
   },
   "adminPagesSurveyQuestions": {
     "title": "Standard Survey Questions",
-    "description": "Questions used to seed new reports of each type, across all projects",
-    "blurbAnnual": "Seed each project's first annual report. Later annual reports copy the previous report.",
+    "description": "Edit questions used to seed new reports of each type, across all projects.",
+    "blurbAnnual": "Added to every annual report, for all projects.",
     "blurbFinal": "Added to every final report, for all projects.",
     "blurbDefault": "Standard questions added to every {type} report, for all projects.",
     "questionPlaceholder": "Survey question",
@@ -1413,7 +1413,7 @@
   },
   "adminPagesData": {
     "title": "Full Report Data",
-    "description": "Browse every submission across all reports — filter by report, section and keyword.",
+    "description": "Browse submissions across all Project Reports by report, section and keyword.",
     "sections": {
       "surveys": "Survey",
       "achievements": "Key Achievements",
@@ -1509,7 +1509,7 @@
   },
   "adminPagesProjects": {
     "title": "Project Documents",
-    "description": "Manage projects across partner organizations",
+    "description": "Manage Project Documents across partner organizations.",
     "addProject": "Add project",
     "searchPlaceholder": "Search projects.",
     "filters": {
@@ -1662,7 +1662,7 @@
   },
   "adminPagesUpload": {
     "title": "Import / Export",
-    "description": "Bulk import section data or export all reports as CSV files",
+    "description": "Import section data in bulk or export all Project Reports as CSV files.",
     "sections": {
       "overview": "Overview",
       "surveys": "Survey",
@@ -1725,7 +1725,7 @@
   },
   "adminPagesPartners": {
     "title": "Partners",
-    "description": "Manage partner organizations",
+    "description": "Manage partner organizations.",
     "lockedHint": "Locked after 5 wrong passwords. Edit the partner, click \"Reset password\", then send them the setup link.",
     "locked": "Locked",
     "fetchFailed": "Failed to fetch partners",
@@ -1865,7 +1865,7 @@
     "deleteTitle": "Delete project update: {year}, {partner}?",
     "deleteFailed": "Failed to delete project update",
     "title": "Project Updates",
-    "description": "Create and manage mid-year project updates",
+    "description": "Create and manage mid-year Project Updates.",
     "newButton": "New project update",
     "searchPlaceholder": "Search updates.",
     "filterProject": "Project",
@@ -1905,7 +1905,7 @@
     "updateLinkFailed": "Failed to update link",
     "removeLinkFailed": "Failed to remove link",
     "title": "Contacts",
-    "description": "Manage people working at partner organizations",
+    "description": "Manage people working at partner organizations.",
     "addButton": "Add contact",
     "searchPlaceholder": "Search contacts by name, email, or organization.",
     "editTitle": "Edit contact",
@@ -1974,7 +1974,7 @@
     "unsavedDiscard": "Discard and switch",
     "unsavedKeep": "Keep editing",
     "title": "Settings",
-    "description": "Manage the CRAF'd Secretariat admin account",
+    "description": "Manage platform texts, limits and the admin account.",
     "savedSeparately": "Saved separately. Changes to Annual report don't apply here, except items marked ‘Also changes’.",
     "wordingTitle": "Wording",
     "wordingSearchPlaceholder": "Search labels by text or key.",
@@ -2006,7 +2006,7 @@
     "deleteTitle": "Delete project report: {year} {type}, {partner}?",
     "deleteFailed": "Failed to delete report",
     "title": "Project Reports",
-    "description": "Create and manage reporting periods for projects",
+    "description": "Create and manage Project Reports for each reporting period.",
     "addButton": "Add report",
     "searchPlaceholder": "Search reports.",
     "filterProject": "Project",
@@ -2049,7 +2049,7 @@
     "removeFailed": "Failed to remove indicator",
     "restoreFailed": "Failed to restore",
     "title": "Indicators",
-    "description": "Manage the CRAF'd standard indicator library and custom indicators",
+    "description": "Manage the standard indicator library and custom indicators.",
     "showArchived": "Show archived",
     "kindStandard": "Standard",
     "kindCustom": "Custom",
@@ -2072,7 +2072,7 @@
   },
   "adminPagesPartnerFeedback": {
     "title": "Partner Feedback",
-    "description": "Feedback partners have sent about PRISM.",
+    "description": "Review partners' feedback on the platform.",
     "generalFeedback": "General feedback",
     "documentProdoc": "Project Document – {title}",
     "documentUpdate": "Project Update {year} – {title}",
@@ -2119,7 +2119,7 @@
   },
   "adminPagesComments": {
     "title": "Comments",
-    "description": "Feedback sent to partners across all reports",
+    "description": "Review comments across all reports.",
     "save": "Save",
     "loadFailed": "Failed to load comments",
     "unknownError": "Unknown error",
@@ -2146,7 +2146,7 @@
   },
   "adminPagesSecurity": {
     "title": "Security",
-    "description": "Run a monthly security scan of the platform",
+    "description": "Run a monthly security scan of the platform.",
     "recheckButton": "Re-check platform now",
     "sourceScheduled": "Monthly check (automatic)",
     "sourceManual": "Manual check",
@@ -2207,7 +2207,7 @@
   },
   "adminPagesNarrativeQuestions": {
     "title": "Narrative Questions",
-    "description": "Project-document narrative sections partners fill out. New projects snapshot this set at creation.",
+    "description": "Adjust the project document narrative section. New projects use the updated template.",
     "loadFailed": "Failed to load narrative questions",
     "unknownError": "Unknown error",
     "addFailed": "Failed to add question",

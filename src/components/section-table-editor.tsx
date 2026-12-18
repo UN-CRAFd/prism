@@ -1258,6 +1258,7 @@ export function buildTestimonialSpecs(): Record<TestimonialKind, SectionSpec> {
       requiredField: "quote",
       addLabel: labels.partnerEditor.addGroundPhoto,
       emptyText: labels.partnerEditor.emptyGroundPhotos,
+      noRows: { section: "photos", label: labels.testimonials.noRows, confirmedLabel: labels.testimonials.noRowsConfirmed },
       max: 5,
       fields: groundPhotoFields(),
     },

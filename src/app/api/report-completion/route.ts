@@ -267,9 +267,10 @@ export async function GET(req: NextRequest) {
       // person_title filled, and every photo must have caption and credits.
       // (Old partner/user quote rows — kind 'partner', a removed sub-section —
       // are ignored throughout.)
-      // "Photos from Project Implementation" (kind='ground') are optional, but a started entry
-      // needs its description & caption and at least one photo; like every
-      // testimonial photo, each needs a caption and credits.
+      // "Photos from Project Implementation" (kind='ground'): every started entry needs its
+      // description & caption and at least one photo; like every testimonial photo, each needs a
+      // caption and credits. Zero entries count as complete only when "No photos to report" is
+      // ticked (reports.no_ground_photos_confirmed) — otherwise the section adds 1 to the count.
       query<Row>(
         `SELECT EXISTS (SELECT 1 FROM reporting_platform.testimonials
                          WHERE report_id = $1 AND kind = 'leadership'
@@ -301,13 +302,16 @@ export async function GET(req: NextRequest) {
                   WHERE t.report_id = $1
                     AND t.kind <> 'partner'
                     AND (COALESCE(trim(p.photo_label), '') = '' OR COALESCE(trim(p.photo_credits), '') = '')
-               )::int AS photos_bad`,
+               )::int AS photos_bad,
+               (SELECT COUNT(*) FROM reporting_platform.testimonials WHERE report_id = $1 AND kind = 'ground')::int AS ground_total,
+               (SELECT no_ground_photos_confirmed FROM reporting_platform.reports WHERE id = $1) AS ground_confirmed`,
         [reportId]
       ).then((r) =>
         // A missing leadership quote counts once — unless a started one is
         // already counted as unfinished.
         (r[0]?.leadership_ok === true || n(r[0]?.fields_bad) > 0 ? 0 : 1) +
-        n(r[0]?.fields_bad) + n(r[0]?.ground_bad) + n(r[0]?.photos_bad)
+        n(r[0]?.fields_bad) + n(r[0]?.ground_bad) + n(r[0]?.photos_bad) +
+        (n(r[0]?.ground_total) === 0 && r[0]?.ground_confirmed !== true ? 1 : 0)
       ),
     ]);
 

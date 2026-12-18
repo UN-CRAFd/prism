@@ -579,6 +579,8 @@
     }
   },
   "testimonials": {
+    "noRows": "No photos to report",
+    "noRowsConfirmed": "Confirmed: no photos to report",
     "leadershipInstruction": "Use this sub-section to provide one quote from your organization's leadership reflecting on the project's results and the contribution of CRAF'd support. Also, submit a high-quality photo of the person quoted here and label them accordingly.",
     "leadershipHeading": "Leadership Quote",
     "groundHeading": "Photos from Project Implementation (optional)",

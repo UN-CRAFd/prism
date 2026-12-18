@@ -182,6 +182,13 @@ export async function POST(req: NextRequest) {
        RETURNING ${RETURN_COLS}`,
       values
     );
+    // Adding a photo row clears "No photos to report" (as /api/partnerships does for its flag).
+    if (kind === "ground") {
+      await query(
+        `UPDATE reporting_platform.reports SET no_ground_photos_confirmed = FALSE WHERE id = $1 AND no_ground_photos_confirmed`,
+        [reportId]
+      );
+    }
     return NextResponse.json(rows[0], { status: 201 });
   } catch (err) {
     logger.error("POST /api/testimonials error:", err);

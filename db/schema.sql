@@ -305,6 +305,7 @@ CREATE TABLE IF NOT EXISTS reports (
     no_transfers_confirmed     BOOLEAN    NOT NULL DEFAULT FALSE,  -- partner ticked "No transfers to report" (Transfers section complete with zero rows); cleared when a row is added. See db/add-no-transfers-complementary-confirmed.sql.
     no_complementary_confirmed BOOLEAN    NOT NULL DEFAULT FALSE,  -- partner ticked "No complementary funding to report" (Complementary section complete with zero rows); cleared when a row is added.
     no_partnerships_confirmed  BOOLEAN    NOT NULL DEFAULT FALSE,  -- partner ticked "No partnerships to report" (Partnerships section complete with zero rows); cleared when a row is added. See db/add-no-partnerships-confirmed.sql.
+    no_ground_photos_confirmed BOOLEAN    NOT NULL DEFAULT FALSE,  -- partner ticked "No photos to report" (Testimonials > Photos from Project Implementation complete with zero rows); cleared when a photo row is added. See db/add-no-ground-photos-confirmed.sql.
     created_at             TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
     updated_at             TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
     -- update_index is '' for reports and prodocs, so they stay one per

@@ -5,6 +5,8 @@ import { requireSession, requireAdmin, guardReport, guardRow } from "@/lib/authz
 import { parseBody, invalidJson, badRequest, serverError, deleted, toNumber } from "@/lib/http";
 import { logger } from "@/lib/logger";
 import { reportVariant } from "@/lib/report-variant";
+import { PARTNER_EDITABLE_STATUSES, isPartnerEditable } from "@/lib/report-status";
+import { syncProdocRisks, detachProdocRiskCopies } from "@/lib/risk-sync";
 import { hasRiskOwnerCol, ownerSelect, resolveOwnerInput } from "@/lib/risk-owner";
 
 // risk_category was normalized out of risk_management into the risk_categories
@@ -56,7 +58,10 @@ const RISK_STATUSES = ["unchanged", "changed", "happened"];
 async function latestPreviousAssessment(
   projectId: number,
   year: number,
-  originRiskId: number | null
+  originRiskId: number | null,
+  // On a document that is no longer partner-editable the baseline is the risk row's own stored
+  // likelihood / impact, not the live ProDoc value.
+  stored?: { likelihood: number | null; impact: number | null }
 ): Promise<{ likelihood: number | null; impact: number | null }> {
   if (originRiskId === null) return { likelihood: null, impact: null };
   const latest = async (col: "updated_likelihood" | "updated_impact") => {
@@ -73,7 +78,7 @@ async function latestPreviousAssessment(
   };
   const [l, i] = await Promise.all([latest("updated_likelihood"), latest("updated_impact")]);
   if (l !== null && i !== null) return { likelihood: l, impact: i };
-  const base = await query<{ likelihood: number | null; impact: number | null }>(
+  const base = stored ? [stored] : await query<{ likelihood: number | null; impact: number | null }>(
     `SELECT rm.likelihood, rm.impact
        FROM reporting_platform.risk_management rm
        JOIN reporting_platform.reports pd ON pd.id = rm.report_id AND pd.data_type = 'prodoc'
@@ -113,20 +118,32 @@ export async function GET(req: NextRequest) {
     if (reportId) {
       const gate = await guardReport(session, reportId);
       if (gate) return gate;
+      // Partner-editable reports and updates follow the current ProDoc (lib/risk-sync.ts). The sync
+      // is project-scoped; it touches nothing in submitted / under review / approved / closed documents.
+      const docMeta = await query<{ project_id: number; data_type: string }>(
+        `SELECT project_id, data_type FROM reporting_platform.reports WHERE id = $1`,
+        [reportId]
+      );
+      if (docMeta[0] && (docMeta[0].data_type === "report" || docMeta[0].data_type === "update")) {
+        await syncProdocRisks(docMeta[0].project_id);
+      }
       // previous_likelihood / previous_impact: for carried-over risks (source_risk_id NOT
       // NULL), the latest PREVIOUS assessment — the most recent earlier report of the
       // project (data_type 'report', year < this one) with a value for the risk's
       // origin_risk_id, else the ProDoc value; NULL for risks added in this report. Same
       // logic as latestPreviousAssessment, computed for every risk in this one query.
+      // The ProDoc baseline above (pdb) is only read live while the document is partner-editable
+      // (PARTNER_EDITABLE_STATUSES). Under review / approved / closed, the risk row's own stored
+      // likelihood / impact (copied from the ProDoc) are used, so later ProDoc edits don't change them.
       // effective_owner_org (once db/add-risk-owner.sql has run): the owner of the risk's origin
       // risk, so carried-over risks show the owner chosen where they were first added; NULL = lead.
       const owner = await ownerSelect();
       const rows = await query(
         `SELECT rm.*, ${CATEGORY_AGG}, ${ORIGIN_YEAR_EXPR}${owner},
                 CASE WHEN rm.source_risk_id IS NULL THEN NULL
-                     ELSE COALESCE(pl.v, pdb.likelihood) END AS previous_likelihood,
+                     ELSE COALESCE(pl.v, CASE WHEN cur.status::text = ANY($2::text[]) THEN pdb.likelihood ELSE rm.likelihood END) END AS previous_likelihood,
                 CASE WHEN rm.source_risk_id IS NULL THEN NULL
-                     ELSE COALESCE(pi.v, pdb.impact) END     AS previous_impact,
+                     ELSE COALESCE(pi.v, CASE WHEN cur.status::text = ANY($2::text[]) THEN pdb.impact ELSE rm.impact END) END     AS previous_impact,
                 -- history: this risk in every EARLIER report of the project (matched by
                 -- origin_risk_id), oldest first — the "Former reports" year columns.
                 COALESCE((
@@ -168,7 +185,7 @@ export async function GET(req: NextRequest) {
            ) pdb ON TRUE
           WHERE rm.report_id = $1
           ORDER BY rm.id`,
-        [reportId]
+        [reportId, [...PARTNER_EDITABLE_STATUSES]]
       );
       return NextResponse.json(rows);
     }
@@ -299,8 +316,9 @@ export async function PATCH(req: NextRequest) {
       return badRequest("risk_status must be 'unchanged', 'changed', 'happened' or null");
     }
     if (rs) {
-      const info = await query<{ source_risk_id: number | null; origin_risk_id: number | null; project_id: number; year: number; data_type: string; report_type: string | null }>(
-        `SELECT rm.source_risk_id, rm.origin_risk_id, r.project_id, r.year, r.data_type, r.report_type
+      const info = await query<{ source_risk_id: number | null; origin_risk_id: number | null; project_id: number; year: number; data_type: string; report_type: string | null; status: string; likelihood: number | null; impact: number | null }>(
+        `SELECT rm.source_risk_id, rm.origin_risk_id, r.project_id, r.year, r.data_type, r.report_type,
+                r.status::text AS status, rm.likelihood, rm.impact
            FROM reporting_platform.risk_management rm
            JOIN reporting_platform.reports r ON r.id = rm.report_id
           WHERE rm.id = $1`,
@@ -316,7 +334,10 @@ export async function PATCH(req: NextRequest) {
         return badRequest("A final report only records whether a risk occurred");
       }
       if (rs === "unchanged") {
-        const prev = await latestPreviousAssessment(info[0].project_id, info[0].year, info[0].origin_risk_id);
+        const prev = await latestPreviousAssessment(
+          info[0].project_id, info[0].year, info[0].origin_risk_id,
+          isPartnerEditable(info[0].status) ? undefined : { likelihood: info[0].likelihood, impact: info[0].impact }
+        );
         fields.updated_likelihood = prev.likelihood;
         fields.updated_impact = prev.impact;
         fields.updated_mitigation = null;
@@ -408,8 +429,26 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
+    // Deleting a ProDoc risk first removes its copies in partner-editable reports/updates and keeps
+    // the ProDoc marker on the copies in locked documents (lib/risk-sync.ts), in one transaction.
     // risk_categories cascade-delete via FK.
-    await query(`DELETE FROM reporting_platform.risk_management WHERE id = $1`, [id]);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const doc = await client.query<{ data_type: string }>(
+        `SELECT r.data_type FROM reporting_platform.risk_management rm
+           JOIN reporting_platform.reports r ON r.id = rm.report_id WHERE rm.id = $1`,
+        [id]
+      );
+      if (doc.rows[0]?.data_type === "prodoc") await detachProdocRiskCopies(client, Number(id));
+      await client.query(`DELETE FROM reporting_platform.risk_management WHERE id = $1`, [id]);
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
     return deleted();
   } catch (err) {
     logger.error("DELETE /api/risk error:", err);

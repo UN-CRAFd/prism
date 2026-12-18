@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSession, guardReport } from "@/lib/authz";
 import { query } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { isPartnerEditable } from "@/lib/report-status";
 
 export async function GET(req: NextRequest) {
   const session = await requireSession();
@@ -14,8 +15,8 @@ export async function GET(req: NextRequest) {
   if (gate) return gate;
 
   try {
-    const reportRows = await query<{ project_id: number; year: number; risk_shared_years: number[] }>(
-      `SELECT project_id, year, risk_shared_years FROM reporting_platform.reports WHERE id = $1`,
+    const reportRows = await query<{ project_id: number; year: number; risk_shared_years: number[]; status: string }>(
+      `SELECT project_id, year, risk_shared_years, status::text AS status FROM reporting_platform.reports WHERE id = $1`,
       [reportId]
     );
     if (!reportRows.length) return NextResponse.json({ error: "Report not found" }, { status: 404 });
@@ -24,13 +25,20 @@ export async function GET(req: NextRequest) {
     const sharedSet = new Set<number>(risk_shared_years ?? []);
     const isAdmin = session.role === "admin";
 
-    // ProDoc baseline values keyed by origin_risk_id
+    // ProDoc baseline values keyed by origin_risk_id. Read live from the ProDoc only while the
+    // document is partner-editable; otherwise the document's own stored copies (carried-over
+    // ProDoc risks, source_risk_id set), so later ProDoc edits don't change a locked document.
+    const editable = isPartnerEditable(reportRows[0].status);
     const prodocRows = await query<{ origin_risk_id: number; likelihood: number | null; impact: number | null }>(
-      `SELECT rm.origin_risk_id, rm.likelihood, rm.impact
-         FROM reporting_platform.risk_management rm
-         JOIN reporting_platform.reports pd ON pd.id = rm.report_id AND pd.data_type = 'prodoc'
-        WHERE pd.project_id = $1 AND rm.origin_risk_id IS NOT NULL`,
-      [project_id]
+      editable
+        ? `SELECT rm.origin_risk_id, rm.likelihood, rm.impact
+             FROM reporting_platform.risk_management rm
+             JOIN reporting_platform.reports pd ON pd.id = rm.report_id AND pd.data_type = 'prodoc'
+            WHERE pd.project_id = $1 AND rm.origin_risk_id IS NOT NULL`
+        : `SELECT rm.origin_risk_id, rm.likelihood, rm.impact
+             FROM reporting_platform.risk_management rm
+            WHERE rm.report_id = $1 AND rm.source_risk_id IS NOT NULL AND rm.origin_risk_id IS NOT NULL`,
+      editable ? [project_id] : [reportId]
     );
     const prodoc: Record<number, { likelihood: number | null; impact: number | null }> = {};
     for (const row of prodocRows) {

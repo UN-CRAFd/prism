@@ -445,9 +445,9 @@
     "groupQuantitative": "Quantitative",
     "feedbackPartnersOnly": "Only partners can give feedback.",
     "feedbackForm": {
-      "title": "Help us improve PRISM",
+      "title": "Help us improve the PRISM platform",
       "requiredNote": "Only the first question is required.",
-      "easeQuestion": "How easy was the platform to use?",
+      "easeQuestion": "Overall, how easy was it to use PRISM?",
       "easeLow": "Very difficult",
       "easeHigh": "Very easy",
       "easyQuestion": "What worked well?",

@@ -114,7 +114,6 @@ export default function PartnerFeedbackPage() {
   };
   const easeAvg = average((e) => e.ease_rating);
   const comparisonAvg = average((e) => e.comparison_rating);
-  const satAvg = average((e) => e.satisfaction_rating);
 
   // Client-side CSV of the rows currently shown. UTF-8 BOM so Excel reads accents correctly.
   function downloadCsv() {
@@ -240,7 +239,7 @@ export default function PartnerFeedbackPage() {
               </Button>
             </div>
             <div className="mb-4 flex gap-3">
-              {[{ label: t.averageEase, avg: easeAvg }, { label: t.averageComparison, avg: comparisonAvg }, { label: t.averageSatisfaction, avg: satAvg }].map(({ label, avg }) => {
+              {[{ label: t.averageEase, avg: easeAvg }, { label: t.averageComparison, avg: comparisonAvg }].map(({ label, avg }) => {
                 const c = avg.mean !== null ? FEEDBACK_RATING_COLORS[Math.min(5, Math.max(1, Math.round(avg.mean)))] : null;
                 return (
                 <div key={label} className={cn("w-56 rounded-lg border px-4 py-3", c ? `border-l-4 ${c.bg} ${c.borderLeft}` : "bg-white")}>
@@ -320,7 +319,7 @@ export default function PartnerFeedbackPage() {
                 </div>
 
                 <div className="mt-3 space-y-3">
-                  {([[t.ratingEase, f.ease_rating], [t.ratingComparison, f.comparison_rating], [t.ratingSatisfaction, f.satisfaction_rating]] as const)
+                  {([[t.ratingEase, f.ease_rating], [t.ratingComparison, f.comparison_rating]] as const)
                     .filter(([, n]) => n != null)
                     .map(([label, n]) => (
                       <div key={label} className="flex items-baseline gap-1.5">

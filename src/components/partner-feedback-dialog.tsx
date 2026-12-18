@@ -66,8 +66,8 @@ function RatingControl({ value, onChange, lowLabel, highLabel, labelledBy, butto
 }
 
 // The feedback questions and Send, shared by the sidebar pop-up and the inline
-// form on a document's Review & Submit page. A required ease rating, an
-// optional satisfaction rating and three optional text answers.
+// form on a document's Review & Submit page. Two required ratings (ease of use and the
+// comparison with reporting before PRISM) and three optional text answers.
 // Posts to /api/partner-feedback, which takes the partner from the session.
 // `inline`: smaller boxes, no heading or Cancel, and the form resets after a
 // "Send more feedback" so it can be used again in place.
@@ -91,7 +91,6 @@ export function PartnerFeedbackForm({
 }) {
   const [ease, setEase] = useState<number | null>(null);
   const [comparison, setComparison] = useState<number | null>(null);
-  const [satisfaction, setSatisfaction] = useState<number | null>(null);
   const [easy, setEasy] = useState("");
   const [hard, setHard] = useState("");
   const [suggest, setSuggest] = useState("");
@@ -99,9 +98,9 @@ export function PartnerFeedbackForm({
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isEmpty = ease === null && comparison === null && satisfaction === null && !easy.trim() && !hard.trim() && !suggest.trim();
+  const isEmpty = ease === null && comparison === null && !easy.trim() && !hard.trim() && !suggest.trim();
   const anyOver = [easy, hard, suggest].some((v) => wordCount(v) > MAX_WORDS);
-  const canSend = !disabled && !sending && !anyOver && ease !== null;
+  const canSend = !disabled && !sending && !anyOver && ease !== null && comparison !== null;
 
   useEffect(() => { onDirtyChange?.({ sent, isEmpty }); }, [sent, isEmpty, onDirtyChange]);
 
@@ -117,7 +116,6 @@ export function PartnerFeedbackForm({
           reportId,
           easeRating: ease,
           comparisonRating: comparison,
-          satisfactionRating: satisfaction,
           whatWasEasy: easy,
           whatWasHard: hard,
           suggestions: suggest,
@@ -137,7 +135,7 @@ export function PartnerFeedbackForm({
   }
 
   function reset() {
-    setEase(null); setComparison(null); setSatisfaction(null); setEasy(""); setHard(""); setSuggest(""); setSent(false); setError(null);
+    setEase(null); setComparison(null); setEasy(""); setHard(""); setSuggest(""); setSent(false); setError(null);
   }
 
   const rows = 2;
@@ -165,7 +163,6 @@ export function PartnerFeedbackForm({
       {!inline && (
         <div className="space-y-1">
           <h2 className="text-base font-semibold">{f.title}</h2>
-          <p className="text-sm text-muted-foreground">{f.requiredNote}</p>
         </div>
       )}
 
@@ -174,7 +171,7 @@ export function PartnerFeedbackForm({
         <RatingControl value={ease} onChange={setEase} lowLabel={f.easeLow} highLabel={f.easeHigh} labelledBy={id("ease-label")} />
       </div>
       <div className="space-y-1">
-        <p id={id("cmp-label")} className="text-sm font-medium">{labels.reviewPage.feedbackComparisonQuestion}</p>
+        <p id={id("cmp-label")} className="text-sm font-medium">{labels.reviewPage.feedbackComparisonQuestion}<RequiredMark /></p>
         <RatingControl
           value={comparison}
           onChange={setComparison}
@@ -201,10 +198,6 @@ export function PartnerFeedbackForm({
         <p id={id("suggest-hint")} className="text-xs text-muted-foreground">{f.suggestHint}</p>
         <Textarea id={id("suggest")} aria-describedby={id("suggest-hint")} rows={rows} className={BOX} value={suggest} maxLength={2000} onChange={(e) => setSuggest(e.target.value)} />
         {wordCount(suggest) > MAX_WORDS && <FeedbackWordCount value={suggest} />}
-      </div>
-      <div className="space-y-1">
-        <p id={id("sat-label")} className="text-sm font-medium">{f.satisfactionQuestion}</p>
-        <RatingControl value={satisfaction} onChange={setSatisfaction} lowLabel={f.satisfactionLow} highLabel={f.satisfactionHigh} labelledBy={id("sat-label")} />
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}

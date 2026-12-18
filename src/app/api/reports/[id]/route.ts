@@ -33,7 +33,7 @@ export async function GET(
     const rows = await query(
       `SELECT
          r.id, r.project_id, r.year, r.report_type, r.data_type,
-         r.report_submission_date, r.authorized, r.status, r.created_at,
+         r.report_submission_date, r.authorized, r.status, r.created_at, r.show_final_budget,
          ${updateCols.length ? updateCols.join(", ") + "," : ""}
          p.project_title,
          p.short_name   AS project_short_name,

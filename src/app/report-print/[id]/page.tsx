@@ -104,6 +104,7 @@ function makePrintCss(docName: string): string {
 
 interface ReportMeta {
   id: number; project_id: number; year: number; report_type: string;
+  show_final_budget?: boolean;
   data_type: string; report_submission_date: string | null;
   status: string; project_title: string;
   project_short_name: string | null; partner_short_name: string | null; partner_long_name: string | null;
@@ -1108,13 +1109,16 @@ export default function ReportPrintPage() {
           const showComp = !isHidden("complementary");
           const secNo = showExp || showComp ? nextNo() : 0;
           let sub = 0;
-          const budgetNo = showExp ? ++sub : 0;
+          // A Final Report leaves the Budget out unless the admin switch is on (for every viewer).
+          const showBudgetPart = showExp && !(isFinalReport && report.show_final_budget !== true);
+          const budgetNo = showBudgetPart ? ++sub : 0;
           const transferNo = showExp ? ++sub : 0;
           const compNo = showComp ? ++sub : 0;
           return (
         <Section num={secNo} title={labels.sections.fundingExpenditure} hide={!showExp && !showComp}>
           {showExp && (
           <>
+          {showBudgetPart && (
           <SubSection title={`${secNo}.${budgetNo} ${labels.sections.expenditure}`} error={sectionErrors["expenditure"]} first>
             {expenditure && expCats.length > 0 && expCurrentYear != null ? (() => {
               const totalBudget = expCats.reduce((sum, c) => sum + approvedFor(c.id), 0);
@@ -1156,9 +1160,10 @@ export default function ReportPrintPage() {
               expenditure && <Empty />
             )}
           </SubSection>
+          )}
 
           {/* ── Transfers to Implementing Partners (part of Budget) ── */}
-          <SubSection title={`${secNo}.${transferNo} ${labels.sections.transfers}`} error={sectionErrors["transfers"]}>
+          <SubSection title={`${secNo}.${transferNo} ${labels.sections.transfers}`} error={sectionErrors["transfers"]} first={!showBudgetPart}>
             {transferRows.length > 0 && transferCurrentYear != null ? (
               <>
               <table style={TABLE_STYLE}>

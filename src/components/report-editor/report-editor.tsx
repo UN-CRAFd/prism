@@ -230,7 +230,26 @@ export function ReportEditor({
     const t = instructionText(key);
     return typeof t === "string" && t.trim() !== "" ? <Notice variant="info">{formatInstruction(t)}</Notice> : null;
   };
-  const showBudget = dataType !== "update" || (activeUpdate?.unlocked_sections ?? []).includes("expenditure");
+  // Final Reports: the budget table is hidden from partners unless the admin switch is on.
+  const isFinalReportDoc = dataType !== "update" && selectedReport?.report_type === "final";
+  const budgetHiddenFromPartner = isFinalReportDoc && mode !== "admin" && selectedReport?.show_final_budget !== true;
+  const showBudget = !budgetHiddenFromPartner && (dataType !== "update" || (activeUpdate?.unlocked_sections ?? []).includes("expenditure"));
+  async function toggleFinalBudget() {
+    if (!reportId) return;
+    const next = selectedReport?.show_final_budget !== true;
+    const apply = (v: boolean) => setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, show_final_budget: v } : r)));
+    apply(next);
+    const res = await fetch("/api/expenditure", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reportId, show_final_budget: next }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      apply(!next);
+      const err = res ? await res.json().catch(() => ({})) : {};
+      setError((err as { error?: string }).error || labels.common.saveFailed);
+    }
+  }
 
   // Keep-alive: each section mounts once and is hidden via the `hidden` attribute
   // rather than being unmounted on tab switch. visitedRef tracks which sections have
@@ -863,11 +882,11 @@ export function ReportEditor({
   // section incomplete, removes its tick or blocks Submit.
   const [budgetOver, setBudgetOver] = useState(false);
   useEffect(() => {
-    if (params.section !== "review" || !reportId || !sections.some((s) => s.value === "expenditure")) { setBudgetOver(false); return; }
+    if (params.section !== "review" || !reportId || budgetHiddenFromPartner || !sections.some((s) => s.value === "expenditure")) { setBudgetOver(false); return; }
     let cancelled = false;
     fetchBudgetOverspent(reportId).then((v) => { if (!cancelled) setBudgetOver(v); }).catch(() => {});
     return () => { cancelled = true; };
-  }, [params.section, reportId, sections]);
+  }, [params.section, reportId, sections, budgetHiddenFromPartner]);
 
   // Overview is left out: its only requirement is the agreement, which sits on
   // Review & Submit itself.
@@ -879,7 +898,7 @@ export function ReportEditor({
             value: s.value,
             label: s.label,
             count: sectionCounts[s.value],
-            overspent: s.value === "expenditure" && budgetOver,
+            overspent: s.value === "expenditure" && budgetOver && !budgetHiddenFromPartner,
           }))
       : [];
 
@@ -1234,6 +1253,21 @@ export function ReportEditor({
               <div hidden={params.section !== "expenditure"} className={cn(fillHeight && "flex flex-col flex-1 min-h-0")}>
                 {showBudget && (
                   <div className="space-y-4">
+                    {isFinalReportDoc && mode === "admin" && (
+                      <div
+                        role="switch"
+                        aria-checked={selectedReport?.show_final_budget === true}
+                        tabIndex={0}
+                        onClick={toggleFinalBudget}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleFinalBudget(); } }}
+                        className="inline-flex cursor-pointer select-none items-center gap-2 text-xs text-crafd-grey-800"
+                      >
+                        <span className={cn("relative inline-block h-5 w-9 shrink-0 rounded-full border transition-colors", selectedReport?.show_final_budget === true ? "border-crafd-yellow-600 bg-crafd-yellow-400" : "border-crafd-grey-200 bg-crafd-grey-100")}>
+                          <span className={cn("absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-all", selectedReport?.show_final_budget === true ? "left-[18px]" : "left-0.5")} />
+                        </span>
+                        {labels.reportUi.showFinalBudget}
+                      </div>
+                    )}
                     <h3 className="t-heading-editor">{labels.sections.expenditure}</h3>
                     {partInstruction("expenditure")}
                     <ExpenditurePartnerEditor
@@ -1247,7 +1281,7 @@ export function ReportEditor({
                     the budget table. Reports always carry it; a project update only
                     when its modules include the Budget "+ transfers" add-on. */}
                 {showTransfers && (
-                  <div className="mt-10 space-y-4">
+                  <div className={cn("space-y-4", showBudget && "mt-10")}>
                     <h3 className="t-heading-editor">{labels.sections.transfers}</h3>
                     {partInstruction("transfers")}
                     <ContributorMatrix
@@ -1263,7 +1297,7 @@ export function ReportEditor({
                 {/* Complementary Funding — below Transfers; its data and comments keep the
                     "complementary" key. */}
                 {showComplementary && (
-                  <div className="mt-10 space-y-4">
+                  <div className={cn("space-y-4", (showBudget || showTransfers) && "mt-10")}>
                     <h3 className="t-heading-editor">{labels.sections.complementary}</h3>
                     {partInstruction("complementary")}
                     <ContributorMatrix
@@ -1323,7 +1357,7 @@ export function ReportEditor({
             <ReviewSubmitPage
               documentKind={isUpdateDoc ? "update" : selectedReport.report_type === "final" ? "final" : "annual"}
               incomplete={incompleteForReview}
-              overBudgetItem={budgetOver && sectionCompletion?.expenditure === true
+              overBudgetItem={budgetOver && !budgetHiddenFromPartner && sectionCompletion?.expenditure === true
                 ? sections.find((s) => s.value === "expenditure") ?? undefined
                 : undefined}
               checking={sectionCompletion === null}

@@ -361,6 +361,23 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  // Admin switch (Final Reports): show the budget table to the partner on this report.
+  if (typeof body.show_final_budget === "boolean" && body.reportId && !body.categoryId) {
+    const admin = await requireAdmin();
+    if (admin instanceof NextResponse) return admin;
+    try {
+      const rows = await query(
+        `UPDATE reporting_platform.reports SET show_final_budget = $2 WHERE id = $1 RETURNING id`,
+        [body.reportId, body.show_final_budget]
+      );
+      if (!rows.length) return NextResponse.json({ error: "Report not found" }, { status: 404 });
+      return NextResponse.json({ ok: true, show_final_budget: body.show_final_budget });
+    } catch (err) {
+      logger.error("PATCH /api/expenditure (show final budget) error:", err);
+      return NextResponse.json({ error: "Request failed" }, { status: 500 });
+    }
+  }
+
   const { reportId, categoryId } = body;
   // Indirect support costs are not a budget category, so they are saved on their
   // own: { reportId, indirect_expenditure } with no categoryId.

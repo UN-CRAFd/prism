@@ -48,13 +48,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const withModules = await hasUpdateModuleColumns();
-    const meta = await query<{ project_id: number; data_type: string; report_type: string | null; update_modules: string[] | null }>(
-      `SELECT project_id, data_type, report_type, ${withModules ? "update_modules" : "NULL::text[] AS update_modules"}
+    const meta = await query<{ project_id: number; data_type: string; report_type: string | null; show_final_budget: boolean; update_modules: string[] | null }>(
+      `SELECT project_id, data_type, report_type, show_final_budget, ${withModules ? "update_modules" : "NULL::text[] AS update_modules"}
          FROM reporting_platform.reports WHERE id = $1`,
       [reportId]
     );
     if (meta.length === 0) return NextResponse.json({ error: "Report not found" }, { status: 404 });
-    const { project_id: projectId, data_type: dataType, report_type: reportType, update_modules: updateModules } = meta[0];
+    const { project_id: projectId, data_type: dataType, report_type: reportType, show_final_budget: showFinalBudget, update_modules: updateModules } = meta[0];
     // Annual report, final report or project update: each has its own word
     // limits and (for reports) its own hidden sections (lib/report-variant.ts).
     const variant = reportVariant(dataType, reportType);
@@ -425,7 +425,8 @@ export async function GET(req: NextRequest) {
     // subsection of the Funding & Expenditure page and can be hidden on its own.
     const hiddenSections = hiddenSectionsFor(variant, await getHiddenReportSections());
     // Reports always have the Budget part; updates only with the Budget module.
-    const showsBudget = dataType !== "update" || hasModule(updateModules, "expenditure");
+    // Final Reports hide the budget table from the partner unless the admin switch is on.
+    const showsBudget = variant === "final" ? showFinalBudget === true : dataType !== "update" || hasModule(updateModules, "expenditure");
     const showsComplementary = dataType === "update"
       ? hasModule(updateModules, "complementary")
       : !hiddenSections.includes("complementary");

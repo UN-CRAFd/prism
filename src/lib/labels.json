@@ -2605,6 +2605,7 @@
     "skippedMany": "{count} projects without a start date or duration are not shown."
   },
   "reportUi": {
+    "showFinalBudget": "Show budget table to partner",
     "startReport": "Start report",
     "unknownError": "Unknown error",
     "justificationLoadFailed": "Failed to load justification",

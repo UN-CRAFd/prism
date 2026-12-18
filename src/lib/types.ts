@@ -24,6 +24,8 @@ export interface Report {
   authorized?: boolean;
   data_type?: "report" | "prodoc" | "update";
   unlocked_sections?: string[];
+  /** Final Reports: admin switch — partners see the budget table only when true. */
+  show_final_budget?: boolean;
   /** Project update only: the update categories it covers (matrix columns). */
   update_types?: string[];
   /** Project update only: the modules it contains (matrix rows). */

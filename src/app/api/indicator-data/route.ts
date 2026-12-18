@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool, { query } from "@/lib/db";
 import { requireSession, requireAdmin, guardReport, guardRow, forbidden } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { PARTNER_EDITABLE_STATUSES } from "@/lib/report-status";
 import { hasUpdateIndex } from "@/lib/report-conflict";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { documentTitle } from "@/lib/project-updates";
@@ -49,13 +50,22 @@ function validateYear(v: unknown, fieldName: string): NextResponse | null {
   return null;
 }
 
-// Keep existing annual reports AND project updates in sync when a
-// project-document indicator is added after they were created. The unique
-// constraint makes this safe to call repeatedly while loading a document.
+// Keep annual/final reports AND project updates that are still partner-editable in step with the
+// project document's indicators (the ProDoc is the source). Loading a document calls this for the
+// whole project, so the rule is applied to every document that qualifies.
+//
+//  - Only documents whose workflow status is partner-editable (PARTNER_EDITABLE_STATUSES: Open or
+//    Partner Review, the same set guardReport's requireOpen uses) are touched. Submitted, under
+//    review, approved or closed documents get no inserts and no updates.
+//  - ProDoc indicators missing from such a document are inserted.
+//  - Indicators it already has are updated from the ProDoc, but only the ProDoc-owned columns:
+//    baseline_value, baseline_year, target_value, target_year, linked_activity_id, linked_results
+//    and sort_order. Partner-entered fields (achieved_value, status, comment, ...) are never
+//    changed. Rows already identical are skipped, so a plain load writes nothing.
 //
 // Updates are included because an update that carries the Indicators page must
-// show exactly what an annual report would — without this it would be stuck with
-// whatever the prodoc held on the day it was created.
+// show exactly what an annual report would. The unique (report_id, indicator_id)
+// constraint makes this safe to call repeatedly while loading a document.
 async function syncAnnualIndicators(projectId: number) {
   await query(
     `INSERT INTO reporting_platform.indicator_data
@@ -68,8 +78,21 @@ async function syncAnnualIndicators(projectId: number) {
        JOIN reporting_platform.indicator_data pd ON pd.report_id = prodoc.id
       WHERE annual.project_id = $1
         AND annual.data_type IN ('report', 'update')
-     ON CONFLICT (report_id, indicator_id) DO NOTHING`,
-    [projectId]
+        AND annual.status::text = ANY($2::text[])
+     ON CONFLICT (report_id, indicator_id) DO UPDATE SET
+       baseline_value     = EXCLUDED.baseline_value,
+       baseline_year      = EXCLUDED.baseline_year,
+       target_value       = EXCLUDED.target_value,
+       target_year        = EXCLUDED.target_year,
+       linked_activity_id = EXCLUDED.linked_activity_id,
+       linked_results     = EXCLUDED.linked_results,
+       sort_order         = EXCLUDED.sort_order
+     WHERE (indicator_data.baseline_value, indicator_data.baseline_year, indicator_data.target_value, indicator_data.target_year,
+            indicator_data.linked_activity_id, indicator_data.linked_results, indicator_data.sort_order)
+           IS DISTINCT FROM
+           (EXCLUDED.baseline_value, EXCLUDED.baseline_year, EXCLUDED.target_value, EXCLUDED.target_year,
+            EXCLUDED.linked_activity_id, EXCLUDED.linked_results, EXCLUDED.sort_order)`,
+    [projectId, PARTNER_EDITABLE_STATUSES]
   );
 }
 

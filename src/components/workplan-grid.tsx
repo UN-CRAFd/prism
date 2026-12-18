@@ -28,7 +28,7 @@ import { LoadingState } from "@/components/admin/shared";
 import { cn, formatDate } from "@/lib/utils";
 import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { ItemComments } from "@/components/report-editor/comments-context";
-import { HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR, HEAD_TEXT, SUBHEAD_TEXT } from "@/components/report-editor/matrix-table";
+import { CURRENT_YEAR_HEAD, HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR, HEAD_TEXT, SUBHEAD_TEXT } from "@/components/report-editor/matrix-table";
 import { useReadOnly } from "@/components/ui/read-only-context";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { InfoPopover } from "@/components/ui/info-popover";
@@ -205,7 +205,7 @@ interface Ramp { outcome: string; output: string; activity: string }
 const RAMP_PRODOC: Ramp = { outcome: "#F9E1AD", output: "#FDF7EA", activity: "#FFFFFF" };
 // Reports and project updates: greys, so the light-orange "fill this in" cues
 // (ACTION_BG) stand out.
-const RAMP_REPORT: Ramp = { outcome: "#CFCFCF", output: "#E7E7E7", activity: "#FFFFFF" };
+const RAMP_REPORT: Ramp = { outcome: "#F0F0EE", output: "#F8F8F6", activity: "#FFFFFF" };
 const LEVEL_STEP = 1.25; // rem per level
 const LEVEL_PAD = 0.75;  // rem between the table edge and the outcome text
 type Depth = 0 | 1 | 2;
@@ -322,9 +322,11 @@ function BandFill({ quarters, yearStart, extension, leading = [], trailing, acti
 // marked as extension only when every one of its quarters is.
 // `firstRule={false}` drops the divider before the first year / quarter, to match
 // the body (see BandFill).
-function QuarterHeader({ quarters, leadCols, trailCols, extension, firstRule = true }: { quarters: string[]; leadCols: ReactNode; trailCols: ReactNode; extension?: Set<string>; firstRule?: boolean }) {
+function QuarterHeader({ quarters, leadCols, trailCols, extension, firstRule = true, editableQuarters }: { quarters: string[]; leadCols: ReactNode; trailCols: ReactNode; extension?: Set<string>; firstRule?: boolean; editableQuarters?: Set<string> }) {
   const groups = groupQuartersByYear(quarters);
   const isExtension = (key: string) => extension?.has(key) ?? false;
+  // Report grid only: the quarters the partner fills in get the same highlight as the Indicators current year.
+  const isEditable = (key: string) => !isExtension(key) && (editableQuarters?.has(key) ?? false);
 
   // Sticky two-row header pinned to the page's scroll container: the year row at
   // the top, the quarter row directly below it. That offset used to be a fixed
@@ -357,7 +359,7 @@ function QuarterHeader({ quarters, leadCols, trailCols, extension, firstRule = t
             style={{ boxShadow: gi === 0 && !firstRule ? HEAD_SHADOW : HEAD_SHADOW_L }}
             className={cn(
               "sticky top-0 z-20 h-8 px-1 py-2 text-center",
-              g.quarters.every((q) => isExtension(q.key)) ? EXTENSION_HEAD : cn(HEAD_BG, HEAD_COLOR),
+              g.quarters.every((q) => isExtension(q.key)) ? EXTENSION_HEAD : cn(g.quarters.some((q) => isEditable(q.key)) ? CURRENT_YEAR_HEAD : HEAD_BG, HEAD_COLOR),
               HEAD_TEXT
             )}
           >
@@ -374,7 +376,7 @@ function QuarterHeader({ quarters, leadCols, trailCols, extension, firstRule = t
               style={{ boxShadow: i === 0 && (gi > 0 || firstRule) ? HEAD_SHADOW_L : HEAD_SHADOW, top: yearRowHeight }}
               className={cn(
                 "sticky z-20 px-0.5 py-1 text-center w-7 min-w-7",
-                isExtension(q.key) ? EXTENSION_HEAD : cn(HEAD_BG, HEAD_COLOR),
+                isExtension(q.key) ? EXTENSION_HEAD : cn(isEditable(q.key) ? CURRENT_YEAR_HEAD : HEAD_BG, HEAD_COLOR),
                 SUBHEAD_TEXT
               )}
             >
@@ -772,6 +774,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
           <QuarterHeader
             quarters={quarters}
             extension={extensionKeys}
+            editableQuarters={activeUpdate != null && !isFinal ? new Set(quarters) : undefined}
             // The header keeps the divider before the first year (the body
             // drops it, so "Timeline" runs straight into the quarters).
             // Column order: Activity | Progress update | Timeline | quarters |
@@ -781,12 +784,12 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
             leadCols={
               <>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW, width: "45%" }} className={cn("sticky top-0 z-20 text-left px-3 py-2 min-w-[440px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)} />
-                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom whitespace-nowrap", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.progressUpdateHeader}<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle={labels.workplanHelp.progressUpdateHeader} descriptionHeading={labels.common.aboutColumn} /></span></th>
+                <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: PROGRESS_W, minWidth: PROGRESS_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom whitespace-nowrap", CURRENT_YEAR_HEAD, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.progressUpdateHeader}<RequiredMark /><span className="ml-1.5 inline-block align-middle"><InfoPopover description={labels.workplanHelp.progressUpdate} triggerTitle={labels.workplanHelp.progressUpdateHeader} descriptionHeading={labels.common.aboutColumn} /></span></th>
                 <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L }} className={cn("sticky top-0 z-20 text-left px-2 py-2 w-[72px] align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.timelineHeader}</th>
               </>
             }
             trailCols={
-              <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", HEAD_BG, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}<RequiredMark /></th>
+              <th rowSpan={2} style={{ boxShadow: HEAD_SHADOW_L, width: DESC_W, minWidth: DESC_W }} className={cn("sticky top-0 z-20 text-left px-2 py-2 align-bottom", CURRENT_YEAR_HEAD, HEAD_COLOR, HEAD_TEXT)}>{labels.workplanHelp.explanationHeader}<RequiredMark /></th>
             }
           />
           <tbody>
@@ -831,9 +834,9 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                     {/* Blank slot the width of the outcome / output arrows, so
                         every level's label steps in by the same amount. */}
                     <span aria-hidden className="w-4 shrink-0" />
-                    <p className="text-sm font-normal leading-snug flex-1">
+                    <p className="text-sm font-normal leading-snug flex-1 text-crafd-grey-600">
                       {/* "1.1.1. ACTIVITY", styled like the project document's label. */}
-                      <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums text-crafd-grey-900">
+                      <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">
                         {a.activity_num ? `${a.activity_num}. ` : ""}{labels.workplanHelp.activityPrefix}
                       </span>
                       {a.activity_text}
@@ -853,7 +856,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                       <td className="pr-3 py-2 text-sm font-normal text-crafd-grey-900" style={textPad(0)}>
                         <div className="flex items-start gap-2">
                           <CollapseToggle collapsed={outcomeCollapsed} label="outcome" className="mt-0.5" onToggle={() => setCollapsedOutcomes((p) => ({ ...p, [outcomeKey]: !p[outcomeKey] }))} />
-                          <p className="flex-1 leading-snug"><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{labels.workplanHelp.outcomePrefix.replace("{num}", String(outcomeOrdinal))}</span>{a.outcome}</p>
+                          <p className="flex-1 leading-snug text-crafd-grey-600"><span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{labels.workplanHelp.outcomePrefix.replace("{num}", String(outcomeOrdinal))}</span>{a.outcome}</p>
                         </div>
                       </td>
                       <BandFill quarters={quarters} yearStart={yearStart} extension={extensionKeys} leading={[true, true]} trailing={[true]} firstRule={false} plain />
@@ -866,7 +869,7 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
                           {/* No folding on outputs here (only outcomes fold): a blank slot
                               the arrow's width keeps the text in line with the other levels. */}
                           <span aria-hidden className="w-4 shrink-0" />
-                          <p className="flex-1 leading-snug">
+                          <p className="flex-1 leading-snug text-crafd-grey-600">
                             {a.objective_num && (
                               <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide tabular-nums">{labels.workplanHelp.outputPrefix.replace("{num}", a.objective_num)}</span>
                             )}

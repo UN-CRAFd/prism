@@ -75,6 +75,7 @@ export function MatrixTableShell({
   trailingCols = [],
   fillHeight = false,
   hugContent = false,
+  hideYearRow = false,
   footer,
   children,
 }: {
@@ -102,6 +103,9 @@ export function MatrixTableShell({
   // this only decides whether a short table draws its border around the rows and
   // leaves the rest blank, or around the whole (mostly empty) slot.
   hugContent?: boolean;
+  // Leave out the year-group header row: the leading and trailing columns then sit in the
+  // sub-column row (rowSpan 1) and the frozen header is that single row (sticks at top 0).
+  hideYearRow?: boolean;
   // Rendered inside the layout slot, directly under the card, so it tracks the
   // card's real bottom edge. A control left as a sibling of the slot gets pinned to
   // the bottom of the tab instead, stranded far below a short table. Turning the
@@ -131,7 +135,8 @@ export function MatrixTableShell({
     )} style={{ "--scroll-fade-left": `${frozenWidth}px` } as CSSProperties}>
       <table className={MATRIX_TABLE} style={{ minWidth }}>
         <thead>
-          {/* Year-group header */}
+          {/* Year-group header (left out with hideYearRow) */}
+          {!hideYearRow && (
           <tr className="text-xs">
             {leadingCols.map((c, i) => (
               <th
@@ -169,8 +174,18 @@ export function MatrixTableShell({
               </th>
             ))}
           </tr>
-          {/* Sub-column header */}
+          )}
+          {/* Sub-column header (with hideYearRow it is the only header row, so it also carries the leading and trailing columns) */}
           <tr className="text-xs">
+            {hideYearRow && leadingCols.map((c, i) => (
+              <th
+                key={`lead-${i}`}
+                style={fillHeight ? { ...c.style, top: 0, zIndex: 40 } : c.style}
+                className={cn(c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left", "border-r", HEAD_CELL, fillHeight && "sticky")}
+              >
+                {c.label}
+              </th>
+            ))}
             {years.map((year) => {
               const bg = year === currentYear ? CURRENT_YEAR_HEAD : SUBHEAD_BG;
               const cols = (year !== currentYear && pastSubCols) ? pastSubCols : subCols;
@@ -179,7 +194,7 @@ export function MatrixTableShell({
                   {cols.map((sc, i) => (
                     <th
                       key={i}
-                      className={cn("px-2 py-1.5 border-b", sc.align === "right" ? "text-right" : sc.align === "center" ? "text-center" : "text-left", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, i === 0 && "border-l", sc.minWidth, bg, fillHeight && cn("sticky z-30", SUBHEAD_STICKY_TOP))}
+                      className={cn("px-2 py-1.5 border-b", sc.align === "right" ? "text-right" : sc.align === "center" ? "text-center" : "text-left", HEAD_DIVIDER, SUBHEAD_TEXT, HEAD_COLOR, i === 0 && "border-l", sc.minWidth, bg, fillHeight && cn("sticky z-30", hideYearRow ? "top-0" : SUBHEAD_STICKY_TOP))}
                     >
                       {sc.label}
                     </th>
@@ -187,6 +202,11 @@ export function MatrixTableShell({
                 </Fragment>
               );
             })}
+            {hideYearRow && trailingCols.map((c, i) => (
+              <th key={`trail-${i}`} className={cn(c.className, fillHeight && "sticky top-0 z-30")}>
+                {c.label}
+              </th>
+            ))}
           </tr>
         </thead>
         {children}

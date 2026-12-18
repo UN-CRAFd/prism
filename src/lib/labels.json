@@ -710,6 +710,7 @@
     "activityPrefix": "Activity:"
   },
   "indicators": {
+    "finalReportHeader": "Final Report",
     "selectStatus": "Select status",
     "statuses": {
       "on_track": "On track",

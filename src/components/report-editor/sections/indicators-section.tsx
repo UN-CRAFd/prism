@@ -113,8 +113,12 @@ export function IndicatorsSection({
     ? [...indicatorRecords.filter((r) => shownRecords.has(r.report_id)).map((r) => r.report_id), CURRENT_KEY]
     : years.visibleYears;
   const recordTitle = new Map(indicatorRecords.map((r) => [r.report_id, r.title]));
+  // Final Report: with only the current columns showing there is no year band at all; with past
+  // records shown, the current group is headed "Final Report" instead of the year.
+  const isFinalReport = indicatorReportType === "final" && !isUpdate;
+  const hideYearRow = isFinalReport && visibleKeys.length === 1;
   const keyLabel = byDocument
-    ? (key: number) => (key === CURRENT_KEY ? indicatorCurrentYear : recordTitle.get(key) ?? key)
+    ? (key: number) => (key === CURRENT_KEY ? (isFinalReport ? labels.indicators.finalReportHeader : indicatorCurrentYear) : recordTitle.get(key) ?? key)
     : undefined;
   const pastCell = (row: IndicatorMatrixRow, key: number): IndicatorYearCell | undefined =>
     byDocument ? row.byRecord?.[key] : row.byYear[key];
@@ -140,6 +144,7 @@ export function IndicatorsSection({
       <MatrixTableShell
         fillHeight={fillHeight}
         hugContent
+        hideYearRow={hideYearRow}
         minWidth={IND_FROZEN_WIDTH}
         leadingCols={[
           {

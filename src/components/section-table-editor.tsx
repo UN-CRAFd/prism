@@ -1148,6 +1148,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     requiredField: "achievement",
     addLabel: labels.partnerEditor.addAchievement,
     emptyText: labels.partnerEditor.emptyKeyAchievements,
+    min: 3,
     max: 3,
     fields: [
       { key: "achievement", header: labels.keyAchievements.columns.achievement, remark: labels.keyAchievements.remarks.achievement, type: "textarea", placeholder: labels.placeholders.achievement, headClass: "w-[35%]", required: true, limitKey: "key_achievements.achievement" },
@@ -1171,7 +1172,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     endpoint: "/api/results",
     requiredField: "context",
     addLabel: labels.partnerEditor.addResult,
-    min: 3,
+    min: 1,
     max: 3,
     fields: [
       { key: "context", header: labels.results.columns.context, remark: labels.results.remarks.context, type: "textarea", placeholder: labels.placeholders.resultContext, headClass: "w-[25%]", required: true, limitKey: "results.context" },
@@ -1185,6 +1186,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     requiredField: "lesson_learned",
     addLabel: labels.partnerEditor.addLesson,
     emptyText: labels.partnerEditor.emptyLessons,
+    min: 1,
     max: 5,
     fields: [
       { key: "category", header: labels.lessons.columns.category, remark: labels.lessons.remarks.category, type: "multiselect", options: optionValues("lessonsCategory"), placeholder: labels.placeholders.lessonCategory, headClass: "w-52", required: true },
@@ -1196,8 +1198,8 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     endpoint: "/api/external-coverage",
     requiredField: "description",
     addLabel: labels.partnerEditor.addCoverage,
+    min: 1,
     max: 3,
-    seed: 3,
     fields: [
       { key: "type", header: labels.externalCoverage.columns.type, remark: labels.externalCoverage.remarks.type, type: "select", options: optionValues("externalCoverageType"), headClass: "w-44", placeholder: labels.placeholders.coverageType, required: true },
       { key: "description", header: labels.externalCoverage.columns.description, remark: labels.externalCoverage.remarks.description, type: "textarea", placeholder: labels.placeholders.coverageDescription, headClass: "w-[28%]", required: true, limitKey: "external_coverage.description" },

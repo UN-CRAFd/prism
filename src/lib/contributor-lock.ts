@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 
 // Transfers and Complementary Funding rows that come from an earlier report are locked:
-// a row "comes from an earlier report" when its organization has an amount recorded in
-// another year of the same project. On such a row the organization identity (name, website,
+// a row "comes from an earlier report" when its organization has a line in a document of the
+// same project from an EARLIER year (nothing else counts). On such a row the organization identity (name, website,
 // type) can't be edited and the row can't be deleted; the current-year amount and linked
 // activities stay editable. The check is made here too, so it can't be bypassed.
 
 const KINDS = {
-  transfers: { data: "transfer_data", master: "transfer_partners", entity: "transfer_partner_id", amount: "amount_transferred" },
-  complementary: { data: "complementary_data", master: "complementary_contributors", entity: "contributor_id", amount: "contribution_amount" },
+  transfers: { data: "transfer_data", master: "transfer_partners", entity: "transfer_partner_id" },
+  complementary: { data: "complementary_data", master: "complementary_contributors", entity: "contributor_id" },
 } as const;
 
 export type ContributorKind = keyof typeof KINDS;
@@ -17,8 +17,8 @@ export type ContributorKind = keyof typeof KINDS;
 export const CONTRIBUTOR_LOCKED_MESSAGE =
   "This row comes from an earlier report, so its organization details can't be changed or the row deleted. You can still update this year's amount and linked activities.";
 
-/** True when `entityId` has an amount recorded in a year other than the year of `reportId`. */
-export async function hasOtherYearAmounts(kind: ContributorKind, entityId: string | number, reportId: string | number): Promise<boolean> {
+/** True when `entityId` has a line in a document of an earlier year than `reportId`'s. */
+export async function hasEarlierYearLine(kind: ContributorKind, entityId: string | number, reportId: string | number): Promise<boolean> {
   const k = KINDS[kind];
   const rows = await query(
     `SELECT 1
@@ -26,8 +26,7 @@ export async function hasOtherYearAmounts(kind: ContributorKind, entityId: strin
        JOIN reporting_platform.reports r   ON r.id = d.report_id
        JOIN reporting_platform.reports cur ON cur.id = $2 AND cur.project_id = r.project_id
       WHERE d.${k.entity} = $1
-        AND r.year <> cur.year
-        AND d.${k.amount} IS NOT NULL
+        AND r.year < cur.year
       LIMIT 1`,
     [entityId, reportId]
   );
@@ -45,7 +44,7 @@ export async function refuseIfLocked(kind: ContributorKind, entityId: string | n
     [entityId, reportId]
   );
   if (!same.length) return NextResponse.json({ error: "reportId does not belong to this organization's project" }, { status: 400 });
-  if (await hasOtherYearAmounts(kind, entityId, reportId)) {
+  if (await hasEarlierYearLine(kind, entityId, reportId)) {
     return NextResponse.json({ error: CONTRIBUTOR_LOCKED_MESSAGE }, { status: 403 });
   }
   return null;

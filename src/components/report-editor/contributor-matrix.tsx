@@ -548,13 +548,11 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
   const visibleYears = finalReport ? years : chipYears;
   const readOnly = useReadOnly();
 
-  // "Nothing to report" confirmation (reports.no_*_confirmed). The section counts as
-  // complete with zero rows only when it is set; the server clears it when a row is
-  // added, so it is mirrored here. "Rows" = this report's own lines — a project's
-  // organisations from other years are context only and don't count.
+  // "Nothing to report" confirmation (reports.no_*_confirmed). Only offered while the table has
+  // no rows at all; once rows are listed (this document's, or earlier years') the tick plays no
+  // part. The server clears it when a row is added, so it is mirrored here.
   const [noRowsConfirmed, setNoRowsConfirmed] = useState(false);
   const [noRowsSaving, setNoRowsSaving] = useState(false);
-  const lineCount = rows.filter((r) => r.currentLineId != null).length;
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/report-no-rows?reportId=${props.reportId}&section=${config.section}`)
@@ -563,7 +561,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
       .catch(() => {});
     return () => { cancelled = true; };
   }, [props.reportId, config.section]);
-  useEffect(() => { if (lineCount > 0) setNoRowsConfirmed(false); }, [lineCount]);
+  useEffect(() => { if (rows.length > 0) setNoRowsConfirmed(false); }, [rows.length]);
 
   async function setNoRows(confirmed: boolean) {
     setNoRowsSaving(true);
@@ -606,10 +604,10 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
   // Final Reports: one row's amounts summed over every year (the current year live from the typed value).
   const rowTotal = (row: MatrixRow) => years.reduce((s, y) => s + cellAmount(row, y), 0);
   const grandTotal = rows.reduce((s, r) => s + rowTotal(r), 0);
-  // A row "comes from an earlier report" when it has an amount in any year other than this one:
+  // A row "comes from an earlier report" when it has a line in a document of an earlier year:
   // its identity is read-only and it can't be deleted (the server refuses both too).
   const isLocked = (row: MatrixRow) =>
-    Object.entries(row.byYear).some(([y, c]) => Number(y) !== currentYear && c?.amount != null);
+    currentYear != null && Object.entries(row.byYear).some(([y, c]) => c != null && Number(y) < currentYear);
 
   // Add a blank row — the partner fills every field inline in the table. Sits directly
   // under the table (the shell's `footer` slot keeps it on the card's real bottom
@@ -626,11 +624,6 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
       onChange={setNoRows}
     />
   );
-  // Columns of the table below: frozen identity columns + every visible year + delete column.
-  const totalCols =
-    (showWebsite ? 3 : 2) + (finalReport ? 1 : 0) +
-    visibleYears.reduce((n, y) => n + (y === currentYear ? 1 + (showActivities ? 1 : 0) : 1), 0) +
-    1;
   // Adding a line ends "nothing to report": clear the saved flag now (not once the line is
   // saved), so completion and the sidebar tick update straight away. A failure is reported
   // through onError but doesn't block the new line.
@@ -811,14 +804,6 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                   </tr>
                 );
               })}
-              {/* The report has no lines of its own (only other years' organisations, shown
-                  as context above): the empty state follows them, as plain full-width cell
-                  (not sticky), so the frozen columns never clip it. */}
-              {lineCount === 0 && (
-                <tr>
-                  <td colSpan={totalCols} className="border-t px-4">{emptyState}</td>
-                </tr>
-              )}
             </tbody>
             <tfoot>
               <tr className="text-sm font-semibold">

@@ -162,8 +162,9 @@ async function getMatrix(reportId: string) {
   }
   const { project_id: projectId, year: currentYear, report_type: reportType, data_type: dataType, start_year: startYear } = meta[0];
 
-  // Every contribution line across the whole project, all years — so a contributor
-  // entered in any report shows in every year's matrix (prior years read-only).
+  // The lines this document lists: its own, plus those of documents from an EARLIER year of the
+  // project (shown as read-only earlier-year columns). Lines of later years, and of other
+  // documents of the same year, are left out — not listed, not in any column.
   const rows = await query<MatrixRawRow>(
     `SELECT d.id, d.report_id, d.contributor_id,
             d.contribution_amount, ${ACTIVITY_IDS_AGG}, d.sort_order,
@@ -174,8 +175,9 @@ async function getMatrix(reportId: string) {
        JOIN reporting_platform.reports r ON r.id = d.report_id
        JOIN reporting_platform.complementary_contributors c ON c.id = d.contributor_id
       WHERE r.project_id = $1
+        AND (r.id = $2 OR r.year < $3)
       ORDER BY r.year ASC`,
-    [projectId, reportId]
+    [projectId, reportId, currentYear]
   );
 
   // One skeleton row per project contributor that has data in ANY year, ordered by
@@ -365,7 +367,7 @@ export async function DELETE(req: NextRequest) {
   const gate = await guardRow(session, "complementary_data", id, { requireOpen: true });
   if (gate) return gate;
 
-  // A row from an earlier report (amounts in other years) can't be deleted.
+  // A row from an earlier report (a line in an earlier year) can't be deleted.
   const owner = await lineOwner("complementary", id);
   if (owner) {
     const locked = await refuseIfLocked("complementary", owner.entityId, owner.reportId);

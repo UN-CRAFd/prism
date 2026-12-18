@@ -181,33 +181,50 @@ export async function GET(req: NextRequest) {
         dataType === "report" ? [reportId, projectId] : [reportId]
       ).then(rowsToDo),
 
-      // Transfers — complete when there is at least one row and every row has the
-      // partner selected and the amount filled, OR there are zero rows and the
-      // partner ticked "No transfers to report" (reports.no_transfers_confirmed).
-      // Zero rows without the flag is NOT complete.
+      // Transfers. The listed rows are the organizations with a line in this document or in a
+      // document of an EARLIER year. Rows listed → complete when each has an amount for this
+      // document (0 counts, empty doesn't) and each row added in this document (no earlier
+      // line) has its organization name; the "No transfers to report" tick plays no part.
+      // No rows listed → complete only when the tick is set (reports.no_transfers_confirmed).
       query<Row>(
         `SELECT COUNT(*)::int AS total,
-                COUNT(*) FILTER (WHERE tp.organization_name IS NOT NULL AND tp.organization_name <> ''
-                                   AND d.amount_transferred IS NOT NULL)::int AS ok,
+                COUNT(*) FILTER (WHERE x.own_amount_set AND (x.earlier OR COALESCE(x.name, '') <> ''))::int AS ok,
                 (SELECT no_transfers_confirmed FROM reporting_platform.reports WHERE id = $1) AS confirmed
-           FROM reporting_platform.transfer_data d
-           JOIN reporting_platform.transfer_partners tp ON tp.id = d.transfer_partner_id
-          WHERE d.report_id = $1`,
+           FROM (
+             SELECT tp.organization_name AS name,
+                    (own.id IS NOT NULL AND own.amount_transferred IS NOT NULL) AS own_amount_set,
+                    EXISTS (SELECT 1 FROM reporting_platform.transfer_data d
+                              JOIN reporting_platform.reports r ON r.id = d.report_id
+                             WHERE d.transfer_partner_id = tp.id AND r.project_id = cur.project_id AND r.year < cur.year) AS earlier,
+                    own.id AS own_id
+               FROM reporting_platform.reports cur
+               JOIN reporting_platform.transfer_partners tp ON tp.project_id = cur.project_id
+               LEFT JOIN reporting_platform.transfer_data own ON own.transfer_partner_id = tp.id AND own.report_id = cur.id
+              WHERE cur.id = $1
+           ) x
+          WHERE x.own_id IS NOT NULL OR x.earlier`,
         [reportId]
       ).then(rowsOrConfirmedToDo),
 
-      // Complementary — same rule: every row has the contributor selected, the funding type
-      // and the amount filled, OR zero rows and "No complementary funding to report" ticked
-      // (reports.no_complementary_confirmed).
+      // Complementary — same rule; a row added in this document also needs its funding type.
       query<Row>(
         `SELECT COUNT(*)::int AS total,
-                COUNT(*) FILTER (WHERE c.contributor_name IS NOT NULL AND c.contributor_name <> ''
-                                   AND cd.contribution_amount IS NOT NULL
-                                   AND btrim(COALESCE(c.funding_type, '')) <> '')::int AS ok,
+                COUNT(*) FILTER (WHERE x.own_amount_set
+                                   AND (x.earlier OR (COALESCE(x.name, '') <> '' AND btrim(COALESCE(x.funding_type, '')) <> '')))::int AS ok,
                 (SELECT no_complementary_confirmed FROM reporting_platform.reports WHERE id = $1) AS confirmed
-           FROM reporting_platform.complementary_data cd
-           JOIN reporting_platform.complementary_contributors c ON c.id = cd.contributor_id
-          WHERE cd.report_id = $1`,
+           FROM (
+             SELECT c.contributor_name AS name, c.funding_type,
+                    (own.id IS NOT NULL AND own.contribution_amount IS NOT NULL) AS own_amount_set,
+                    EXISTS (SELECT 1 FROM reporting_platform.complementary_data d
+                              JOIN reporting_platform.reports r ON r.id = d.report_id
+                             WHERE d.contributor_id = c.id AND r.project_id = cur.project_id AND r.year < cur.year) AS earlier,
+                    own.id AS own_id
+               FROM reporting_platform.reports cur
+               JOIN reporting_platform.complementary_contributors c ON c.project_id = cur.project_id
+               LEFT JOIN reporting_platform.complementary_data own ON own.contributor_id = c.id AND own.report_id = cur.id
+              WHERE cur.id = $1
+           ) x
+          WHERE x.own_id IS NOT NULL OR x.earlier`,
         [reportId]
       ).then(rowsOrConfirmedToDo),
 

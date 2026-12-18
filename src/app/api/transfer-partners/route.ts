@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest) {
   const gate = await guardProjectRow(session, "transfer_partners", id as string | number);
   if (gate) return gate;
 
-  // Identity fields of a row from an earlier report (amounts in other years) are locked.
+  // Identity fields of a row from an earlier report (a line in an earlier year) are locked.
   // The report being edited must be named so the check can't be skipped.
   if (!body.reportId) return NextResponse.json({ error: "reportId is required" }, { status: 400 });
   const locked = await refuseIfLocked("transfers", id as string | number, body.reportId as string | number);

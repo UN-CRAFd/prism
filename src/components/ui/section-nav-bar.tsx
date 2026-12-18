@@ -16,7 +16,8 @@ export function SectionNavBar({
   children,
 }: {
   back?: { label: string; onClick: () => void } | null;
-  next?: { label: string; onClick: () => void } | null;
+  /** `text` replaces "Next: {label}" (e.g. "Start report"). */
+  next?: { label: string; text?: string; onClick: () => void } | null;
   children?: ReactNode;
 }) {
   return (
@@ -28,7 +29,7 @@ export function SectionNavBar({
       ) : <div />}
       {next ? (
         <Button variant="nav" onClick={next.onClick}>
-          Next: {next.label}
+          {next.text ?? `Next: ${next.label}`}
           <ChevronRight className="size-4" />
         </Button>
       ) : children ?? null}

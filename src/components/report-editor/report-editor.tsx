@@ -1363,7 +1363,7 @@ export function ReportEditor({
       {reportId && !notFound && !loadingReports && (
         <SectionNavBar
           back={prevSection ? { label: prevSection.label, onClick: () => handleSectionChange(prevSection.value) } : null}
-          next={nextSection ? { label: nextSection.label, onClick: () => handleSectionChange(nextSection.value) } : null}
+          next={nextSection ? { label: nextSection.label, text: params.section === "overview" && !isUpdateDoc ? labels.reportUi.startReport : undefined, onClick: () => handleSectionChange(nextSection.value) } : null}
         >
           {/* Partners submit from the last tab, Review & Submit. */}
           {mode === "admin" && !isUpdateDoc && selectedReport?.status === "Under Review" ? (

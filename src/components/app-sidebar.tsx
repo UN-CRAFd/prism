@@ -3,7 +3,7 @@
 import { useState, useEffect, type ReactElement } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LogOut,
   User,
@@ -162,6 +162,7 @@ interface UpdateSidebarReport {
 export function AppSidebar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   // Re-render when an open final report / project update switches the
   // report-form labels to its own copy (lib/use-report-variant.ts).
   useActiveReportVariant();
@@ -535,7 +536,11 @@ export function AppSidebar() {
   // with completion ticks. Shared by the partner and admin sidebars.
   const renderReportSections = (basePath: string, slug: string, year: number | string, activeSection: string) => (
     <div className="mt-0.5 ml-3 flex flex-col gap-0.5 border-l border-border/60 pl-2">
-      {reportSectionGroupsFor(reportVariant("report", activeReportRow?.report_type)).map((grp, gi) => (
+      {/* Overview is not a tab: it is the page a report opens on (the report's name links to it). */}
+      {reportSectionGroupsFor(reportVariant("report", activeReportRow?.report_type))
+        .map((g) => ({ ...g, sections: g.sections.filter((s) => s.value !== "overview") }))
+        .filter((g) => g.sections.length > 0)
+        .map((grp, gi) => (
         <div key={grp.label} className="flex flex-col gap-0.5">
           <p className={cn(
             "px-3 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wider",
@@ -861,31 +866,42 @@ export function AppSidebar() {
                     <div className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-2">
                       {items.map((it) => (
                         <div key={it.id}>
-                          {/* Level 1: report — click to open (keeps the current section) */}
+                          {/* Level 1: report — the name opens its Overview page and expands the
+                              sections; the chevron only folds / unfolds them. */}
                           <Link
-                            href={`/partner/report-editor/${it.slug}/${it.year}/${targetSection}`}
+                            href={`/partner/report-editor/${it.slug}/${it.year}/overview`}
                             className={cn(
                               "flex flex-col rounded-md px-3 py-1.5 transition-colors",
                               it.isActive
                                 ? NAV_PARENT_ACTIVE
                                 : "text-muted-foreground hover:bg-accent hover:text-foreground"
                             )}
-                            onClick={(e) => {
-                              if (it.isActive) {
-                                e.preventDefault();
-                                setReportSectionsCollapsed((v) => !v);
-                              } else {
-                                setReportSectionsCollapsed(false);
-                              }
-                            }}
+                            onClick={() => setReportSectionsCollapsed(false)}
                           >
                             <span className="flex items-center gap-1">
                               <span className="truncate text-sm font-medium capitalize">{it.primary}</span>
                               {/* A closed report shows a right arrow too, so every
                                   report reads as expandable. */}
-                              {!it.isActive || reportSectionsCollapsed
-                                ? <ChevronRight className="size-3 shrink-0" />
-                                : <ChevronDown className="size-3 shrink-0" />}
+                              <button
+                                type="button"
+                                aria-label={labels.sidebar.toggleSections}
+                                className="inline-flex shrink-0 items-center justify-center rounded p-0.5 hover:bg-black/10"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  if (it.isActive) {
+                                    setReportSectionsCollapsed((v) => !v);
+                                  } else {
+                                    // A report that isn't open: same as clicking its name.
+                                    setReportSectionsCollapsed(false);
+                                    router.push(`/partner/report-editor/${it.slug}/${it.year}/overview`);
+                                  }
+                                }}
+                              >
+                                {!it.isActive || reportSectionsCollapsed
+                                  ? <ChevronRight className="size-3 shrink-0" />
+                                  : <ChevronDown className="size-3 shrink-0" />}
+                              </button>
                             </span>
                             <NameTip text={it.secondary}><span className="truncate text-xs opacity-70">{it.secondary}</span></NameTip>
                           </Link>
@@ -1014,17 +1030,21 @@ export function AppSidebar() {
                   const openRow = (name: string) => (
                     <div>
                       <Link
-                        href={`/admin/report-editor/${openAdminReport.project}/${openAdminReport.year}/${openAdminReport.section}`}
+                        href={`/admin/report-editor/${openAdminReport.project}/${openAdminReport.year}/overview`}
                         className={cn("flex items-center gap-1 rounded-md px-3 py-1.5 transition-colors", NAV_PARENT_ACTIVE)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setReportSectionsCollapsed((v) => !v);
-                        }}
+                        onClick={() => setReportSectionsCollapsed(false)}
                       >
                         <span className="truncate text-sm font-medium">{name}</span>
-                        {reportSectionsCollapsed
-                          ? <ChevronRight className="size-3 shrink-0" />
-                          : <ChevronDown className="size-3 shrink-0" />}
+                        <button
+                                type="button"
+                                aria-label={labels.sidebar.toggleSections}
+                                className="inline-flex shrink-0 items-center justify-center rounded p-0.5 hover:bg-black/10"
+                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setReportSectionsCollapsed((v) => !v); }}
+                              >
+                                {reportSectionsCollapsed
+                                  ? <ChevronRight className="size-3 shrink-0" />
+                                  : <ChevronDown className="size-3 shrink-0" />}
+                              </button>
                       </Link>
                       {!reportSectionsCollapsed &&
                         renderReportSections("/admin/report-editor", openAdminReport.project, openAdminReport.year, openAdminReport.section)}

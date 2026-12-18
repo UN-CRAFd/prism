@@ -1328,6 +1328,7 @@
     "edit": "Edit"
   },
   "sidebar": {
+    "toggleSections": "Show or hide sections",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "reportFallback": "Report {year}",
@@ -2601,6 +2602,7 @@
     "skippedMany": "{count} projects without a start date or duration are not shown."
   },
   "reportUi": {
+    "startReport": "Start report",
     "unknownError": "Unknown error",
     "justificationLoadFailed": "Failed to load justification",
     "justificationSaveFailed": "Failed to save justification",

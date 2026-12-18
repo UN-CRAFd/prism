@@ -5,12 +5,12 @@ import labels from "@/lib/labels";
 // segment used in /partner/report-editor/[project]/[year]/[section].
 
 // Sections left out of the progress percentage and the sidebar completion tick.
-// Currently none: Transfers and Complementary Funding used to be listed here because
-// an empty one counted as complete, but they now work like the ProDoc's Documents —
-// complete when every row is filled OR the partner ticked "nothing to report" — so
-// they count toward progress and show ticks. (Kept as a list so a future optional
-// section can be added back.)
-const OPTIONAL_PROGRESS_SECTIONS: string[] = [];
+// Overview: it has nothing to fill in (the authorization moved to Review & Submit), so it
+// no longer counts toward progress. Transfers and Complementary Funding used to be listed
+// here because an empty one counted as complete, but they now work like the ProDoc's
+// Documents — complete when every row is filled OR the partner ticked "nothing to report" —
+// so they count toward progress and show ticks.
+const OPTIONAL_PROGRESS_SECTIONS: string[] = ["overview"];
 export const countsTowardProgress = (sectionValue: string) => !OPTIONAL_PROGRESS_SECTIONS.includes(sectionValue);
 
 // The sections an update's progress is measured over: its unlocked sections minus

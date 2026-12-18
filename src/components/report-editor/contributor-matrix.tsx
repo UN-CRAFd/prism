@@ -50,20 +50,20 @@ import {
 // amount/linked-activity columns scroll horizontally).
 // The website column is optional (config.showWebsite), so offsets are
 // computed per config rather than fixed.
-const TCOL_W = { org: 220, website: 170, type: 170 } as const;
+const TCOL_W = { org: 220, website: 170, type: 170, total: 150 } as const;
 type TColKey = keyof typeof TCOL_W;
 
-function frozenLayout(showWebsite: boolean) {
-  const keys: TColKey[] = showWebsite ? ["org", "website", "type"] : ["org", "type"];
+function frozenLayout(showWebsite: boolean, showTotal: boolean) {
+  const keys: TColKey[] = [...(showWebsite ? ["org", "website", "type"] as const : ["org", "type"] as const), ...(showTotal ? ["total" as const] : [])];
   const left: Partial<Record<TColKey, number>> = {};
   let x = 0;
   for (const k of keys) { left[k] = x; x += TCOL_W[k]; }
   const tfz = (key: TColKey, z = 20): CSSProperties => {
     const w = TCOL_W[key];
-    // The name column has no max width: with fixed 180px amount columns the table's
-    // leftover width goes to it. When the table overflows (and scrolls) it sits at
-    // its 220px minimum, so the offsets of the columns after it stay exact.
-    return { position: "sticky", left: left[key] ?? 0, width: w, minWidth: w, ...(key === "org" ? {} : { maxWidth: w }), zIndex: z };
+    // Every frozen column is exactly its width (width = min = max), in the header, the body
+    // and the total row alike, so the sticky offsets below match the real column edges and the
+    // frozen block is one straight line. The table's leftover width goes to the year columns.
+    return { position: "sticky", left: left[key] ?? 0, width: w, minWidth: w, maxWidth: w, zIndex: z };
   };
   return { tfz, frozenWidth: x };
 }
@@ -129,6 +129,7 @@ export interface ContributorMatrixConfig {
     amountColumn: string;
     activityColumn: string;
     totalColumn: string;
+    rowTotalColumn: string;   // Final Reports: per-row total over all years
     selectType: string;
     selectActivity: string;
     identityPlaceholder: string;
@@ -174,7 +175,7 @@ interface RowState {
 
 type RawCell = { id: number; report_id: number } & Record<string, unknown>;
 type RawRow = { currentLineId: number | null; website: string | null; byYear: Record<number, RawCell | undefined> } & Record<string, unknown>;
-type MatrixResponse = { years: number[]; currentYear: number | null; rows: RawRow[]; activities: ContributorActivity[] };
+type MatrixResponse = { years: number[]; currentYear: number | null; finalReport?: boolean; rows: RawRow[]; activities: ContributorActivity[] };
 
 interface ContributorMatrixProps {
   reportId: number;
@@ -193,6 +194,8 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
   const [rows, setRows] = useState<MatrixRow[]>([]);
   const [years, setYears] = useState<number[]>([]);
   const [currentYear, setCurrentYear] = useState<number | null>(null);
+  // Final Report: every project year is shown, with a Total (all years) column and no year chips.
+  const [finalReport, setFinalReport] = useState(false);
   const [activities, setActivities] = useState<ContributorActivity[]>([]);
   const [states, setStates] = useState<Record<number, RowState>>({});
   const [loading, setLoading] = useState(true);
@@ -239,6 +242,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
       }));
       setYears(data.years);
       setCurrentYear(data.currentYear);
+      setFinalReport(data.finalReport === true);
       setActivities(data.activities);
       const next: Record<number, RowState> = {};
       for (const raw of data.rows) {
@@ -267,10 +271,11 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
   // Master PATCH body (project-scoped identity fields).
   const masterBody = useCallback((entityId: number, st: RowState) => ({
     id: entityId,
+    reportId, // lets the server refuse edits to rows that come from an earlier report
     [config.identityField]: st.name || null,
     website: st.website || null,
     [config.typeField]: st.type || null,
-  }), [config]);
+  }), [config, reportId]);
 
   // Per-year cell PATCH/create body from raw amount + activity ids.
   const cellBody = useCallback((lineId: number, amount: string, activityIds: number[]) => ({
@@ -469,7 +474,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
     }
   }, [reportId, states, config, confirm, onError, load, pushCommand, cellBody]);
 
-  return { rows, years, currentYear, activities, states, loading, adding, deleting, freshId, onAdd, onDelete, updateMaster, updateCell };
+  return { rows, years, currentYear, finalReport, activities, states, loading, adding, deleting, freshId, onAdd, onDelete, updateMaster, updateCell };
 }
 
 // Linked-activity picker shared by BOTH matrix modes so transfers and
@@ -536,9 +541,11 @@ export function LinkedActivityPicker({
 
 export function ContributorMatrix(props: ContributorMatrixProps) {
   const { config } = props;
-  const { rows, years, currentYear, activities, states, loading, adding, deleting, freshId, onAdd, onDelete, updateMaster, updateCell } = useContributorMatrix(props);
+  const { rows, years, currentYear, finalReport, activities, states, loading, adding, deleting, freshId, onAdd, onDelete, updateMaster, updateCell } = useContributorMatrix(props);
   const [focusedCellKey, setFocusedCellKey] = useState<string | null>(null);
-  const { pastYears, shownYears, toggleYear, visibleYears } = usePastYears(years, currentYear, config.section);
+  const { pastYears, shownYears, toggleYear, visibleYears: chipYears } = usePastYears(years, currentYear, config.section);
+  // Final Reports always show every year (no chips).
+  const visibleYears = finalReport ? years : chipYears;
   const readOnly = useReadOnly();
 
   // "Nothing to report" confirmation (reports.no_*_confirmed). The section counts as
@@ -587,7 +594,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
   const activityById = new Map(activities.map((a) => [a.id, a]));
   const showWebsite = config.showWebsite !== false;
   const showActivities = config.showActivities !== false;
-  const { tfz, frozenWidth } = frozenLayout(showWebsite);
+  const { tfz, frozenWidth } = frozenLayout(showWebsite, finalReport);
   const cellAmount = (row: MatrixRow, year: number) => {
     const raw = year === currentYear
       ? states[row.entityId]?.amount
@@ -596,6 +603,13 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
     return raw == null || raw === "" || Number.isNaN(v) ? 0 : v;
   };
   const yearTotal = (year: number) => rows.reduce((s, r) => s + cellAmount(r, year), 0);
+  // Final Reports: one row's amounts summed over every year (the current year live from the typed value).
+  const rowTotal = (row: MatrixRow) => years.reduce((s, y) => s + cellAmount(row, y), 0);
+  const grandTotal = rows.reduce((s, r) => s + rowTotal(r), 0);
+  // A row "comes from an earlier report" when it has an amount in any year other than this one:
+  // its identity is read-only and it can't be deleted (the server refuses both too).
+  const isLocked = (row: MatrixRow) =>
+    Object.entries(row.byYear).some(([y, c]) => Number(y) !== currentYear && c?.amount != null);
 
   // Add a blank row — the partner fills every field inline in the table. Sits directly
   // under the table (the shell's `footer` slot keeps it on the card's real bottom
@@ -614,7 +628,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
   );
   // Columns of the table below: frozen identity columns + every visible year + delete column.
   const totalCols =
-    (showWebsite ? 3 : 2) +
+    (showWebsite ? 3 : 2) + (finalReport ? 1 : 0) +
     visibleYears.reduce((n, y) => n + (y === currentYear ? 1 + (showActivities ? 1 : 0) : 1), 0) +
     1;
   // Adding a line ends "nothing to report": clear the saved flag now (not once the line is
@@ -635,7 +649,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
   return (
     <div className={cn("space-y-4", props.fillHeight && "flex flex-col flex-1 min-h-0 space-y-0 gap-4")}>
       <div className="flex items-center gap-4 flex-wrap">
-        <PastYearChips pastYears={pastYears} shownYears={shownYears} onToggle={toggleYear} />
+        {!finalReport && <PastYearChips pastYears={pastYears} shownYears={shownYears} onToggle={toggleYear} />}
       </div>
 
       {rows.length === 0 ? (
@@ -653,6 +667,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
             { label: <>{config.labels.identityColumn}<RequiredMark /></>, style: tfz("org", 30) },
             ...(showWebsite ? [{ label: config.labels.websiteColumn, style: tfz("website", 30) }] : []),
             { label: <>{config.labels.typeColumn}{config.typeRequired && <RequiredMark />}</>, style: tfz("type", 30) },
+            ...(finalReport ? [{ label: config.labels.rowTotalColumn, align: "right" as const, style: tfz("total", 30) }] : []),
           ]}
           years={visibleYears}
           currentYear={currentYear}
@@ -671,12 +686,15 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
               {rows.map((row) => {
                 const state = states[row.entityId];
                 if (!state) return null;
+                const locked = isLocked(row);
                 return (
                   <tr key={row.entityId} className="align-top">
                     {/* Frozen: organisation identity (master, editable anytime) */}
                     <td style={tfz("org")} className={cn("px-2 py-1 border-r border-t bg-card transition-colors duration-700", freshId === row.entityId && "bg-crafd-yellow-100")}>
                       <div className="flex items-center gap-1">
-                        {config.identityOptionsKey ? (
+                        {locked ? (
+                          <span className="flex-1 min-w-0 truncate px-2 text-sm" title={state.name}>{state.name}</span>
+                        ) : config.identityOptionsKey ? (
                           <div className="flex-1 min-w-0">
                             <SearchableSelect
                               optionKey={config.identityOptionsKey}
@@ -696,10 +714,21 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                     </td>
                     {showWebsite && (
                       <td style={tfz("website")} className={cn("px-2 py-1 border-r border-t bg-card transition-colors duration-700", freshId === row.entityId && "bg-crafd-yellow-100")}>
-                        <Input value={state.website} onChange={(e) => updateMaster(row.entityId, { website: e.target.value })} placeholder={config.labels.websitePlaceholder} className="text-sm h-8" />
+                        {locked
+                          ? <span className="block truncate px-2 text-sm" title={state.website}>{state.website}</span>
+                          : <Input value={state.website} onChange={(e) => updateMaster(row.entityId, { website: e.target.value })} placeholder={config.labels.websitePlaceholder} className="text-sm h-8" />}
                       </td>
                       )}
                     <td style={tfz("type")} className={cn("px-2 py-1 border-r border-t bg-card transition-colors duration-700", freshId === row.entityId && "bg-crafd-yellow-100")}>
+                      {locked ? (
+                        <div className="flex h-8 items-center px-2">
+                          {state.type
+                            ? (config.typeBadgeColors
+                                ? <Badge colors={config.typeBadgeColors[state.type] ?? FALLBACK_COLORS}>{state.type}</Badge>
+                                : <span className="truncate text-left text-sm">{state.type}</span>)
+                            : null}
+                        </div>
+                      ) : (
                       <Select value={state.type || "none"} onValueChange={(v) => updateMaster(row.entityId, { type: v === "none" ? null : v })}>
                         <SelectTrigger className="w-full h-8 px-2">
                           {state.type
@@ -717,7 +746,11 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                           ))}
                         </SelectContent>
                       </Select>
+                      )}
                     </td>
+                    {finalReport && (
+                      <td style={tfz("total")} className={cn("px-2 py-2 border-r border-t text-right tabular-nums font-semibold bg-card transition-colors duration-700", freshId === row.entityId && "bg-crafd-yellow-100")}>{formatAmount(rowTotal(row))}</td>
+                    )}
 
                     {/* Scrollable per-year cells */}
                     {visibleYears.map((year) => {
@@ -769,9 +802,11 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                     })}
 
                     <td className="px-2 py-2 border-l border-t text-center">
-                      <button onClick={() => onDelete(row)} disabled={deleting === row.entityId} className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default" aria-label={config.deleteAriaLabel}>
-                        {deleting === row.entityId ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-                      </button>
+                      {!locked && (
+                        <button onClick={() => onDelete(row)} disabled={deleting === row.entityId} className="text-muted-foreground enabled:hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-default" aria-label={config.deleteAriaLabel}>
+                          {deleting === row.entityId ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -790,6 +825,7 @@ export function ContributorMatrix(props: ContributorMatrixProps) {
                 <td style={tfz("org", 30)} className="px-3 py-3 border-r border-t bg-neutral-100 whitespace-nowrap">{config.labels.totalColumn}</td>
                 {showWebsite && <td style={tfz("website", 30)} className="border-r border-t bg-neutral-100" />}
                 <td style={tfz("type", 30)} className="border-r border-t bg-neutral-100" />
+                {finalReport && <td style={tfz("total", 30)} className="px-2 py-3 border-r border-t text-right tabular-nums bg-neutral-100">{formatAmount(grandTotal)}</td>}
                 {visibleYears.map((year) => {
                   if (year === currentYear) {
                     return (
@@ -854,6 +890,7 @@ export const TRANSFERS_MATRIX_CONFIG: ContributorMatrixConfig = {
     amountColumn: labels.transfers.columns.amountTransferred,
     activityColumn: labels.transfers.columns.linkedActivities,
     totalColumn: labels.transfers.columns.total,
+    rowTotalColumn: labels.transfers.columns.rowTotal,
     selectType: labels.transfers.selectPartnerType,
     selectActivity: labels.transfers.selectActivities,
     identityPlaceholder: labels.common.placeholders.organizationName,
@@ -899,6 +936,7 @@ export const COMPLEMENTARY_MATRIX_CONFIG: ContributorMatrixConfig = {
     amountColumn: labels.complementary.columns.contributionAmount,
     activityColumn: labels.complementary.columns.linkedActivities,
     totalColumn: labels.complementary.columns.total,
+    rowTotalColumn: labels.complementary.columns.rowTotal,
     selectType: labels.complementary.selectFundingType,
     selectActivity: labels.complementary.selectActivities,
     identityPlaceholder: labels.placeholders.complementaryContributorName,

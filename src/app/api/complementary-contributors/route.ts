@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireSession, guardProject, guardProjectRow } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { refuseIfLocked } from "@/lib/contributor-lock";
 
 // Master "complementary contributor" records — the contributing organisation
 // (name, website, funding type), project-scoped. Sibling of transfer-partners.
@@ -67,6 +68,12 @@ export async function PATCH(req: NextRequest) {
   const gate = await guardProjectRow(session, "complementary_contributors", id as string | number);
   if (gate) return gate;
 
+  // Identity fields of a row from an earlier report (amounts in other years) are locked.
+  // The report being edited must be named so the check can't be skipped.
+  if (!body.reportId) return NextResponse.json({ error: "reportId is required" }, { status: 400 });
+  const locked = await refuseIfLocked("complementary", id as string | number, body.reportId as string | number);
+  if (locked) return locked;
+
   const updates: string[] = [];
   const values: unknown[] = [id];
   for (const field of ALLOWED) {
@@ -105,6 +112,11 @@ export async function DELETE(req: NextRequest) {
   if (session instanceof NextResponse) return session;
   const gate = await guardProjectRow(session, "complementary_contributors", id);
   if (gate) return gate;
+
+  const reportId = req.nextUrl.searchParams.get("reportId");
+  if (!reportId) return NextResponse.json({ error: "reportId is required" }, { status: 400 });
+  const locked = await refuseIfLocked("complementary", id, reportId);
+  if (locked) return locked;
 
   try {
     await query(`DELETE FROM reporting_platform.complementary_contributors WHERE id = $1`, [id]);

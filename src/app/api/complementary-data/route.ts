@@ -3,6 +3,7 @@ import pool, { query } from "@/lib/db";
 import type { PoolClient } from "pg";
 import { requireSession, requireAdmin, guardReport, guardRow } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { refuseIfLocked, lineOwner } from "@/lib/contributor-lock";
 
 // Per-report complementary funding lines. Sibling of transfer-data, but a single
 // contribution can link to SEVERAL workplan activities. Those links live in the
@@ -148,14 +149,18 @@ type MatrixRawRow = {
 };
 
 async function getMatrix(reportId: string) {
-  const meta = await query<{ project_id: number; year: number }>(
-    `SELECT project_id, year FROM reporting_platform.reports WHERE id = $1`,
+  const meta = await query<{ project_id: number; year: number; report_type: string | null; data_type: string; start_year: number | null }>(
+    `SELECT r.project_id, r.year, r.report_type, r.data_type,
+            EXTRACT(YEAR FROM pr.project_start_date)::int AS start_year
+       FROM reporting_platform.reports r
+       JOIN reporting_platform.projects pr ON pr.id = r.project_id
+      WHERE r.id = $1`,
     [reportId]
   );
   if (meta.length === 0) {
     return NextResponse.json({ years: [], currentYear: null, rows: [], activities: [] });
   }
-  const { project_id: projectId, year: currentYear } = meta[0];
+  const { project_id: projectId, year: currentYear, report_type: reportType, data_type: dataType, start_year: startYear } = meta[0];
 
   // Every contribution line across the whole project, all years — so a contributor
   // entered in any report shows in every year's matrix (prior years read-only).
@@ -211,8 +216,13 @@ async function getMatrix(reportId: string) {
     [projectId]
   );
 
+  // A Final Report shows every year from the project start up to its own year, even years
+  // without lines. Annual Reports and Project Updates only get the years that have lines.
+  if (dataType === "report" && reportType === "final" && startYear != null) {
+    for (let y = startYear; y <= currentYear; y++) yearsSet.add(y);
+  }
   const years = [...yearsSet].sort((a, b) => a - b);
-  return NextResponse.json({ years, currentYear, rows: [...byContributor.values()], activities });
+  return NextResponse.json({ years, currentYear, finalReport: dataType === "report" && reportType === "final", rows: [...byContributor.values()], activities });
 }
 
 export async function POST(req: NextRequest) {
@@ -354,6 +364,13 @@ export async function DELETE(req: NextRequest) {
   if (session instanceof NextResponse) return session;
   const gate = await guardRow(session, "complementary_data", id, { requireOpen: true });
   if (gate) return gate;
+
+  // A row from an earlier report (amounts in other years) can't be deleted.
+  const owner = await lineOwner("complementary", id);
+  if (owner) {
+    const locked = await refuseIfLocked("complementary", owner.entityId, owner.reportId);
+    if (locked) return locked;
+  }
 
   try {
     await query(`DELETE FROM reporting_platform.complementary_data WHERE id = $1`, [id]);

@@ -795,6 +795,7 @@
       "amountTransferred": "Amount transferred (USD)",
       "linkedActivity": "Linked activity",
       "linkedActivities": "Linked activities",
+      "rowTotal": "Total (all years)",
       "total": "Total amount transferred"
     },
     "selectPartnerType": "Organization type",
@@ -822,6 +823,7 @@
       "fundingType": "Funding type",
       "contributionAmount": "Total contribution (USD)",
       "linkedActivities": "Linked activities",
+      "rowTotal": "Total (all years)",
       "total": "Total"
     },
     "selectFundingType": "Funding type",

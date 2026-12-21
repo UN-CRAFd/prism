@@ -15,6 +15,7 @@ import { useAutosave, type SaveState } from "@/components/autosave";
 import { SDG_GOALS, getSdgGoal, getSdgTarget, sdgIconPath } from "@/lib/sdg";
 import { optionValues, optionItems } from "@/lib/options";
 import labels from "@/lib/labels";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatInstruction } from "@/lib/format-instruction";
 
 // ── SDG Targets editor ────────────────────────────────────────────────────────
@@ -39,6 +40,7 @@ export function SdgTargetsEditor({
   onSaveStateChange?: (s: SaveState) => void;
   readOnly?: boolean;
 }) {
+  const confirm = useConfirm();
   const [selected, setSelected] = useState<Selected[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +109,12 @@ export function SdgTargetsEditor({
     mutate(selected.map((s) => (s.target_code === code ? { ...s, priority } : s)));
   };
 
-  const removeTarget = (code: string) => {
+  const removeTarget = async (code: string) => {
+    if (!await confirm({
+      title: labels.prodocSdg.removeTitle,
+      message: labels.prodocSdg.removeConfirm,
+      confirmLabel: labels.prodocSdg.removeButton,
+    })) return;
     mutate(selected.filter((s) => s.target_code !== code));
   };
 

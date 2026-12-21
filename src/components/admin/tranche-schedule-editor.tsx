@@ -224,8 +224,7 @@ export function TrancheScheduleEditor({
   };
 
   const removeTrancheColumn = async (tn: number) => {
-    const hasData = getTrancheTotal(tn) > 0;
-    if (hasData && !await confirm({ message: g.tranches.removeConfirm.replace("{n}", String(tn)) })) return;
+    if (!await confirm({ message: g.tranches.removeConfirm.replace("{n}", String(tn)) })) return;
     setTrancheCells((prev) =>
       prev
         .filter((c) => c.tranche_number !== tn)

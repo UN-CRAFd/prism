@@ -1496,8 +1496,7 @@ export function WorkplanAdminEditor({ projectId, defaultAgent, reportId, onSaveS
 
   async function deleteActivity(key: number) {
     const row = rowsRef.current.find((r) => r.key === key);
-    const hasContent = row && (row.activity_text?.trim() || row.implementing_agent?.trim());
-    if (hasContent && !await confirm({ message: labels.workplanGrid.deleteActivityConfirm })) return;
+    if (!await confirm({ message: labels.workplanGrid.deleteActivityConfirm })) return;
     const capturedRows = row ? [row] : [];
     const capturedIndices = row ? [rowsRef.current.findIndex((r) => r.key === key)] : [];
     if (row?.id != null) await fetch(`/api/workplan-activities?id=${row.id}`, { method: "DELETE" });

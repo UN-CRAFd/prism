@@ -2597,7 +2597,10 @@
     "priorityGroup": "{priority} goals",
     "percentagePlaceholder": "0",
     "totalFocus": "Total focus",
-    "notHundred": "Focus percentages should add up to 100% (currently {total}%)."
+    "notHundred": "Focus percentages should add up to 100% (currently {total}%).",
+    "removeTitle": "Remove SDG target?",
+    "removeConfirm": "This removes the target and its percentage from the project document.",
+    "removeButton": "Remove"
   },
   "prodocGantt": {
     "empty": "No projects have both a start date and a duration set, so there is nothing to chart yet.",

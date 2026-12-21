@@ -25,7 +25,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, Trash2, Check, FileQuestion, ChevronRight, ChevronDown } from "lucide-react";
 import { LoadingState } from "@/components/admin/shared";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { ItemComments } from "@/components/report-editor/comments-context";
 import { CURRENT_YEAR_HEAD, HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR, HEAD_TEXT, SUBHEAD_TEXT } from "@/components/report-editor/matrix-table";
@@ -415,19 +415,6 @@ interface PlanDocument {
   submittedAt: string | null; // YYYY-MM-DD
 }
 
-// "Annual Report 2025 · approved 14/03/2026": the source document and how far
-// it has got. Used for the summary above the grid.
-function planSourceLine(doc: PlanDocument | null | undefined, fallback: string): string {
-  if (!doc) return fallback;
-  const h = labels.workplanHelp;
-  const state = doc.approvedAt
-    ? h.planApprovedOn.replace("{date}", formatDate(doc.approvedAt))
-    : doc.submittedAt
-      ? h.planSubmittedOn.replace("{date}", formatDate(doc.submittedAt))
-      : h.planInProgress;
-  return `${doc.title} · ${state}`;
-}
-
 function sortUpdates(updates: UpdateWindow[]): UpdateWindow[] {
   return [...updates].sort((a, b) => a.year - b.year || a.sort_order - b.sort_order || a.id - b.id);
 }
@@ -670,14 +657,6 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
   const { activities, activeUpdateId } = data;
   const updates = sortUpdates(data.updates);
   const activeUpdate = updates.find((u) => u.id === activeUpdateId) ?? null;
-  const baselineDoc = data.baselineDocument ?? null;
-  // The summary's "Approved plan": the most recent APPROVED document
-  // before this one, else the project document.
-  const activeIdx = updates.findIndex((u) => u.id === activeUpdateId);
-  const approvedDoc =
-    [...(activeIdx === -1 ? updates : updates.slice(0, activeIdx))]
-      .reverse()
-      .find((u) => u.document?.approvedAt)?.document ?? baselineDoc;
 
   // Picking a progress status. Leaving the delays (Delayed / At Risk /
   // Suspended) closes the second row, so the timeline goes back to the last
@@ -742,18 +721,6 @@ export function WorkplanPartnerEditor({ reportId, onSaveStateChange, fillHeight,
           {labels.workplanHelp.showDescriptionsToggle}
         </div>
       )}
-      {/* Which plans the two timeline rows compare: source document + date. */}
-      <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs">
-        <span className="text-muted-foreground">{labels.workplanHelp.approvedPlan}:</span>
-        <span className="text-crafd-grey-800">{planSourceLine(approvedDoc, labels.workplanHelp.planNotApproved)}</span>
-        {activeUpdate && (
-          <>
-            <span aria-hidden className="text-muted-foreground/50">|</span>
-            <span className="text-muted-foreground">{labels.workplanHelp.updatedPlan}:</span>
-            <span className="text-crafd-grey-800">{planSourceLine(activeUpdate.document, workplanUpdateWindowLabel(activeUpdate))}</span>
-          </>
-        )}
-      </p>
       <div className="mb-3">
         {!onSaveStateChange && <AutosaveIndicator state={saveState} />}
       </div>

@@ -71,6 +71,8 @@ export interface IndicatorsSectionProps {
   /** Other documents of the project that hold data per standard indicator, and this document's name. */
   otherDocsWithData?: Record<number, string[]>;
   currentDocLabel?: string;
+  /** Final Reports: rewrite stale statuses to the computed one — only while the report is with the partner. */
+  autoSyncStatus?: boolean;
   // Freeze the column headers to the top while the matrix body scrolls.
   fillHeight?: boolean;
 }
@@ -88,6 +90,7 @@ export function IndicatorsSection({
   onRemoveStandard,
   otherDocsWithData = {},
   currentDocLabel,
+  autoSyncStatus = false,
   fillHeight = false,
 }: IndicatorsSectionProps) {
   const statusKeys = statusKeysFor(indicatorReportType);
@@ -140,7 +143,7 @@ export function IndicatorsSection({
   const readOnly = useReadOnly();
   const syncedRef = useRef(new Set<string>());
   useEffect(() => {
-    if (!isFinalReport || readOnly) return;
+    if (!isFinalReport || readOnly || !autoSyncStatus) return;
     for (const row of indicatorRows) {
       const state = indicatorStates[row.currentLineId];
       if (!state) continue;
@@ -156,7 +159,7 @@ export function IndicatorsSection({
       return;
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFinalReport, readOnly, indicatorRows, indicatorStates]);
+  }, [isFinalReport, readOnly, autoSyncStatus, indicatorRows, indicatorStates]);
 
   const pastCell = (row: IndicatorMatrixRow, key: number): IndicatorYearCell | undefined =>
     byDocument ? row.byRecord?.[key] : row.byYear[key];

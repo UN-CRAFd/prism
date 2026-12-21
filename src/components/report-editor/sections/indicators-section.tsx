@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, type CSSProperties } from "react";
+import { useReadOnly } from "@/components/ui/read-only-context";
 import { Trash2 } from "lucide-react";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { usePastYears, PastYearChips, FilterChip } from "@/components/report-edi
 import { useStickySet } from "@/components/report-editor/sticky-filter";
 import { Badge } from "@/components/report-editor/scale-select";
 import { FALLBACK_COLORS } from "@/lib/risk";
-import { statusKeysFor, statusLabel, cycleLabel, STATUS_COLORS, indicatorLineHasData, type IndicatorStatus } from "@/lib/indicators";
+import { statusKeysFor, statusLabel, cycleLabel, STATUS_COLORS, indicatorLineHasData, finalIndicatorResult, formatProgress, type IndicatorStatus, type FinalIndicatorResult } from "@/lib/indicators";
 import { numericAmount, formatIndicatorNumber } from "@/lib/numeric-input";
 import { IndicatorValueInput } from "@/components/ui/indicator-value-input";
 import type { IndicatorMatrixRow, IndicatorRecord, IndicatorState, IndicatorYearCell } from "@/components/report-editor/types";
@@ -70,6 +71,8 @@ export interface IndicatorsSectionProps {
   /** Other documents of the project that hold data per standard indicator, and this document's name. */
   otherDocsWithData?: Record<number, string[]>;
   currentDocLabel?: string;
+  /** Final Reports: rewrite stale statuses to the computed one — only while the report is with the partner. */
+  autoSyncStatus?: boolean;
   // Freeze the column headers to the top while the matrix body scrolls.
   fillHeight?: boolean;
 }
@@ -87,6 +90,7 @@ export function IndicatorsSection({
   onRemoveStandard,
   otherDocsWithData = {},
   currentDocLabel,
+  autoSyncStatus = false,
   fillHeight = false,
 }: IndicatorsSectionProps) {
   const statusKeys = statusKeysFor(indicatorReportType);
@@ -120,6 +124,43 @@ export function IndicatorsSection({
   const keyLabel = byDocument
     ? (key: number) => (key === CURRENT_KEY ? (isFinalReport ? labels.indicators.finalReportHeader : indicatorCurrentYear) : recordTitle.get(key) ?? key)
     : undefined;
+  // Final Report: the status follows from baseline / target / achieved value
+  // (see finalIndicatorResult). Admins also see the progress percentage.
+  const showProgress = isFinalReport && isAdmin;
+  const refValues = (row: IndicatorMatrixRow, state: IndicatorState) => ({
+    baseline: !row.is_standard ? state.baseline_value : row.baseline_value,
+    target: !row.is_standard ? state.target_value : row.target_value,
+  });
+  // The status a final-report line should hold for a result. undefined = cannot be
+  // computed (baseline / target missing or equal): the manual choice stays.
+  const autoStatus = (r: FinalIndicatorResult): string | null | undefined =>
+    r.kind === "computed" ? r.status : r.kind === "missing" ? null : undefined;
+
+  // Lines saved before the status was automated (or whose baseline / target changed
+  // since) can hold a status that no longer matches the values. Bring them in line
+  // once per mismatch so the completion check and exports agree with the badge.
+  // Skipped on view-only documents, which must not write.
+  const readOnly = useReadOnly();
+  const syncedRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isFinalReport || readOnly || !autoSyncStatus) return;
+    for (const row of indicatorRows) {
+      const state = indicatorStates[row.currentLineId];
+      if (!state) continue;
+      const { baseline, target } = refValues(row, state);
+      const want = autoStatus(finalIndicatorResult(baseline, target, state.achieved_value));
+      if (want === undefined || want === (state.status ?? null)) continue;
+      const key = `${row.currentLineId}:${want}`;
+      if (syncedRef.current.has(key)) continue;
+      syncedRef.current.add(key);
+      // One line per pass: updateIndicator spreads the current map, so several calls
+      // in one go would overwrite each other. The state change re-runs this effect.
+      updateIndicator(row.currentLineId, { status: want });
+      return;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFinalReport, readOnly, autoSyncStatus, indicatorRows, indicatorStates]);
+
   const pastCell = (row: IndicatorMatrixRow, key: number): IndicatorYearCell | undefined =>
     byDocument ? row.byRecord?.[key] : row.byYear[key];
 
@@ -133,7 +174,7 @@ export function IndicatorsSection({
     // placeholder would make the empty state look unlike the populated one.
     // 3 frozen + columns per visible year (3 for current, 2 for past).
     const emptyColSpan = 3
-      + visibleKeys.reduce((acc, k) => acc + (k === currentKey ? 3 : 2), 0);
+      + visibleKeys.reduce((acc, k) => acc + (k === currentKey ? (showProgress ? 4 : 3) : 2), 0);
 
     const pastSubCols = [
       { label: labels.indicators.columns.achievedValue, minWidth: "min-w-[90px]", align: "right" as const },
@@ -159,6 +200,17 @@ export function IndicatorsSection({
         yearLabel={keyLabel}
         subCols={[
           { label: <>{labels.indicators.columns.achievedValue}<RequiredMark /></>, minWidth: "w-[130px] min-w-[130px] whitespace-nowrap", align: "right" },
+          ...(showProgress
+            ? [{
+                label: (
+                  <Hint label={labels.indicators.progressHint} multiline>
+                    <span className="cursor-help">{labels.indicators.progressColumn}</span>
+                  </Hint>
+                ),
+                minWidth: "w-[90px] min-w-[90px] whitespace-nowrap",
+                align: "right" as const,
+              }]
+            : []),
           { label: <>{labels.indicators.columns.status}<RequiredMark /></>, minWidth: "w-[170px] min-w-[170px] whitespace-nowrap", align: "center" },
           { label: <>{labels.indicators.columns.comment}<RequiredMark /></>, minWidth: "w-full min-w-[120px]" },
         ]}
@@ -175,6 +227,11 @@ export function IndicatorsSection({
           {rows.map((row, idx) => {
             const state = indicatorStates[row.currentLineId];
             if (!state) return null;
+            const ref = refValues(row, state);
+            const result = isFinalReport ? finalIndicatorResult(ref.baseline, ref.target, state.achieved_value) : null;
+            // Computed (or cleared for a missing value): the status is shown, not chosen.
+            const statusIsAuto = result !== null && autoStatus(result) !== undefined;
+            const shownStatus = result && statusIsAuto ? autoStatus(result) ?? null : state.status;
             return (
               <tr key={row.indicator_id} className="align-top">
                 <td style={ifz("ind")} className="px-3 py-2 border-r border-t bg-card">
@@ -245,12 +302,36 @@ export function IndicatorsSection({
                           <IndicatorValueInput
                             inputMode="decimal"
                             value={state.achieved_value}
-                            onChange={(e) => updateIndicator(row.currentLineId, { achieved_value: numericAmount(e.target.value) })}
+                            onChange={(e) => {
+                              const achieved_value = numericAmount(e.target.value);
+                              if (!isFinalReport) {
+                                updateIndicator(row.currentLineId, { achieved_value });
+                                return;
+                              }
+                              // Save the worked-out status with the value, so the completion
+                              // check and exports see the same status as the badge.
+                              const status = autoStatus(finalIndicatorResult(ref.baseline, ref.target, achieved_value));
+                              updateIndicator(row.currentLineId, status === undefined ? { achieved_value } : { achieved_value, status });
+                            }}
                             placeholder={labels.placeholders.achievedValue}
                             className="text-sm h-8 text-right tabular-nums"
                           />
                         </td>
+                        {showProgress && result && (
+                          <td className="px-2 py-2 border-t bg-crafd-yellow/10 tabular-nums text-right text-sm text-muted-foreground whitespace-nowrap">
+                            {formatProgress(result) || <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                        )}
                         <td className="px-1 py-1 border-t bg-crafd-yellow/10 whitespace-nowrap">
+                          {statusIsAuto ? (
+                            <Hint label={labels.indicators.statusAutoHint}>
+                              <div className="flex h-8 items-center justify-center">
+                                {shownStatus
+                                  ? <StatusBadge value={shownStatus as IndicatorStatus} />
+                                  : <span className="text-muted-foreground/40">—</span>}
+                              </div>
+                            </Hint>
+                          ) : (
                           <Select
                             value={state.status ?? "none"}
                             onValueChange={(v) => updateIndicator(row.currentLineId, { status: v === "none" ? null : v })}
@@ -267,12 +348,20 @@ export function IndicatorsSection({
                               ))}
                             </SelectContent>
                           </Select>
+                          )}
+                          {result && !statusIsAuto && (
+                            <p className="mt-1 max-w-[160px] whitespace-normal text-xs text-muted-foreground">{labels.indicators.statusManualHint}</p>
+                          )}
                         </td>
                         <td className="px-1 py-1 border-t bg-crafd-yellow/10">
                           <Textarea
                             value={state.comment}
                             onChange={(e) => updateIndicator(row.currentLineId, { comment: e.target.value })}
-                            placeholder={state.status === "achieved" ? labels.indicators.optionalCommentPlaceholder.replace("{placeholder}", labels.placeholders.indicatorComment) : labels.placeholders.indicatorComment}
+                            placeholder={
+                              isFinalReport
+                                ? (shownStatus === "achieved" ? labels.indicators.finalCommentAchieved : labels.indicators.finalCommentNotAchieved)
+                                : state.status === "achieved" ? labels.indicators.optionalCommentPlaceholder.replace("{placeholder}", labels.placeholders.indicatorComment) : labels.placeholders.indicatorComment
+                            }
                             className="text-sm min-h-[36px] resize-y"
                           />
                           <WordCounter value={state.comment} limitKey="indicator_data.comment" />

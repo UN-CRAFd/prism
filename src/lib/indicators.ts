@@ -17,6 +17,49 @@ export const FINAL_STATUS_KEYS: IndicatorStatus[] = ["achieved", "not_achieved"]
 export function statusKeysFor(reportType: string | null | undefined): IndicatorStatus[] {
   return reportType === "final" ? FINAL_STATUS_KEYS : PROGRESS_STATUS_KEYS;
 }
+// ── Final report: status worked out from the values ─────────────────────────
+// progress = (achieved − baseline) / (target − baseline); the target is met when
+// progress ≥ 1. Dividing by (target − baseline) keeps the direction: when the
+// target is BELOW the baseline (e.g. reduce response time from 10 to 4 days) both
+// differences are negative, so an achieved value at or under the target still
+// gives progress ≥ 1.
+//   missing      – no achieved value yet (status cleared)
+//   no_reference – baseline or target is missing, so nothing to compare against
+//   review       – target equals baseline, the ratio is undefined
+// In the last two cases the status cannot be computed and stays a manual choice.
+export type FinalIndicatorResult =
+  | { kind: "missing" }
+  | { kind: "no_reference" }
+  | { kind: "review" }
+  | { kind: "computed"; progress: number; status: "achieved" | "not_achieved" };
+
+function toNumber(v: unknown): number | null {
+  if (v === null || v === undefined) return null;
+  const s = String(v).replace(/,/g, "").trim();
+  if (s === "") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function finalIndicatorResult(baseline: unknown, target: unknown, achieved: unknown): FinalIndicatorResult {
+  const d = toNumber(achieved);
+  if (d === null) return { kind: "missing" };
+  const b = toNumber(baseline);
+  const c = toNumber(target);
+  if (b === null || c === null) return { kind: "no_reference" };
+  if (c === b) return { kind: "review" };
+  const progress = (d - b) / (c - b);
+  // Tiny tolerance so floating-point noise (e.g. 0.1 + 0.2) doesn't turn an exact hit into a miss.
+  return { kind: "computed", progress, status: progress >= 1 - 1e-9 ? "achieved" : "not_achieved" };
+}
+
+/** Progress as shown to admins: "85%", "N/A" when target = baseline, "" when it can't be computed. */
+export function formatProgress(r: FinalIndicatorResult): string {
+  if (r.kind === "computed") return `${Math.round(r.progress * 100).toLocaleString("en-US")}%`;
+  if (r.kind === "review") return "N/A";
+  return "";
+}
+
 export const CYCLE_KEYS: IndicatorCycle[] = ["yearly", "at_closure"];
 export const DEFAULT_CYCLE: IndicatorCycle = "at_closure";
 export function isValidCycle(v: unknown): v is IndicatorCycle { return typeof v === "string" && (CYCLE_KEYS as string[]).includes(v); }

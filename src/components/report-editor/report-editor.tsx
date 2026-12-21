@@ -1206,6 +1206,7 @@ export function ReportEditor({
                     onRemoveStandard={mode === "admin" && !readOnly ? removeStandardIndicator : undefined}
                     otherDocsWithData={otherDocsWithData}
                     currentDocLabel={selectedReport ? documentTitle(selectedReport) : undefined}
+                    autoSyncStatus={!!selectedReport && isPartnerEditable(selectedReport.status)}
                     fillHeight={fillHeight}
                   />
                 )}

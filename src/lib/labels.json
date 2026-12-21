@@ -781,6 +781,12 @@
     "removeBlocked": "Has data in {documents} — clear it first to remove.",
     "removeIndicator": "Remove indicator",
     "optionalCommentPlaceholder": "(Optional) {placeholder}",
+    "finalCommentAchieved": "(OPTIONAL) Explain the status selected.",
+    "finalCommentNotAchieved": "Explain the status selected",
+    "progressColumn": "Progress",
+    "progressHint": "(Achieved − baseline) ÷ (target − baseline). 100% or more means the target was met; this also works for targets below the baseline. Only visible to admins.",
+    "statusAutoHint": "Set automatically from the achieved value, baseline and target.",
+    "statusManualHint": "Baseline and target are missing or equal, so the status cannot be worked out. Select it manually.",
     "removeStandardConfirm": "Remove this standard indicator from this project? It will be removed from the project document and all its reports. Other projects are not affected.",
     "removeStandardButton": "Remove",
     "removeFailed": "Failed to remove indicator"

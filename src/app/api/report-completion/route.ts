@@ -239,11 +239,11 @@ export async function GET(req: NextRequest) {
            FROM reporting_platform.partnerships WHERE report_id = $1`,
         [reportId]
       ).then(rowsOrConfirmedToDo),
-      // Results: context, data-driven decision and resulting impact on every row, 1 to 3 rows (capped at 3 by /api/results).
-      listSection("results", ["context", "data_driven_decision", "resulting_impact"], 1),
+      // Results: context, data-driven decision and resulting impact on every row, exactly 3 rows (capped at 3 by /api/results).
+      listSection("results", ["context", "data_driven_decision", "resulting_impact"], 3),
       // Lessons learned: category, lesson learned and adjustment informed are ALL required per row.
       listSection("lessons_learned", ["category", "lesson_learned", "adjustment_informed"], 1),
-      listSection("external_coverage", ["type", "description", "reach_indicator"], 1),
+      listSection("external_coverage", ["type", "description", "reach_indicator"], 3),
 
       // Workplan — every activity has a progress status in this report's own window
       // (the AR or FR row whose year and type_code match the report). No matching

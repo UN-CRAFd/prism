@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RotateCcw, ChevronRight, Type } from "lucide-react";
+import { Loader2, ChevronRight, Type } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -163,7 +163,6 @@ export function LabelsEditor({
   }, [register, editorId, base, entryByPath]);
 
   const setValue = (path: string, value: string) => setValues((prev) => ({ ...prev, [path]: value }));
-  const resetOne = (path: string) => { const l = LEAF_BY_PATH.get(path); if (l) setValue(path, l.base); };
 
   // ── "Also found in": the other filters' own entries and stored values ──
   const [otherStored, setOtherStored] = useState<Partial<Record<StorageCopy, Record<string, string>>> | null>(null);
@@ -300,15 +299,6 @@ export function LabelsEditor({
                               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground/80">
                                 <Type className="size-3" /> {labels.adminUiSettings.listOnePerLine}
                               </span>
-                            )}
-                            {modified && (
-                              <button
-                                type="button"
-                                onClick={() => resetOne(leaf.path)}
-                                className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                              >
-                                <RotateCcw className="size-3" /> {labels.adminUiSettings.reset}
-                              </button>
                             )}
                           </div>
                           {leaf.kind === "array" || shown.length > 60 || shown.includes("\n") ? (

@@ -284,8 +284,7 @@ export default function AdminSettingsPage() {
               searchPlaceholder={t.wordingSearchPlaceholder}
               description={
                 <p>
-                  {t.wordingDescBefore.replace("{scope}", filter === "general" ? t.wordingScopePlatform : filterName.toLowerCase())}{" "}
-                  <span className="font-medium">{t.wordingReset}</span>{" "}{t.wordingDescAfter}
+                  {t.wordingDescBefore.replace("{scope}", filter === "general" ? t.wordingScopePlatform : filterName.toLowerCase())}
                 </p>
               }
             >

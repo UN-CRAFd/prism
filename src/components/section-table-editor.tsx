@@ -1172,7 +1172,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     endpoint: "/api/results",
     requiredField: "context",
     addLabel: labels.partnerEditor.addResult,
-    min: 1,
+    min: 3,
     max: 3,
     fields: [
       { key: "context", header: labels.results.columns.context, remark: labels.results.remarks.context, type: "textarea", placeholder: labels.placeholders.resultContext, headClass: "w-[25%]", required: true, limitKey: "results.context" },
@@ -1198,7 +1198,7 @@ export function buildSectionSpecs(): Record<string, SectionSpec> {
     endpoint: "/api/external-coverage",
     requiredField: "description",
     addLabel: labels.partnerEditor.addCoverage,
-    min: 1,
+    min: 3,
     max: 3,
     fields: [
       { key: "type", header: labels.externalCoverage.columns.type, remark: labels.externalCoverage.remarks.type, type: "select", options: optionValues("externalCoverageType"), headClass: "w-44", placeholder: labels.placeholders.coverageType, required: true },

@@ -893,8 +893,7 @@ export function SectionTableEditor({
   }
   async function deleteRow(i: number) {
     const row = rows[i];
-    const hasContent = Object.values(row.values).some((v) => typeof v === "string" ? v.trim() : !!v);
-    if (hasContent && !await confirm({ message: labels.reportUi.tableDeleteRowConfirm })) return;
+    if (!await confirm({ message: labels.reportUi.tableDeleteRowConfirm })) return;
     const effectiveId = row.id ?? idByKeyRef.current.get(row.key) ?? null;
     if (effectiveId != null) await fetch(`${endpoint}?id=${effectiveId}`, { method: "DELETE" });
     idByKeyRef.current.delete(row.key);

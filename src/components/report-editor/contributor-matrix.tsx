@@ -424,8 +424,7 @@ function useContributorMatrix({ reportId, projectId, config, pushCommand, onSave
       return;
     }
     const currentLineId = row.currentLineId;
-    const hasContent = amount || activityIds.length > 0 || row.name?.trim();
-    if (hasContent && !await confirm({ message: config.deleteConfirm(row.name ?? ""), confirmLabel: labels.reportUi.delete })) return;
+    if (!await confirm({ message: config.deleteConfirm(row.name ?? ""), confirmLabel: labels.reportUi.delete })) return;
     setDeleting(entityId);
     onError(null);
     try {

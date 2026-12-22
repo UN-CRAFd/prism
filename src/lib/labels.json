@@ -1,7 +1,4 @@
 {
-  "app": {
-    "nameVersion": "PRISM V.1.0"
-  },
   "common": {
     "showPassword": "Show password",
     "hidePassword": "Hide password",
@@ -15,7 +12,6 @@
     "overLimitHint": "Over the word limit — shorten this text before submitting.",
     "formerReports": "Former reports:",
     "pastRecords": "Past records:",
-    "rows": "Rows:",
     "baseline": "Baseline",
     "columns": {
       "links": "Links to evidence"
@@ -82,37 +78,12 @@
     "prodocBudgets": "Enter the approved annual budget per category in USD, with a short description of the key outputs it covers. Sub-totals, indirect support costs and the total are calculated automatically. Add a release date for every tranche with an amount. Changes save automatically.",
     "prodocWorkplan": "Set up the baseline work plan: add each activity and mark the quarters it is planned to run in. Later reports record updates against this baseline. Changes save automatically."
   },
-  "workplanUpdates": {
-    "title": "Update windows",
-    "description": "Define the progress reporting windows partners report against ([YEAR] + type). Each report edits the window for its own year; earlier windows are shown for reference.",
-    "colWindow": "Window",
-    "colActive": "Active",
-    "colHidden": "Hidden",
-    "colOrder": "Order",
-    "year": "Year",
-    "type": "Type",
-    "add": "Add window",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "delete": "Delete window",
-    "empty": "No update windows yet. Add one to let partners record work plan progress.",
-    "invalidYear": "Enter a valid year.",
-    "loadFailed": "Failed to load update windows.",
-    "saveFailed": "Failed to save the update window.",
-    "deleteFailed": "Failed to delete the update window.",
-    "deleteConfirm": "Delete this update window? All partner progress recorded against it will be permanently deleted."
-  },
   "signatures": {
     "contactsHeading": "Project contacts",
     "secretariatHeading": "CRAF'd Secretariat",
     "secretariatSubtitle": "Complex Risk Analytics Fund",
-    "sign": "Sign",
-    "signedOn": "Signed",
     "remove": "Remove",
-    "emptyContacts": "No project contacts yet. Add contacts in the General Information tab.",
     "emptySignatories": "No contacts have Signatory in their Roles. On the General Information tab, add Signatory to a contact's Roles to have them appear here.",
-    "awaitingSecretariat": "Awaiting signature",
-    "awaitingPartner": "Awaiting partner signature",
     "standaloneTag": "Standalone",
     "viaContacts": "Via Contacts",
     "addSignatory": "+ Add new signatory",
@@ -143,7 +114,6 @@
     "optionalNote": "Uploading documents is optional. If you have nothing to upload, confirm below to complete this section.",
     "noDocuments": "No documents to upload",
     "noDocumentsConfirmed": "Confirmed: no documents to upload",
-    "noDocumentsUndo": "Undo",
     "deleteConfirm": "Delete \"{name}\"? This permanently removes the uploaded file.",
     "docNamePlaceholder": "e.g. Signed agreement, Q3 budget",
     "errorNoType": "Please select a document type.",
@@ -179,31 +149,20 @@
       "startDate": "Start date",
       "durationMonths": "Duration (months)",
       "endDate": "End date",
-      "expectedEndDate": "Expected end date",
-      "keyword": "Keyword",
       "geographicScope": "Geographic scope",
-      "universalMarkers": "Universal Markers",
-      "optionalMarkers": "Optional Markers",
-      "fundSpecificMarkers": "Fund-Specific Markers",
       "allocationModality": "Allocation Modality",
       "investmentType": "Investment Type",
       "investmentTheme": "Investment Theme",
       "genderEqualityMarker": "Gender Equality Marker",
       "participatingOrganizations": "Project Partners",
       "implementingPartners": "Implementing Organizations",
-      "indirectCostRate": "Indirect support cost rate (%)",
       "description": "Description"
     },
     "placeholders": {
       "projectTitle": "Project name",
       "mptfoNumber": "e.g. 00012345",
       "grantSize": "0.00",
-      "durationMonths": "e.g. 24",
-      "keyword": "Comma-separated, e.g. Anticipatory Action, Early Warning",
       "geographicScope": "Select a scope",
-      "universalMarkers": "Comma-separated, e.g. Gender, Climate",
-      "optionalMarkers": "Comma-separated markers",
-      "fundSpecificMarkers": "Comma-separated markers",
       "select": "Select",
       "genderEqualityMarker": "Select Gender Equality Marker",
       "none": "— None —",
@@ -212,16 +171,12 @@
       "investmentTheme": "Select or add a theme",
       "participatingOrganizations": "Select project partners",
       "implementingPartners": "Select or add implementing organizations",
-      "indirectCostRate": "7",
       "description": "Describe the project.",
-      "expectedEndDate": "DD/MM/YYYY",
       "implementingPartnersSearch": "Search or type a new name."
     },
     "tranches": {
       "heading": "Tranche release schedule",
       "description": "Set out how the requested funding will be released, with one row per organization and one column per tranche.",
-      "add": "Add tranche",
-      "empty": "No tranches yet. Add one to schedule the grant disbursement.",
       "columns": {
         "amount": "Tranche",
         "releaseDate": "Release date",
@@ -231,10 +186,6 @@
         "percent": "% of funding"
       },
       "total": "Total",
-      "grantSize": "Funding amount",
-      "matches": "Tranches match the funding amount.",
-      "mismatchOver": "Tranches are {difference} over the grant total — the project document cannot be submitted until they match.",
-      "mismatchUnder": "Tranches are {difference} under the grant total — the project document cannot be submitted until they match.",
       "loadFailed": "Failed to load data",
       "removeConfirm": "Remove tranche {n}? The amounts entered for it will be deleted and the remaining tranches renumbered.",
       "noPartners": "Add project partners in General Information first.",
@@ -250,7 +201,6 @@
     "genderEqualityMarkerAssessment": "Assess the project against the coding definitions in the UNSDG Gender Equality Marker Guidance Note (unsdg.un.org/resources/unct-gender-equality-marker-guidance-note). Choose the code that best reflects the project as a whole, based on its objectives, activities, indicators and budget.",
     "descriptionInstruction": "Your project description is featured on the public CRAF’d project page. So, write it in plain language covering main objectives, expected impacts, intended users, and the role of CRAF’d funding. Link to your project website, partners and other relevant documents.",
     "implementingOrganizationsDescription": "Organizations that will receive funding from the project lead or project partners. IOs can edit the project document, at the discretion of the project lead organization.",
-    "contactSearchPlaceholder": "Link an existing contact or type a new name",
     "createContact": "Add contact",
     "contactName": "Name",
     "contactFirstName": "First name",
@@ -268,8 +218,7 @@
     "columns": {
       "contact": "Contact",
       "organisation": "Organization",
-      "roles": "Roles",
-      "actions": ""
+      "roles": "Roles"
     },
     "infoDescriptionHeading": "Description",
     "gemDescriptionHeading": "What it means",
@@ -327,48 +276,9 @@
     }
   },
   "narratives": {
-    "questions": [
-      {
-        "key": "background_relevance",
-        "label": "Background & Relevance"
-      },
-      {
-        "key": "theory_of_change",
-        "label": "Theory of Change"
-      },
-      {
-        "key": "crafd_principles",
-        "label": "Alignment with and Commitment to CRAF'd Principles"
-      },
-      {
-        "key": "methodology",
-        "label": "Methodology"
-      },
-      {
-        "key": "ecosystem_impact",
-        "label": "CRAF'd Data Ecosystem Impact & Use Cases"
-      },
-      {
-        "key": "sustainability",
-        "label": "Sustainability"
-      },
-      {
-        "key": "scalability",
-        "label": "Scalability"
-      },
-      {
-        "key": "innovation",
-        "label": "Innovation"
-      },
-      {
-        "key": "cost_effectiveness",
-        "label": "Cost Effectiveness"
-      }
-    ],
     "placeholder": "Write your answer here.",
     "answerLabel": "Narrative",
     "adminChangeNote": "Description changes show in all projects straight away. Label changes and removed questions only affect new projects.",
-    "empty": "No project selected.",
     "loadFailed": "Failed to load narratives",
     "emptyQuestions": "No narrative sections. Add them in the admin Narrative Questions editor."
   },
@@ -384,8 +294,6 @@
     "changeStatusFailed": "Failed to change status"
   },
   "assessment": {
-    "min": "Not at all",
-    "max": "To a very great extent",
     "scale": {
       "0": "Not applicable this period",
       "1": "Not at all",
@@ -405,9 +313,6 @@
     "goTo": "Go to section",
     "agreementHeading": "Data-use agreement",
     "agreementCheckbox": "I agree on behalf of my organization",
-    "agreementMissing": "Tick the data-use agreement.",
-    "printHeading": "Print your data",
-    "printText": "Open a print-ready version of everything entered so far, to print or save as PDF for your records.",
     "printDocument": "Print / download document",
     "printReport": "Print / download report",
     "printUpdate": "Print / download update",
@@ -428,9 +333,6 @@
       "Once CRAF'd approves it, the project update is final."
     ],
     "submitButton": "Submit",
-    "submittedNote": "This document has been submitted and is locked for editing while CRAF'd reviews it.",
-    "feedbackHeading": "Feedback",
-    "feedbackText": "Tell us what worked and what could be easier. Your feedback goes to the CRAF'd team.",
     "feedbackButton": "Give feedback",
     "feedbackComparisonQuestion": "Compared with how you reported to CRAF'd before, how was reporting in PRISM?",
     "feedbackComparisonScale": [
@@ -448,7 +350,6 @@
     "feedbackPartnersOnly": "Only partners can give feedback.",
     "feedbackForm": {
       "title": "Help us improve the PRISM platform",
-      "requiredNote": "Only the first question is required.",
       "easeQuestion": "Overall, how easy was it to use PRISM?",
       "easeLow": "Very difficult",
       "easeHigh": "Very easy",
@@ -458,9 +359,6 @@
       "hardHint": "For example, steps that took longer than expected or instructions that were unclear.",
       "suggestQuestion": "What would you improve?",
       "suggestHint": "Any changes or additions that would make reporting easier.",
-      "satisfactionQuestion": "Overall, how satisfied are you with the platform?",
-      "satisfactionLow": "Very dissatisfied",
-      "satisfactionHigh": "Very satisfied",
       "cancel": "Cancel",
       "send": "Send",
       "sending": "Sending…",
@@ -471,8 +369,6 @@
     }
   },
   "authorization": {
-    "heading": "Authorization",
-    "checkbox": "I authorize this report",
     "messages": [
       "We grant the Complex Risk Analytics Fund (CRAF'd) a non-exclusive, worldwide, royalty-free, perpetual license to use, reproduce, adapt, distribute, and publicly display the submitted quotes, photographs, videos, and other communication materials solely for communications, outreach, advocacy, and reporting purposes.",
       "We confirm that we hold all necessary rights and have obtained required consents from any individuals or third parties featured, in line with applicable laws and ethical standards. Ownership remains with the originating party. Where feasible, CRAF'd will provide attribution as specified, except where impracticable or inconsistent with the format or purpose of use. Materials shall not be used in a misleading or defamatory manner."
@@ -508,7 +404,6 @@
       "riskLevel": "Risk level",
       "approvedMitigation": "Mitigation strategy",
       "updatedMitigation": "Updated mitigation",
-      "revision": "Revision",
       "actions": "Actions",
       "status": "Did this risk occur?",
       "mitigation": "Mitigation",
@@ -591,10 +486,8 @@
       "quote": "Quote",
       "personName": "Author",
       "personTitle": "Title",
-      "photoLabel": "Photo label",
       "photoLink": "Photo",
       "photoOptional": "Photo (optional)",
-      "photoCredits": "Photo credits",
       "caption": "Description & short caption"
     },
     "placeholders": {
@@ -682,11 +575,6 @@
     "heading": "Definition",
     "approvedPlan": "Approved plan",
     "updatedPlan": "Updated plan",
-    "planApprovedOn": "approved {date}",
-    "planSubmittedOn": "submitted {date}",
-    "planInProgress": "in progress",
-    "planNotApproved": "not yet approved",
-    "selectPartner": "Select partner",
     "explanationHeader": "Explanation",
     "progressUpdate": "Select \"At Risk\" if the activity is delayed significantly and leads to a project revision (No-Cost Extension, Budget Revision, and Scope Reprogramming).",
     "explanationPlaceholder": "Explain why and what you'll do next.",
@@ -737,7 +625,6 @@
     "columns": {
       "number": "#",
       "indicator": "CRAF'd Standard Indicators",
-      "standardIndicator": "CRAF'd standard indicators",
       "customIndicator": "Custom project indicators",
       "category": "Category",
       "cycle": "Cycle",
@@ -751,14 +638,8 @@
       "achievedValue": "Achieved value",
       "status": "Status",
       "comment": "Description",
-      "actions": "Actions",
       "indicatorName": "Indicator",
       "linkedResults": "Linked outcome / output"
-    },
-    "remarks": {
-      "achievedValue": "",
-      "status": "Select how the indicator compares to its target value.",
-      "comment": "Briefly explain the result, any deviation from the target, and contributing factors."
     },
     "prodocTable": {
       "noResults": "No work plan results yet.",
@@ -794,20 +675,16 @@
     "removeFailed": "Failed to remove indicator"
   },
   "transfers": {
-    "title": "Transfers to implementing partners",
-    "currency": "USD",
     "columns": {
       "organizationName": "Institution / Organization",
       "website": "Website link",
       "partnerType": "Partner type",
       "amountTransferred": "Amount transferred (USD)",
-      "linkedActivity": "Linked activity",
       "linkedActivities": "Linked activities",
       "rowTotal": "Total (all years)",
       "total": "Total amount transferred"
     },
     "selectPartnerType": "Organization type",
-    "selectActivity": "Linked activity",
     "selectActivities": "Linked activities",
     "addEntry": "Add transfer",
     "noRows": "No transfers to report",
@@ -823,8 +700,6 @@
     "restoreFailed": "Failed to restore transfer"
   },
   "complementary": {
-    "title": "Complementary funding for the project",
-    "currency": "USD",
     "columns": {
       "contributorName": "Contributor name",
       "website": "Website link",
@@ -836,7 +711,6 @@
     },
     "selectFundingType": "Funding type",
     "selectActivities": "Linked activities",
-    "activitiesSelected": "Activities selected",
     "addEntry": "Add contributor",
     "noRows": "No complementary funding to report",
     "noRowsConfirmed": "Confirmed: no complementary funding to report",
@@ -849,14 +723,7 @@
     "restoreFailed": "Failed to restore contribution"
   },
   "placeholders": {
-    "projectTitle": "Project title.",
-    "mptfoProjectNumber": "e.g. 11400004",
-    "durationMonths": "e.g. 24",
-    "grantSizeUsd": "e.g. 500000",
-    "implementingPartners": "List implementing organizations.",
-    "geographicScope": "Describe the geographic scope.",
     "assessmentContext": "Explain your rating selection.",
-    "updatedMitigation": "Mitigation.",
     "coverageType": "Select type",
     "outcomeOrOutput": "Select outcome or output",
     "trancheActivities": "List the activities this tranche covers.",
@@ -864,7 +731,6 @@
     "sdgFirst": "Select an SDG first",
     "approvedMitigation": "Describe how you will mitigate this risk.",
     "riskDescription": "Describe this risk.",
-    "newSurveyQuestion": "New survey question.",
     "riskName": "Risk name.",
     "riskCategories": "Select categories",
     "achievement": "Describe the key achievement from this reporting period.",
@@ -875,14 +741,9 @@
     "resultingImpact": "Describe the difference this made in practice.",
     "coverageDescription": "Provide the title and a short description of the engagement or coverage.",
     "reachIndicator": "Provide a quantitative indication of reach or uptake.",
-    "indicatorSearch": "Search indicators or type a new one",
     "indicatorName": "Indicator name.",
     "indicatorDescription": "Describe what the indicator measures.",
     "meansOfVerification": "How is this indicator verified?",
-    "indicatorCategory": "e.g. Investment, Capacity.",
-    "baselineValue": "Baseline.",
-    "targetValue": "Target.",
-    "year": "e.g. 2025",
     "achievedValue": "Enter value",
     "indicatorComment": "Explain the result and any gaps.",
     "transferAmount": "e.g. 15000",
@@ -897,12 +758,9 @@
   "partnerEditor": {
     "title": "Project Report",
     "updateTitle": "Project Update",
-    "updateSelect": "Select an update",
     "updateNotFound": "Update not found.",
     "assessmentLabel": "Rating",
     "contextLabel": "Context",
-    "selectReport": "Select a report",
-    "saveChanges": "Save changes",
     "emptySurveys": "No survey questions found.",
     "emptyRisks": "No risks have been added yet.",
     "emptyKeyAchievements": "No key achievements added yet. Click below to add your first.",
@@ -912,46 +770,26 @@
     "addResult": "Add result",
     "emptyLessons": "No lessons added yet. Click below to add your first.",
     "addLesson": "Add lesson",
-    "emptyCoverage": "No external coverage added yet. Click below to add your first.",
     "addCoverage": "Add coverage",
     "addTestimonial": "Add quote",
     "emptyGroundPhotos": "No photos added yet. Click below to add your first.",
     "addGroundPhoto": "Add photo",
-    "emptyIndicators": "No indicators have been added yet.",
     "notFound": "Report not found.",
     "sectionNotFound": "Section not found."
   },
   "adminEditor": {
-    "title": "Project Report Editor",
-    "subtitle": "Edit survey questions and risks for a selected report",
-    "selectReport": "Select a report",
-    "selectToStart": "Select a report to start editing.",
-    "emptySurveys": "No survey questions yet.",
     "emptyRisks": "No risks added yet.",
-    "emptyIndicators": "No indicators added to this report yet. Search above to add one.",
     "addIndicator": "Add indicator",
-    "createIndicator": "Create new indicator",
-    "cancel": "Cancel",
     "add": "Add",
     "save": "Save"
   },
   "dashboard": {
     "title": "Your Project Reports",
-    "subtitle": "CRAF'd Annual Reporting Platform",
     "loading": "Loading reports…",
     "empty": "No reports found for your organization.",
     "annualReport": "Annual Report",
-    "previousYears": "Previous years",
     "openReport": "Open report",
     "finalReport": "Final Report",
-    "review": "Review",
-    "open": "Open",
-    "openReports": "Open reports",
-    "status": {
-      "authorized": "Authorized",
-      "partial": "Partial",
-      "pending": "Pending"
-    },
     "loadFailed": "Failed to load reports",
     "unknownError": "Unknown error"
   },
@@ -1037,14 +875,12 @@
     "addSection": "Add section",
     "newSectionTitle": "New section title.",
     "titleLabel": "Section title",
-    "iconLabel": "Icon",
     "bodyLabel": "Content",
     "bodyPlaceholder": "Write the section content.",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "hide": "Hide from partners",
     "show": "Show to partners",
-    "hidden": "Hidden",
     "delete": "Delete section",
     "deleteConfirm": "Delete this section from the Guide? Partners will no longer see it.",
     "empty": "No Guide sections yet. Add one to get started.",
@@ -1080,7 +916,6 @@
     "update": "Your project updates appear here. Submit an update to request a project revision or the release of a tranche. Updates are locked once approved by the CRAF'd Secretariat."
   },
   "partnerHome": {
-    "pageTitle": "Home",
     "yourProjects": "Your projects",
     "pastProjects": "Past projects",
     "noProjects": "Your project has not been set up yet - contact the CRAF'd Secretariat",
@@ -1089,8 +924,6 @@
     "roleImpl": "Implementing Partner",
     "todo": "to-do",
     "todos": "to-dos",
-    "comment": "comment",
-    "comments": "comments",
     "overdue": "Overdue",
     "commentToAddress": "comment to address",
     "commentsToAddress": "comments to address",
@@ -1117,7 +950,6 @@
       "revise": "Revise",
       "open": "Open"
     },
-    "withCrafdRow": "With CRAF'd for review",
     "nothingNow": "Nothing to do right now.",
     "timeline": {
       "projectDocument": "Project Document",
@@ -1143,26 +975,16 @@
     }
   },
   "partnerProject": {
-    "allProjects": "All projects",
-    "needsAction": "Needs your action",
-    "documents": "Documents",
-    "nothingNeeded": "Nothing needs your attention right now.",
-    "notFound": "Project not found.",
     "projectDocument": "Project Document"
   },
   "fundingSummary": {
-    "requestedLabel": "Requested funding amount",
     "missingRequested": "Enter the requested funding amount in General information.",
     "budget": {
-      "totalLabel": "Total budgeted",
-      "remainingLabel": "Remaining to be budgeted",
       "ok": "The total budget matches the requested funding amount.",
       "under": "The total budget is {amount} under the requested funding amount. The project document can be submitted once the total budget matches the requested funding amount.",
       "over": "The total budget is {amount} over the requested funding amount. The project document can be submitted once the total budget matches the requested funding amount."
     },
     "tranche": {
-      "totalLabel": "Total scheduled",
-      "remainingLabel": "Remaining to be scheduled",
       "ok": "The tranche release schedule matches the requested funding amount.",
       "under": "The tranche release schedule is {amount} under the requested funding amount. The project document can be submitted once the tranche release schedule matches the requested funding amount.",
       "over": "The tranche release schedule is {amount} over the requested funding amount. The project document can be submitted once the tranche release schedule matches the requested funding amount."
@@ -1558,8 +1380,6 @@
       "mptfoPlaceholder": "MPTFO Number",
       "grantSize": "Grant size (USD)",
       "startDate": "Start date",
-      "duration": "Duration (months)",
-      "durationPlaceholder": "e.g. 24",
       "endDate": "End date",
       "geographicScope": "Geographic scope",
       "selectScope": "Select a scope.",
@@ -1953,7 +1773,6 @@
     "emptyNoPartners": "Add a partner first, then create contacts.",
     "empty": "No contacts yet.",
     "emptySearch": "No contacts match your search.",
-    "colName": "Name",
     "colFirstName": "First name",
     "colLastName": "Last name",
     "colOrganization": "Organization",
@@ -1961,8 +1780,6 @@
     "colEmail": "Email",
     "colProjectRole": "Project role",
     "colProjects": "Projects",
-    "contactOne": "contact",
-    "contactOther": "contacts",
     "resultNoun": "contact",
     "downloadCsv": "Download CSV",
     "filters": {
@@ -2127,7 +1944,6 @@
     "downloadCsv": "Download CSV",
     "averageEase": "Average ease",
     "averageComparison": "Average comparison",
-    "averageSatisfaction": "Average satisfaction",
     "outOfFive": "/ 5",
     "noResponses": "No responses yet",
     "responsesOne": "{count} response",
@@ -2138,8 +1954,7 @@
     "markNew": "Mark as new",
     "deleteTooltip": "Delete feedback",
     "ratingEase": "Ease:",
-    "ratingComparison": "Comparison:",
-    "ratingSatisfaction": "Satisfaction:"
+    "ratingComparison": "Comparison:"
   },
   "adminPagesComments": {
     "title": "Comments",

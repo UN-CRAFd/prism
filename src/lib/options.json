@@ -11,16 +11,6 @@
       { "value": "Project Closed", "label": "Project Closed" }
     ]
   },
-  "projectRole": {
-    "label": "Contact role",
-    "description": "Role a contact can hold on a project (in General Info and Contacts).",
-    "kind": "flat",
-    "items": [
-      { "value": "Focal Point", "label": "Focal Point" },
-      { "value": "Project Manager", "label": "Project Manager" },
-      { "value": "Signatory", "label": "Signatory" }
-    ]
-  },
   "allocationModality": {
     "label": "Allocation modality",
     "description": "How a project's funding was allocated (admin-only, in General Info).",

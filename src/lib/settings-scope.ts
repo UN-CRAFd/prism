@@ -61,8 +61,8 @@ export interface SettingEntry {
 // ── Display names ───────────────────────────────────────────────────────────
 
 export const LABEL_GROUP_NAMES: Record<string, string> = {
-  app: "App name", common: "Shared buttons & messages", sections: "Section & page names",
-  tabInstructions: "Tab instructions", workplanUpdates: "Work plan update windows",
+  common: "Shared buttons & messages", sections: "Section & page names",
+  tabInstructions: "Tab instructions",
   signatures: "Signatures tab", documents: "Documents tab", generalInfo: "General information tab",
   narratives: "Narratives tab", reviewActions: "Admin review buttons", assessment: "Survey rating scale",
   reviewPage: "Review & Submit page", authorization: "Authorization (Overview)", risk: "Risk management",
@@ -151,8 +151,8 @@ const PRODOC_LABEL_GROUPS = [
   "signatures", "documents", "narratives", "generalInfo", "prodocList",
   "prodocEditor", "prodocSdg", "workplanGrid", "expenditureGrid", "printProdoc", "reportUiShared",
 ];
-/** Groups with no reader anywhere in the code (checked): left in labels.json, hidden from Settings. */
-export const HIDDEN_LABEL_GROUPS = ["app", "workplanUpdates"];
+/** Groups with no reader anywhere in the code: kept in labels.json but hidden from Settings. None at the moment. */
+export const HIDDEN_LABEL_GROUPS: string[] = [];
 /** Main-set keys inside project-document groups that the reports read too (D2). */
 const D2_LABEL_KEYS = ["generalInfo.detailsHeading", "generalInfo.budget", "prodocList.readyToSubmit"];
 const under = (path: string, keys: readonly string[]) => keys.some((k) => path === k || path.startsWith(k + "."));
@@ -162,8 +162,8 @@ const PRODOC_OPTIONS = [
   "allocationModality", "investmentType", "investmentTheme", "genderEqualityMarker",
   "projectPartners", "geographicScope", "prodocStatus", "documentType", "sdgPriority", "indicatorCategory",
 ];
-/** Dropdowns with no reader anywhere in the code (checked). */
-export const HIDDEN_OPTION_GROUPS = ["projectRole"];
+/** Dropdowns with no reader anywhere in the code: kept in options.json but hidden from Settings. None at the moment. */
+export const HIDDEN_OPTION_GROUPS: string[] = [];
 /** Report-form dropdown the project document reads from the Annual copy (D1). */
 const D1_OPTIONS = ["riskCategory"];
 /** Report-form dropdowns not offered in some report types. */

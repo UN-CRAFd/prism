@@ -984,7 +984,7 @@ export function ReportEditor({
               })()}
               <Hint label={selectedReport.project_title}>
                 <p className="text-neutral-400 text-sm mt-1 truncate">
-                  {bannerTitle}
+                  {selectedReport.partner_short_name}
                   <span className="mx-1">›</span>
                   <span className="text-neutral-200">{selectedReport.project_title}</span>
                 </p>

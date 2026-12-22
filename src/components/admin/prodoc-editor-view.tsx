@@ -28,6 +28,8 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { LoadingState } from "@/components/admin/shared";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
 import { MptfoProjectLine } from "@/components/mptfo-project-line";
+import { PeriodChip } from "@/components/report-editor/period-chip";
+import { reportingPeriod } from "@/lib/project-updates";
 import { useErrorToast } from "@/components/ui/error-toast";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { ReadOnlyProvider } from "@/components/ui/read-only-context";
@@ -1491,23 +1493,35 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
           {/* Title, then the page locator under it. The section is named by the
               headline on the page itself, not up here. */}
           <div className="flex items-center gap-3 min-w-0">
-            {selectedDoc ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <h1 className="t-title-banner truncate min-w-0 cursor-default">{selectedDoc.project_title}</h1>
-                </TooltipTrigger>
-                <TooltipContent>{selectedDoc.project_title}</TooltipContent>
-              </Tooltip>
-            ) : (
-              <h1 className="t-title-banner truncate min-w-0 cursor-default">{labels.partnerProject.projectDocument}</h1>
-            )}
+            <h1 className="t-title-banner truncate min-w-0 cursor-default">{labels.partnerProject.projectDocument}</h1>
+            {(() => {
+              // The project's whole span, the same "Mon YYYY — Mon YYYY" as a Final Report's pill
+              // (end date if set, else start + months). Hidden without a start date.
+              const period = selectedDoc
+                ? reportingPeriod({
+                    data_type: "report", report_type: "final", year: 0,
+                    project_start_date: selectedDoc.project_start_date,
+                    project_duration_months: selectedDoc.project_duration_months,
+                    end_date: selectedDoc.end_date,
+                  })
+                : null;
+              return period ? <PeriodChip period={period} info={false} /> : null;
+            })()}
           </div>
-          {/* Under the title: "Project Documents › <lead partner's short name>" (the
-              organization that owns the project), the same for admins and partners. */}
-          <p className="text-sm text-neutral-400 mt-1 truncate">
-            {labels.partnerProject.projectDocument}
-            {selectedDoc?.partner_short_name && <><span className="mx-1">›</span><span className="text-neutral-200">{selectedDoc.partner_short_name}</span></>}
-          </p>
+          {/* Under the title: "<lead partner's short name> › <project name>", the same for admins
+              and partners and the same as the report headers. */}
+          {selectedDoc && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <p className="text-sm text-neutral-400 mt-1 truncate cursor-default">
+                  {selectedDoc.partner_short_name}
+                  <span className="mx-1">›</span>
+                  <span className="text-neutral-200">{selectedDoc.project_title}</span>
+                </p>
+              </TooltipTrigger>
+              <TooltipContent>{selectedDoc.project_title}</TooltipContent>
+            </Tooltip>
+          )}
           <MptfoProjectLine number={selectedDoc?.mptfo_project_number} />
         </div>
 

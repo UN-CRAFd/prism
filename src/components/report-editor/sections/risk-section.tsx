@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { usePastYears, PastYearChips } from "@/components/report-editor/past-year-chips";
+import { usePastYears, PastYearChips, FilterChip } from "@/components/report-editor/past-year-chips";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ import { Tag } from "@/components/ui/tag";
 import { STATUS_COLORS } from "@/lib/indicators";
 import { WordCounter } from "@/components/ui/word-counter";
 import { useRiskOwners, RiskOwnerTag, RiskOwnerSelect, ownerValueOf } from "@/components/risk-owner";
+import { useStickySet } from "@/components/report-editor/sticky-filter";
 import { useReadOnly } from "@/components/ui/read-only-context";
 
 // Final report "During the project, this risk…" answers, coloured like the Indicators status
@@ -216,11 +217,21 @@ export function RiskSection({
   const histFor = (risk: Risk, year: number) => (risk.history ?? []).find((h) => h.year === year);
 
   const showLikelihood = !isFinal;
-  // A final report drops the updated Likelihood and the fixed "Last report" pair (160).
-  const minWidth = BASE_MIN_W - (showLikelihood ? 0 : LIKELIHOOD_W) - (isFinal ? 160 : 0) + shownPast.length * PAST_GROUP_W - (hasNewRisk ? 0 : 80);
+  // Annual reports: one chip shows / hides the fixed "Last report" group (shown by default, so
+  // the sticky set holds the HIDE flag). A final report has no such group.
+  const [lastReportHidden, updateLastReportHidden] = useStickySet<string>("risk-last-report");
+  const showLastReport = !isFinal && !lastReportHidden.has("hidden");
+  const toggleLastReport = () => updateLastReportHidden((prev) => {
+    const next = new Set(prev);
+    if (next.has("hidden")) next.delete("hidden"); else next.add("hidden");
+    return next;
+  });
+  // A final report drops the updated Likelihood and the fixed "Last report" pair (160); an
+  // annual report drops the pair while its chip is off.
+  const minWidth = BASE_MIN_W - (showLikelihood ? 0 : LIKELIHOOD_W) - (showLastReport ? 0 : 160) + shownPast.length * PAST_GROUP_W - (hasNewRisk ? 0 : 80);
   // Draft row: the form spans Risk, the former years, Last report, the status and
   // the assessment (Likelihood, Impact); on an admin report it stops before Risk level.
-  const formCols = 1 + 2 * shownPast.length + (isFinal ? 0 : 2) + 1 + (showLikelihood ? 1 : 0) + 1;
+  const formCols = 1 + 2 * shownPast.length + (showLastReport ? 2 : 0) + 1 + (showLikelihood ? 1 : 0) + 1;
 
   // "Since the last report, this risk…": picking a response resets the current-year
   // assessment. 'changed' / 'happened' start from empty likelihood, impact and
@@ -259,6 +270,13 @@ export function RiskSection({
     <div className="space-y-4">
       {/* Former reports (final reports): same year chips as the budget's. */}
       {isFinal && <PastYearChips pastYears={pastYears} shownYears={shownYears} onToggle={toggleYear} />}
+      {/* Annual reports: a single chip for the "Last report" columns. */}
+      {!isFinal && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground">{labels.common.formerReports}</span>
+          <FilterChip on={showLastReport} onClick={toggleLastReport}>{labels.risk.lastReport}</FilterChip>
+        </div>
+      )}
       {risks.length === 0 && !showAddRow ? (
         <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
           {labels.partnerEditor.emptyRisks}
@@ -286,7 +304,7 @@ export function RiskSection({
 
                 {/* Last report (annual reports): latest previous likelihood + impact (read-only).
                     A final report has no fixed column: the chips pick the earlier reports. */}
-                {!isFinal && (
+                {showLastReport && (
                 <th
                   colSpan={2}
                   className={cn("px-2 py-2 text-center border-l border-b", HEAD_COLOR, HEAD_BG)}
@@ -326,7 +344,7 @@ export function RiskSection({
                     <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportImpact}</th>
                   </Fragment>
                 ))}
-                {!isFinal && (<>
+                {showLastReport && (<>
                 <th className={cn(histSubHead, "border-l")} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportLikelihood}</th>
                 <th className={histSubHead} style={{ width: 80, minWidth: 80 }}>{labels.risk.columns.reportImpact}</th>
                 </>)}
@@ -437,7 +455,7 @@ export function RiskSection({
                     })}
 
                     {/* Annual reports only — a final report picks its earlier reports with the chips. */}
-                    {!isFinal && (<>
+                    {showLastReport && (<>
                     {/* Last report: latest previous likelihood / impact — greyed, read-only; "—" for new risks */}
                     <td className="px-3 py-3 border-t border-l bg-neutral-50 opacity-60">
                       <HistLikelihood v={isNew ? null : risk.previous_likelihood} />

@@ -167,6 +167,11 @@ export async function PUT(
       }
       setClauses.push(`is_standard = $${idx++}`);
       values.push(newIsStandard);
+      // Becoming standard gives the indicator its fixed code, once. An existing code is never
+      // replaced, and demoting to custom leaves it untouched (it just isn't shown for customs).
+      if (newIsStandard) {
+        setClauses.push(`code_number = COALESCE(code_number, nextval('reporting_platform.indicator_code_seq')::int)`);
+      }
     }
 
     if (setClauses.length === 0) {
@@ -192,7 +197,7 @@ export async function PUT(
              FROM reporting_platform.indicators o
             WHERE o.id = $${idIdx}
            RETURNING id, name, description, means_of_verification, category, cycle,
-                     is_standard, archived_at, created_at, updated_at
+                     is_standard, code_number, archived_at, created_at, updated_at
          ), moved AS (
            UPDATE reporting_platform.indicator_data d
               SET indicator_id = (SELECT id FROM copy)
@@ -217,7 +222,7 @@ export async function PUT(
       `UPDATE reporting_platform.indicators SET ${setClauses.join(", ")}
         WHERE id = $${idx}
         RETURNING id, name, description, means_of_verification, category, cycle,
-                  is_standard, archived_at, created_at, updated_at`,
+                  is_standard, code_number, archived_at, created_at, updated_at`,
       values
     );
 

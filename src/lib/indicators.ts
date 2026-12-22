@@ -3,6 +3,11 @@ import labels from "@/lib/labels";
 // Stable slugs stored in the DB (indicator_data.status CHECK, indicators.cycle CHECK).
 // Display text lives in labels.json so it stays editable without a migration.
 
+/** The fixed code of a standard indicator ("IN-12"), or null when it has none (custom indicators). */
+export function formatIndicatorCode(n: number | null | undefined): string | null {
+  return n == null ? null : `IN-${n}`;
+}
+
 export type IndicatorStatus = "on_track" | "off_track" | "ahead_of_schedule" | "achieved" | "not_achieved";
 export type IndicatorCycle = "yearly" | "at_closure";
 

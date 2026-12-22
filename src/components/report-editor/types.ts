@@ -114,6 +114,7 @@ export interface LibraryIndicator {
   id: number;
   name: string;
   is_standard: boolean;
+  code_number?: number | null;
   usage_project_count?: number;
 }
 
@@ -126,6 +127,8 @@ export interface IndicatorMatrixRow {
   cycle: string | null;
   // true = standard (admin library) indicator; false = custom, partner-defined.
   is_standard: boolean;
+  /** Fixed code of a standard indicator (shown as "IN-n" to admins only). */
+  indicator_code_number?: number | null;
   baseline_value: string | null;
   baseline_year: number | null;
   target_value: string | null;

@@ -37,7 +37,7 @@ import { Badge, ScaleSelect } from "@/components/report-editor/scale-select";
 import { ClampedText } from "@/components/report-editor/clamped-text";
 import { riskLevelLabel, computeRiskLevelKey, RISK_LEVEL_COLORS } from "@/lib/risk";
 import { useRiskOwners, RiskOwnerTag, RiskOwnerSelect, ownerValueOf, ownerToApi } from "@/components/risk-owner";
-import { cycleLabel } from "@/lib/indicators";
+import { cycleLabel, formatIndicatorCode } from "@/lib/indicators";
 import { getEditorSessionId } from "@/lib/editor-session-id";
 import { useUndoHistory } from "@/components/report-editor/use-undo-history";
 import { ProdocIndicatorsSection, type ProdocIndicatorEdit } from "@/components/admin/prodoc-indicators-section";
@@ -123,6 +123,7 @@ interface IndicatorLine {
   category: string | null;
   cycle: string | null;
   is_standard: boolean;
+  indicator_code_number?: number | null;
   linked_results: string[];
 }
 
@@ -130,6 +131,7 @@ interface LibraryIndicator {
   id: number;
   name: string;
   is_standard: boolean;
+  code_number?: number | null;
   // Distinct projects that already reference this indicator (via indicator_data).
   // Used to rank recurring custom indicators as suggestions in the add flow.
   usage_project_count?: number;
@@ -1887,7 +1889,11 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
                     otherDocsWithData={otherDocsWithData}
                     standardToAdd={isPartner ? [] : library
                       .filter((lib) => lib.is_standard && !indicatorLines.some((l) => l.indicator_id === lib.id))
-                      .map((lib) => ({ id: lib.id, label: lib.name, hint: labels.indicators.prodocTable.standardTag, is_standard: true }))}
+                      .map((lib) => {
+                        // "IN-12 · name": typing the code in the picker finds the indicator.
+                        const code = formatIndicatorCode(lib.code_number);
+                        return { id: lib.id, label: code ? `${code} · ${lib.name}` : lib.name, hint: labels.indicators.prodocTable.standardTag, is_standard: true };
+                      })}
                   />
                 )}
               </div>

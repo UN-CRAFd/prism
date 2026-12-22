@@ -14,7 +14,7 @@ import { HEAD_TEXT, HEAD_BG, HEAD_COLOR, HEAD_DIVIDER_COLOR } from "@/components
 import labels from "@/lib/labels";
 import { optionValues } from "@/lib/options";
 import { numericYear, isValidYear, numericAmount } from "@/lib/numeric-input";
-import { cycleLabel, CYCLE_KEYS, DEFAULT_CYCLE, indicatorLineHasData } from "@/lib/indicators";
+import { cycleLabel, CYCLE_KEYS, DEFAULT_CYCLE, indicatorLineHasData, formatIndicatorCode } from "@/lib/indicators";
 import { type ContributorActivity } from "@/components/report-editor/contributor-matrix";
 import { resultOptions, resultLabel, uncoveredResults, type ResultOption } from "@/lib/workplan";
 import {
@@ -40,6 +40,7 @@ export interface ProdocIndicatorLine {
   category: string | null;
   cycle: string | null;
   is_standard: boolean;
+  indicator_code_number?: number | null;
 }
 
 export interface ProdocIndicatorEdit {
@@ -407,6 +408,9 @@ export function ProdocIndicatorsSection({
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="font-medium">
+                            {isAdmin && line.is_standard && formatIndicatorCode(line.indicator_code_number) && (
+                              <Tag className="mr-1.5 align-middle">{formatIndicatorCode(line.indicator_code_number)}</Tag>
+                            )}
                             {line.indicator_name}
                             <span className="ml-1.5 inline-block align-middle">
                               <InfoPopover description={line.indicator_description} meansOfVerification={line.means_of_verification} />

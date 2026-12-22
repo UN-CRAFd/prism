@@ -413,6 +413,7 @@ function sectionConfigs(): SectionConfig[] {
     value: "indicators", label: d.sections.indicators, endpoint: "/api/indicator-data", reportIdKey: "report_id", minWidth: 1560,
     columns: [
       ...leadCols(),
+      { header: d.columns.code, headClass: "w-[70px]", cell: (r) => (r.indicator_code ? (r.indicator_code as string) : DASH) },
       { header: d.columns.indicator, headClass: "w-[200px]", cell: (r) => <p className="break-words font-medium">{r.indicator_name as string}</p> },
       { header: d.columns.category, headClass: "w-[120px]", cell: (r) => <Tag value={r.category as string | null} /> },
       // Value and year in separate columns (not "12 (2024)") so a copy into

@@ -9,9 +9,18 @@ import labels from "@/lib/labels";
 // tooltip; a click / tap pins it open (touch screens have no hover) until the next
 // click, a tap elsewhere or Escape. The text lives in labels.reportUi.reportingPeriodTooltip
 // (reports) and reportingPeriodTooltipUpdate (Project Updates).
-export function PeriodChip({ period, isUpdate = false }: { period: string; isUpdate?: boolean }) {
+// `info={false}` (the Project Document's header, where the report wording doesn't fit): the same
+// pill without the info icon or tooltip.
+export function PeriodChip({ period, isUpdate = false, info = true }: { period: string; isUpdate?: boolean; info?: boolean }) {
   const [open, setOpen] = useState(false);
   const text = (isUpdate ? labels.reportUi.reportingPeriodTooltipUpdate : labels.reportUi.reportingPeriodTooltip).replace("{period}", period.replace(" — ", " – "));
+  if (!info) {
+    return (
+      <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full border border-white/25 bg-white/10 text-neutral-100 text-sm font-medium tabular-nums whitespace-nowrap shrink-0">
+        {period}
+      </span>
+    );
+  }
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>

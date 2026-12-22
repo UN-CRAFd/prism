@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
     const rows = await query(
       `SELECT i.id, i.name, i.description, i.means_of_verification, i.category, i.cycle,
-              i.is_standard, i.archived_at, i.created_at, i.updated_at,
+              i.is_standard, i.code_number, i.archived_at, i.created_at, i.updated_at,
               COALESCE(u.project_count, 0)::int AS usage_project_count,
               COALESCE(u.usage, '[]'::json)      AS usage
          FROM reporting_platform.indicators i
@@ -124,10 +124,11 @@ export async function POST(req: NextRequest) {
   try {
     const rows = await query(
       `INSERT INTO reporting_platform.indicators
-         (name, description, means_of_verification, category, cycle, is_standard)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (name, description, means_of_verification, category, cycle, is_standard, code_number)
+       VALUES ($1, $2, $3, $4, $5, $6,
+               CASE WHEN $6::boolean THEN nextval('reporting_platform.indicator_code_seq')::int END)
        RETURNING id, name, description, means_of_verification, category, cycle,
-                 is_standard, archived_at, created_at, updated_at`,
+                 is_standard, code_number, archived_at, created_at, updated_at`,
       [
         name,
         description || null,

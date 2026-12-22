@@ -236,11 +236,12 @@ const EXPORTS: Record<string, SectionExport> = {
 
   indicators: {
     headers: [
-      "year", "project_name", "partner", "indicator_name", "category",
+      "year", "project_name", "partner", "indicator_code", "indicator_name", "category",
       "baseline_value", "baseline_year", "target_value", "target_year", "achieved_value", "status", "comment",
     ],
     sql: `
       SELECT r.year, p.project_title AS project_name, pt.short_name AS partner,
+        CASE WHEN i.is_standard AND i.code_number IS NOT NULL THEN 'IN-' || i.code_number END AS indicator_code,
         i.name AS indicator_name, i.category,
         d.baseline_value, d.baseline_year, d.target_value, d.target_year,
         d.achieved_value, d.status, d.comment

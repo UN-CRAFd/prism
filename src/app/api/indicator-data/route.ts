@@ -25,7 +25,8 @@ const SELECT_WITH_INDICATOR = `
          i.means_of_verification,
          i.category,
          i.cycle,
-         i.is_standard
+         i.is_standard,
+         i.code_number AS indicator_code_number
     FROM reporting_platform.indicator_data d
     JOIN reporting_platform.indicators i ON i.id = d.indicator_id`;
 
@@ -103,6 +104,7 @@ const SELECT_ALL = `
          d.baseline_value, d.baseline_year, d.target_value, d.target_year,
          d.achieved_value, d.status, d.comment, d.linked_activity_id, d.sort_order,
          i.name AS indicator_name, i.category, i.cycle,
+         CASE WHEN i.is_standard AND i.code_number IS NOT NULL THEN 'IN-' || i.code_number END AS indicator_code,
          r.year, r.report_type,
          p.project_title, p.short_name AS project_short_name,
          pt.short_name AS partner_short_name, pt.long_name AS partner_long_name
@@ -249,6 +251,7 @@ type MatrixRawRow = {
   category: string | null;
   cycle: string | null;
   is_standard: boolean;
+  indicator_code_number: number | null;
 };
 
 // A report's indicator history spans documents, not just years: the earlier
@@ -314,7 +317,8 @@ async function getMatrix(reportId: string) {
             d.achieved_value, d.status, d.comment, d.linked_activity_id, d.linked_results, d.sort_order,
             r.year AS report_year, r.data_type::text AS report_data_type, (r.id = $2) AS is_current,
             i.name AS indicator_name, i.description AS indicator_description,
-            i.means_of_verification, i.category, i.cycle, i.is_standard
+            i.means_of_verification, i.category, i.cycle, i.is_standard,
+            i.code_number AS indicator_code_number
        FROM reporting_platform.indicator_data d
        JOIN reporting_platform.reports r ON r.id = d.report_id
        JOIN reporting_platform.indicators i ON i.id = d.indicator_id
@@ -339,6 +343,7 @@ async function getMatrix(reportId: string) {
       category: r.category,
       cycle: r.cycle,
       is_standard: r.is_standard,
+      indicator_code_number: r.indicator_code_number,
       baseline_value: r.baseline_value,
       baseline_year: r.baseline_year,
       target_value: r.target_value,

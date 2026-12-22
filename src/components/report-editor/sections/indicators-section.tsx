@@ -16,7 +16,7 @@ import { usePastYears, PastYearChips, FilterChip } from "@/components/report-edi
 import { useStickySet } from "@/components/report-editor/sticky-filter";
 import { Badge } from "@/components/report-editor/scale-select";
 import { FALLBACK_COLORS } from "@/lib/risk";
-import { statusKeysFor, statusLabel, cycleLabel, STATUS_COLORS, indicatorLineHasData, finalIndicatorResult, formatProgress, type IndicatorStatus, type FinalIndicatorResult } from "@/lib/indicators";
+import { statusKeysFor, statusLabel, cycleLabel, formatIndicatorCode, STATUS_COLORS, indicatorLineHasData, finalIndicatorResult, formatProgress, type IndicatorStatus, type FinalIndicatorResult } from "@/lib/indicators";
 import { numericAmount, formatIndicatorNumber } from "@/lib/numeric-input";
 import { IndicatorValueInput } from "@/components/ui/indicator-value-input";
 import type { IndicatorMatrixRow, IndicatorRecord, IndicatorState, IndicatorYearCell } from "@/components/report-editor/types";
@@ -247,6 +247,9 @@ export function IndicatorsSection({
                               row-level action rather than part of the label, stays
                               pinned right. Matches the project document's rows. */}
                           <p className="font-medium leading-snug flex-1">
+                            {isAdmin && row.is_standard && formatIndicatorCode(row.indicator_code_number) && (
+                              <Tag className="mr-1.5 align-middle">{formatIndicatorCode(row.indicator_code_number)}</Tag>
+                            )}
                             {row.indicator_name}
                             <span className="ml-1.5 inline-block align-middle">
                               <InfoPopover description={row.indicator_description} meansOfVerification={row.means_of_verification} />

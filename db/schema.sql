@@ -496,10 +496,18 @@ CREATE TABLE IF NOT EXISTS indicators (
     -- project-document editors, so a TRUE default filed them under "CRAF'd
     -- standard indicators" whenever the flag was left off.
     is_standard           BOOLEAN                 NOT NULL DEFAULT FALSE,
+    -- Fixed code IN-<n> of a standard indicator (custom indicators stay NULL). Assigned once
+    -- from indicator_code_seq, never changed or reused (see db/add-indicator-codes.sql).
+    code_number           INT                     UNIQUE,
     archived_at           TIMESTAMPTZ,
     created_at            TIMESTAMPTZ             NOT NULL DEFAULT NOW(),
     updated_at            TIMESTAMPTZ             NOT NULL DEFAULT NOW()
 );
+
+-- Databases created before the code existed (same as db/add-indicator-codes.sql).
+ALTER TABLE indicators ADD COLUMN IF NOT EXISTS code_number INT UNIQUE;
+CREATE SEQUENCE IF NOT EXISTS indicator_code_seq;
+GRANT USAGE, SELECT ON SEQUENCE indicator_code_seq TO prism_app;
 
 DROP TRIGGER IF EXISTS indicators_updated_at ON indicators;
 CREATE TRIGGER indicators_updated_at
@@ -1283,8 +1291,11 @@ SELECT v.name, v.sort_order
  WHERE NOT EXISTS (SELECT 1 FROM expenditure_categories);
 
 -- Standard (global) indicators — the library every project starts from.
-INSERT INTO indicators (name, description, means_of_verification, category, cycle, is_standard)
-SELECT v.name, v.description, v.means_of_verification, v.category, v.cycle, TRUE
+-- Numbered IN-1, IN-2, … in library order (category A-Z, then name).
+INSERT INTO indicators (name, description, means_of_verification, category, cycle, is_standard, code_number)
+SELECT v.name, v.description, v.means_of_verification, v.category, v.cycle, TRUE,
+       ROW_NUMBER() OVER (ORDER BY lower(v.category), lower(v.name))
+         + COALESCE((SELECT MAX(code_number) FROM indicators), 0)
   FROM (VALUES
     ('Funding allocated for crisis action with the support of project outputs',
      'This indicator aims to measure the extent to which the project outputs are used to facilitate funding decisions related to crisis action.',
@@ -1308,6 +1319,13 @@ SELECT v.name, v.description, v.means_of_verification, v.category, v.cycle, TRUE
      'Capacity', 'at_closure')
   ) AS v(name, description, means_of_verification, category, cycle)
  WHERE NOT EXISTS (SELECT 1 FROM indicators WHERE is_standard);
+
+-- Next code = one past the highest assigned. Never moves the sequence backwards, so a
+-- re-run cannot hand out a number that was already used.
+SELECT setval('indicator_code_seq',
+  GREATEST(COALESCE((SELECT MAX(code_number) FROM indicators), 0) + 1,
+           (SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM indicator_code_seq)),
+  false);
 
 -- Wiki / Guide sections: the partner Guide as rewritten in db/guide-2026-11.md
 -- (Nov 27, 2026). Bodies are dollar-quoted ($WIKI$) so the embedded HTML/quotes

@@ -18,7 +18,7 @@ import { Plus, Target, ArchiveRestore, Layers } from "lucide-react";
 import {
   Dash, Field, ViewToggle, LoadingState, ErrorBanner, FormShell, RowActions, PageHeader, HoverActions,
 } from "@/components/admin/shared";
-import { CYCLE_KEYS, cycleLabel, DEFAULT_CYCLE } from "@/lib/indicators";
+import { CYCLE_KEYS, cycleLabel, DEFAULT_CYCLE, formatIndicatorCode } from "@/lib/indicators";
 import { optionValues } from "@/lib/options";
 import labels from "@/lib/labels";
 import { Hint } from "@/components/ui/hint";
@@ -40,6 +40,7 @@ interface Indicator {
   category: string | null;
   cycle: string | null;
   is_standard: boolean;
+  code_number?: number | null;
   usage_project_count?: number;
   archived_at: string | null;
   usage: IndicatorUsage[];
@@ -300,6 +301,7 @@ function IndicatorsPageInner() {
                 ...catIndicators.map((ind) => (
                   <TableRow key={ind.id} className={ind.archived_at ? "opacity-50" : ""}>
                     <TableCell className="font-medium align-top">
+                      {ind.is_standard && formatIndicatorCode(ind.code_number) && <Tag className="mr-1.5">{formatIndicatorCode(ind.code_number)}</Tag>}
                       {ind.name}
                       {kindFilter === "all" && (
                         <Tag className="ml-2">{ind.is_standard ? t.kindStandard : t.kindCustom}</Tag>
@@ -341,7 +343,10 @@ function IndicatorsPageInner() {
             {indicators.map((ind) => (
               <div key={ind.id} className={`group rounded-xl border bg-card p-5 flex flex-col gap-2 transition-colors hover:bg-muted/30 ${ind.archived_at ? "opacity-50" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-semibold leading-snug flex-1">{ind.name}</p>
+                  <p className="text-sm font-semibold leading-snug flex-1">
+                    {ind.is_standard && formatIndicatorCode(ind.code_number) && <Tag className="mr-1.5 align-middle">{formatIndicatorCode(ind.code_number)}</Tag>}
+                    {ind.name}
+                  </p>
                   {ind.archived_at ? (
                     <Hint label={t.restore}>
                       <Button aria-label="Restore" variant="ghost" size="icon" className="size-7" onClick={() => handleRestore(ind.id)}>

@@ -699,7 +699,7 @@ export function GeneralInfoAdminEditor({
           <WordCounter value={form.project_title} limitKey="prodoc.project_title" />
         </div>
 
-        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-6"} gap-4 items-end`}>
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-6"} gap-x-4 gap-y-5 items-end`}>
           {isAdmin && (
             <div className="flex flex-col gap-1.5">
               <label className="text-sm text-muted-foreground">{g.fields.mptfoNumber}</label>
@@ -774,14 +774,18 @@ export function GeneralInfoAdminEditor({
 
           <div className="flex flex-col gap-1.5">
             <label className="text-sm text-muted-foreground">{g.fields.endDate}<RequiredMark /></label>
-            <DateInput
-              value={form.end_date}
-              onChange={(v) => setField("end_date", v)}
-              className="text-sm"
-            />
-            {derivedMonths != null && (
-              <p className="text-xs text-muted-foreground">{g.monthsDerived.replace("{n}", String(derivedMonths))}</p>
-            )}
+            {/* The months text is absolutely positioned so it never adds height to this cell
+                (the grid is items-end — the label and input must line up with the other fields). */}
+            <div className="relative">
+              <DateInput
+                value={form.end_date}
+                onChange={(v) => setField("end_date", v)}
+                className="text-sm"
+              />
+              {derivedMonths != null && (
+                <p className="absolute left-0 top-full mt-1 text-xs text-muted-foreground whitespace-nowrap">{g.monthsDerived.replace("{n}", String(derivedMonths))}</p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5">

@@ -44,7 +44,7 @@ export async function GET(
          p.indirect_cost_rate,
          TO_CHAR(p.project_start_date, 'YYYY-MM-DD')     AS project_start_date,
          p.project_duration_months,
-         TO_CHAR(reporting_platform.project_end_date(p.project_start_date, p.project_duration_months), 'YYYY-MM-DD') AS project_end_date,
+         TO_CHAR(COALESCE(p.end_date, reporting_platform.project_end_date(p.project_start_date, p.project_duration_months)), 'YYYY-MM-DD') AS project_end_date,
          reporting_platform.project_year_range(p.project_start_date, p.project_duration_months) AS years,
          pt.short_name AS partner_short_name, pt.long_name AS partner_long_name,
          pt.organization_website

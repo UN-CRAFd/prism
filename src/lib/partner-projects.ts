@@ -1,6 +1,7 @@
 import type { Report } from "@/lib/types";
 import { dueTone } from "@/lib/due-tone";
 import { projectSlug, formatDate } from "@/lib/utils";
+import { projectEndISO } from "@/lib/project-dates";
 import { documentPath, documentTitle, firstUnlockedSection } from "@/lib/project-updates";
 import { isPartnerEditable } from "@/lib/report-status";
 import labels from "@/lib/labels";
@@ -221,11 +222,8 @@ export function buildPartnerProjects(
     const timeline = buildProjectTimeline(prodoc, projectReports, projectUpdates);
 
     // Detail tiles.
-    let endDate: Date | null = null;
-    if (prodoc.project_start_date && prodoc.project_duration_months) {
-      endDate = new Date(prodoc.project_start_date);
-      endDate.setMonth(endDate.getMonth() + prodoc.project_duration_months);
-    }
+    const endIso = projectEndFor(prodoc);
+    const endDate: Date | null = endIso ? new Date(endIso) : null;
     const stillWithPartner = [...projectReports, ...projectUpdates].filter(
       (d) => isPartnerEditable(d.status) && d.report_submission_date
     );
@@ -240,11 +238,8 @@ export function buildPartnerProjects(
 
     // isPast: end date before today AND no actions
     let isPast = false;
-    if (prodoc.project_start_date && prodoc.project_duration_months) {
-      const start = new Date(prodoc.project_start_date);
-      const end = new Date(start);
-      end.setMonth(end.getMonth() + prodoc.project_duration_months);
-      isPast = end < today && actions.length === 0;
+    if (endDate) {
+      isPast = endDate < today && actions.length === 0;
     }
 
     result.push({
@@ -283,6 +278,15 @@ function updateName(u: UpdateDoc): string {
   return t.startsWith("Project Update ") ? t.slice("Project Update ".length) : t;
 }
 
+// The project's end: the explicit end date when set, else start + duration months (only when both
+// exist, as before). Null when neither is known.
+function projectEndFor(p: Report): string | null {
+  if (p.end_date) return projectEndISO(null, null, p.end_date);
+  return p.project_start_date && p.project_duration_months
+    ? projectEndISO(p.project_start_date, p.project_duration_months, null)
+    : null;
+}
+
 // Timeline order: Project Document → each Annual Report and Project Update (by due
 // date; no due date → just before Project end) → Project end → Final Report →
 // Closure. Each document dot shows its state: approved, with CRAF'd, or still with the
@@ -292,11 +296,8 @@ function buildProjectTimeline(prodoc: Report, reports: Report[], updates: Update
   const today = new Date();
   const soon = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-  let projectEnd: Date | null = null;
-  if (prodoc.project_start_date && prodoc.project_duration_months) {
-    projectEnd = new Date(prodoc.project_start_date);
-    projectEnd.setMonth(projectEnd.getMonth() + prodoc.project_duration_months);
-  }
+  const projectEndIso = projectEndFor(prodoc);
+  const projectEnd: Date | null = projectEndIso ? new Date(projectEndIso) : null;
   // Final report is due six months after the project ends.
   const finalDueBy = projectEnd ? new Date(projectEnd) : null;
   if (finalDueBy) finalDueBy.setMonth(finalDueBy.getMonth() + 6);

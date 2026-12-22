@@ -145,6 +145,8 @@ export function reportingPeriod(r: {
   year: number;
   project_start_date?: string | null;
   project_duration_months?: number | null;
+  /** Explicit project end date; when set, it is the period's end (its month). */
+  end_date?: string | null;
   report_submission_date?: string | null;
   created_at?: string | null;
 }): string | null {
@@ -155,9 +157,11 @@ export function reportingPeriod(r: {
   }
   const start = yearMonth(r.project_start_date);
   const months = r.project_duration_months ?? 0;
-  const end = start && months > 0
-    ? { y: start.y + Math.floor((start.m + months) / 12), m: (start.m + months) % 12 }
-    : null;
+  const end = r.end_date
+    ? yearMonth(r.end_date)
+    : start && months > 0
+      ? { y: start.y + Math.floor((start.m + months) / 12), m: (start.m + months) % 12 }
+      : null;
   if (r.report_type === "final") {
     return start && end ? `${fmtYearMonth(start)} — ${fmtYearMonth(end)}` : null;
   }

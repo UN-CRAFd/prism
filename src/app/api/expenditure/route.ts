@@ -178,8 +178,10 @@ export async function GET(req: NextRequest) {
       `SELECT reporting_platform.project_year_range(p.project_start_date, p.project_duration_months) AS years,
               reporting_platform.project_year_range(
                 p.project_start_date, COALESCE(p.project_duration_months, 12) + $2) AS extended_years,
-              TO_CHAR(reporting_platform.project_end_date(
-                p.project_start_date, COALESCE(p.project_duration_months, 12) + $2), 'YYYY-MM-DD') AS extended_end
+              TO_CHAR(CASE WHEN p.end_date IS NOT NULL
+                THEN (p.end_date + make_interval(months => $2::int))::date
+                ELSE reporting_platform.project_end_date(
+                  p.project_start_date, COALESCE(p.project_duration_months, 12) + $2) END, 'YYYY-MM-DD') AS extended_end
          FROM reporting_platform.projects p WHERE p.id = $1`,
       [project_id, extensionMonths]
     );

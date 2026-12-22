@@ -93,12 +93,14 @@ export async function GET(req: NextRequest) {
     }>(
       `SELECT p.id AS project_id, r.year, r.data_type, r.report_type,
               TO_CHAR(p.project_start_date, 'YYYY-MM-DD') AS start_date,
-              TO_CHAR(reporting_platform.project_end_date(p.project_start_date, p.project_duration_months), 'YYYY-MM-DD') AS end_date,
+              TO_CHAR(COALESCE(p.end_date, reporting_platform.project_end_date(p.project_start_date, p.project_duration_months)), 'YYYY-MM-DD') AS end_date,
               ${moduleCols
-                ? `TO_CHAR(reporting_platform.project_end_date(
-                     p.project_start_date,
-                     COALESCE(p.project_duration_months, 12) + COALESCE(r.update_months, 0)
-                   ), 'YYYY-MM-DD') AS extended_end,
+                ? `TO_CHAR(CASE WHEN p.end_date IS NOT NULL
+                     THEN (p.end_date + make_interval(months => COALESCE(r.update_months, 0)))::date
+                     ELSE reporting_platform.project_end_date(
+                       p.project_start_date,
+                       COALESCE(p.project_duration_months, 12) + COALESCE(r.update_months, 0))
+                   END, 'YYYY-MM-DD') AS extended_end,
                    r.update_modules, r.update_months`
                 : `NULL::text AS extended_end,
                    NULL::text[] AS update_modules, NULL::integer AS update_months`}

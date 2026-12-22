@@ -121,6 +121,7 @@ interface Overview {
   implementing_partners: { id: number; name: string }[];
   geographic_scope: string | null; project_start_date: string | null;
   project_duration_months: number | null;
+  end_date?: string | null;
   organization_name: string | null; organization_website: string | null;
   report_submission_date: string | null;
 }
@@ -574,7 +575,11 @@ export default function ReportPrintPage() {
     const sd = overview?.project_start_date;
     const dur = overview?.project_duration_months;
     let a: number | null = null, b: number | null = null;
-    if (sd && dur) {
+    if (sd && overview?.end_date) {
+      // The explicit end date: its year is the last year.
+      a = Number(sd.slice(0, 4));
+      b = Number(overview.end_date.slice(0, 4));
+    } else if (sd && dur) {
       a = Number(sd.slice(0, 4));
       b = a + Math.floor((Number(sd.slice(5, 7)) - 1 + dur - 1) / 12);
     } else {

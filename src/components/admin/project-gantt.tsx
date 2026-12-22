@@ -1,5 +1,6 @@
 "use client";
 
+import { projectEndISO } from "@/lib/project-dates";
 import { useMemo } from "react";
 import { formatDate, shortName } from "@/lib/utils";
 import { Hint } from "@/components/ui/hint";
@@ -12,6 +13,7 @@ export interface GanttProject {
   partner_short_name: string | null;
   project_start_date: string | null;
   project_duration_months: number | null;
+  end_date?: string | null;
 }
 
 export interface GanttReport {
@@ -66,7 +68,9 @@ export function ProjectGantt({ projects, reports = [] }: { projects: GanttProjec
       .filter((p) => p.project_start_date && p.project_duration_months)
       .map((p) => {
         const start = parseDate(p.project_start_date!);
-        return { ...p, start, end: addMonths(start, p.project_duration_months!) };
+        // The explicit end date when set, else start + months.
+        const endIso = p.end_date ? projectEndISO(null, null, p.end_date) : null;
+        return { ...p, start, end: endIso ? parseDate(endIso) : addMonths(start, p.project_duration_months!) };
       })
       .sort(
         (a, b) =>

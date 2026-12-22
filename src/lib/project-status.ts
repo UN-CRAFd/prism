@@ -36,8 +36,8 @@ const REFRESH_SQL = `
                            WHERE r.project_id = pr.id AND r.report_type = 'final'
                              AND r.data_type <> 'update' AND r.status = 'Closed')
                THEN 'Operationally Closed'
-             WHEN pr.project_start_date IS NOT NULL AND pr.project_duration_months IS NOT NULL
-                  AND (pr.project_start_date + make_interval(months => pr.project_duration_months))::date < CURRENT_DATE
+             WHEN (pr.end_date IS NOT NULL OR (pr.project_start_date IS NOT NULL AND pr.project_duration_months IS NOT NULL))
+                  AND COALESCE(pr.end_date, (pr.project_start_date + make_interval(months => pr.project_duration_months))::date) < CURRENT_DATE
                THEN 'Project Closed'
              ELSE 'Ongoing'
            END AS new_status

@@ -25,6 +25,12 @@ import { useReadOnly } from "@/components/ui/read-only-context";
 // Final report "During the project, this risk…" answers, coloured like the Indicators status
 // "Not achieved" (occurred, red) / "Achieved" (did not occur, green).
 const OCCURRED_COLORS = { happened: STATUS_COLORS.not_achieved, unchanged: STATUS_COLORS.achieved } as const;
+// Annual report answers, keyed by the STORED risk_status (never by label text, so renaming the
+// texts in Settings can't change a colour): unchanged green, changed yellow, happened red.
+const ANSWER_COLORS = { ...OCCURRED_COLORS, changed: RISK_LEVEL_COLORS.medium } as const;
+
+// A cell the row's answer doesn't need: a grey dash.
+const Dash = () => <span className="text-muted-foreground text-sm">—</span>;
 
 function RiskLevelBadge({ likelihood, impact }: { likelihood: number | null; impact: number | null }) {
   const key = computeRiskLevelKey(likelihood, impact);
@@ -33,7 +39,7 @@ function RiskLevelBadge({ likelihood, impact }: { likelihood: number | null; imp
 }
 
 // Column layout:
-//   #(48) | Risk(280) | Last report L(80)+I(80) |
+//   #(48) | Risk(300) | Last report L(80)+I(80) |
 //   Status(170)+Upd.L(100)+Upd.I(100)+[Level]+Upd.Mit.(230) | Actions(80, only when the report has a new risk)
 // "Last report" (always shown, read-only, greyed like the chips): the latest previous
 // likelihood / impact of a carried-over risk, computed by GET /api/risk; "—" for new risks.
@@ -49,7 +55,7 @@ function RiskLevelBadge({ likelihood, impact }: { likelihood: number | null; imp
 // Final reports (isFinal) use the same layout without the updated Likelihood column and
 // without a fixed "Last report" pair: "Former reports" year chips (like the budget's)
 // pick which earlier reports are shown, each as read-only Likelihood + Impact columns:
-//   #(48) | Risk(280) | [chosen former years, 160 each] |
+//   #(48) | Risk(300) | [chosen former years, 160 each] |
 //   During the project, this risk…(170) + Impact(100) + [Level] + Mitigation(rest) | Actions
 // Mitigation takes the spare width, so the gaps around Impact stay even.
 // "occurred" is stored as risk_status 'happened' and, like 'happened' on an annual report,
@@ -80,7 +86,7 @@ export interface RiskSectionProps {
   handleRiskDelete: (id: number) => Promise<void>;
 }
 
-const BASE_MIN_W = 1168;   // min-width of the table (incl. the 160px "Last report" group and the 170px status column)
+const BASE_MIN_W = 1188;   // min-width of the table (incl. the 160px "Last report" group and the 170px status column)
 const LIKELIHOOD_W = 100;  // the updated Likelihood column (not on final reports)
 const PAST_GROUP_W = 160;  // one former report's Likelihood + Impact (final reports, when shown)
 
@@ -123,10 +129,9 @@ export function RiskSection({
   updateRisk,
   handleRiskDelete,
 }: RiskSectionProps) {
-  // Input cells get the light-yellow input-column background (as in Work Plan, Indicators and
-  // Funding & Expenditure) only while they can be edited; computed / empty cells stay white.
+  // Current-year cells carry the light-yellow input-column background (as in Work Plan,
+  // Indicators and Funding & Expenditure), also when they only show a "—"; none when read-only.
   const readOnly = useReadOnly();
-  const inputBg = (isInput: boolean) => isInput && !readOnly && "bg-crafd-yellow/10";
   const [editingRiskId, setEditingRiskId] = useState<number | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftDescription, setDraftDescription] = useState("");
@@ -267,7 +272,7 @@ export function RiskSection({
                 <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: 48, minWidth: 48 }}>
                   {labels.risk.columns.number}
                 </th>
-                <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: 280, minWidth: 280 }}>
+                <th rowSpan={2} className={cn("text-left px-3 py-2 border-b align-bottom", HEAD_COLOR, HEAD_BG)} style={{ width: 300, minWidth: 300 }}>
                   {labels.risk.columns.risk}<RequiredMark />
                 </th>
 
@@ -328,7 +333,7 @@ export function RiskSection({
                 <th className={cn(curSubHead, "border-l")} style={{ width: 170, minWidth: 170 }}>{isFinal ? labels.risk.occurred : labels.risk.columns.status}<RequiredMark className="text-crafd-yellow-900" /></th>
                 {showLikelihood && <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>{labels.risk.columns.reportLikelihood}<RequiredMark className="text-crafd-yellow-900" /></th>}
                 <th className={curSubHead} style={{ width: 100, minWidth: 100 }}>{labels.risk.columns.reportImpact}<RequiredMark className="text-crafd-yellow-900" /></th>
-                <th className={curSubHead} style={isFinal ? { minWidth: 230 } : { width: 230, minWidth: 230 }}>{labels.risk.columns.mitigation}<RequiredMark className="text-crafd-yellow-900" /></th>
+                <th className={curSubHead} style={isFinal ? { minWidth: 230, maxWidth: 320 } : { width: 230, minWidth: 230, maxWidth: 320 }}>{labels.risk.columns.mitigation}<RequiredMark className="text-crafd-yellow-900" /></th>
               </tr>
             </thead>
 
@@ -350,6 +355,7 @@ export function RiskSection({
                 const editImpact = isNew || answeredChanged || answeredHappened;
                 // Changed: only when the updated likelihood × impact is High / Very high (re-evaluated live).
                 const editMitigation = mitigationRequired(rs, state.updated_likelihood, state.updated_impact, isNew);
+                const curBg = !readOnly && "bg-crafd-yellow/10";
 
                 return (
                   <tr key={risk.id} className={cn("align-top transition-colors duration-700", risk.id === freshRiskId && "bg-crafd-yellow-100")}>
@@ -444,11 +450,11 @@ export function RiskSection({
                     {/* Annual: "Since the last report, this risk…"; final: "During the
                         project, this risk… occurred / did not occur" (carried-over risks
                         only; a risk added in a final report occurred). */}
-                    <td className={cn("px-3 py-3 border-t border-l", inputBg(!isNew))}>
+                    <td className={cn("px-3 py-3 border-t border-l", curBg)}>
                       {isNew ? (
                         isFinal
-                          ? <span className="flex h-8 items-center text-sm text-muted-foreground">{labels.risk.occurredYes}</span>
-                          : <span className="text-muted-foreground text-sm">—</span>
+                          ? <div className="flex h-8 items-center"><Badge colors={OCCURRED_COLORS.happened}>{labels.risk.occurredYes}</Badge></div>
+                          : <Dash />
                       ) : isFinal ? (
                         <Select
                           value={state.risk_status === "happened" || state.risk_status === "unchanged" ? state.risk_status : "none"}
@@ -469,13 +475,13 @@ export function RiskSection({
                         <Select value={state.risk_status ?? "none"} onValueChange={(v) => setRiskStatus(risk.id, v === "none" ? null : v as RiskStatus)}>
                           <SelectTrigger className="w-full h-8 px-2 gap-1.5">
                             {state.risk_status
-                              ? <span className="text-sm truncate">{labels.risk.status[state.risk_status]}</span>
+                              ? <Badge colors={ANSWER_COLORS[state.risk_status]}>{labels.risk.status[state.risk_status]}</Badge>
                               : <span className="text-muted-foreground text-sm px-1">{labels.risk.statusPlaceholder}</span>}
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none"><span className="text-muted-foreground">—</span></SelectItem>
                             {(["unchanged", "changed", "happened"] as const).map((k) => (
-                              <SelectItem key={k} value={k}>{labels.risk.status[k]}</SelectItem>
+                              <SelectItem key={k} value={k}><Badge colors={ANSWER_COLORS[k]}>{labels.risk.status[k]}</Badge></SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -484,28 +490,28 @@ export function RiskSection({
 
                     {/* Updated likelihood (empty unless editable; not on final reports) */}
                     {showLikelihood && (
-                      <td className={cn("px-3 py-3 border-t", inputBg(editLikelihood))}>
-                        {editLikelihood && (
+                      <td className={cn("px-3 py-3 border-t", curBg)}>
+                        {editLikelihood ? (
                           <ScaleSelect
                             kind="likelihood"
                             value={state.updated_likelihood}
                             placeholder={labels.risk.selectLikelihood}
                             onValueChange={(v) => updateRisk(risk.id, { updated_likelihood: v })}
                           />
-                        )}
+                        ) : <Dash />}
                       </td>
                     )}
 
                     {/* Updated impact (empty unless editable) */}
-                    <td className={cn("px-3 py-3 border-t", inputBg(editImpact))}>
-                      {editImpact && (
+                    <td className={cn("px-3 py-3 border-t", curBg)}>
+                      {editImpact ? (
                         <ScaleSelect
                           kind="impact"
                           value={state.updated_impact}
                           placeholder={labels.risk.selectImpact}
                           onValueChange={(v) => updateRisk(risk.id, { updated_impact: v })}
                         />
-                      )}
+                      ) : <Dash />}
                     </td>
 
                     {/* Risk level (admin only): new risks as before (on a final report a new
@@ -530,8 +536,8 @@ export function RiskSection({
                     )}
 
                     {/* Updated mitigation (empty unless editable) */}
-                    <td className={cn("px-3 py-3 border-t", inputBg(editMitigation))}>
-                      {editMitigation && (
+                    <td className={cn("px-3 py-3 border-t", curBg)} style={{ maxWidth: 320 }}>
+                      {editMitigation ? (
                         <>
                           <Textarea
                             value={state.updated_mitigation}
@@ -541,7 +547,7 @@ export function RiskSection({
                           />
                           <WordCounter value={state.updated_mitigation} limitKey="risk_management.updated_mitigation" />
                         </>
-                      )}
+                      ) : <Dash />}
                     </td>
 
                     {/* Actions — pencil + trash for new risks only */}

@@ -27,6 +27,7 @@ import { AutosaveIndicator, type SaveState } from "@/components/autosave";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/admin/shared";
 import { Combobox, type ComboboxItem } from "@/components/ui/combobox";
+import { MptfoProjectLine } from "@/components/mptfo-project-line";
 import { useErrorToast } from "@/components/ui/error-toast";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { ReadOnlyProvider } from "@/components/ui/read-only-context";
@@ -83,6 +84,7 @@ interface Prodoc {
   project_id: number;
   project_title: string;
   project_short_name: string | null;
+  mptfo_project_number?: string | null;
   partner_short_name: string;
   owner_partner_id: number;  // projects.partner_id — the project lead's org
 
@@ -1484,7 +1486,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
     <div className="flex flex-col h-full">
 
       {/* Header */}
-      <div className="on-dark bg-neutral-950 text-white px-8 h-32 flex items-center justify-between gap-12 shrink-0">
+      <div className="on-dark bg-neutral-950 text-white px-8 min-h-32 py-4 flex items-center justify-between gap-12 shrink-0">
         <div className="min-w-0 flex-1">
           {/* Title, then the page locator under it. The section is named by the
               headline on the page itself, not up here. */}
@@ -1506,6 +1508,7 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
             {labels.partnerProject.projectDocument}
             {selectedDoc?.partner_short_name && <><span className="mx-1">›</span><span className="text-neutral-200">{selectedDoc.partner_short_name}</span></>}
           </p>
+          <MptfoProjectLine number={selectedDoc?.mptfo_project_number} />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

@@ -49,6 +49,7 @@ import { RiskSection } from "@/components/report-editor/sections/risk-section";
 import { IndicatorsSection } from "@/components/report-editor/sections/indicators-section";
 import { TestimonialsSection } from "@/components/report-editor/sections/testimonials-section";
 import { useReportLock } from "@/components/report-editor/use-report-lock";
+import { MptfoProjectLine } from "@/components/mptfo-project-line";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable, isFinalStatus } from "@/lib/report-status";
 import { SectionNavBar } from "@/components/ui/section-nav-bar";
@@ -957,7 +958,7 @@ export function ReportEditor({
     <div className="flex flex-col h-full bg-background">
 
       {/* Top bar */}
-      <div className="bg-neutral-950 text-white px-8 h-32 flex items-center justify-between gap-4 shrink-0">
+      <div className="bg-neutral-950 text-white px-8 min-h-32 py-4 flex items-center justify-between gap-4 shrink-0">
         <div className="min-w-0 flex-1">
           {/* Title, then the page locator under it: document type › project.
               The section itself is named by the headline on the page (below),
@@ -988,6 +989,7 @@ export function ReportEditor({
                   <span className="text-neutral-200">{selectedReport.project_title}</span>
                 </p>
               </Hint>
+              <MptfoProjectLine number={selectedReport.mptfo_project_number} />
             </>
           ) : (
             <h1 className="t-title-banner">{bannerTitle}</h1>

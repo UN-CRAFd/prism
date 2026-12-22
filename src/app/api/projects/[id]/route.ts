@@ -7,10 +7,12 @@ import { logger } from "@/lib/logger";
 import { logStatusChange, readDeleteActor } from "@/lib/version-log";
 import { ADMIN_ONLY_CLASSIFICATION_FIELDS, stripAdminOnlyProjectFields } from "@/lib/project-fields";
 import { refreshProjectStatuses } from "@/lib/project-status";
+import { isValidISODate, monthsRoundedUp } from "@/lib/project-dates";
+import labels from "@/lib/labels";
 
 const ALLOWED_FIELDS = [
   "partner_id", "project_title", "short_name", "description", "status",
-  "mptfo_project_number", "grant_size_usd", "project_start_date", "project_duration_months", "geographic_scope",
+  "mptfo_project_number", "grant_size_usd", "project_start_date", "project_duration_months", "end_date", "geographic_scope",
   "keyword",
   "universal_markers", "optional_markers", "fund_specific_markers", "indirect_cost_rate",
   "allocation_modality", "investment_type", "investment_theme", "gender_equality_marker",
@@ -86,6 +88,32 @@ export async function PUT(
       );
     }
 
+    // End date: "" means cleared. The project's months are DERIVED from start → end (rounded up)
+    // whenever the resulting row has both dates, so a client-sent months value is ignored then.
+    if (body.end_date === "") body.end_date = null;
+    if (body.project_start_date === "") body.project_start_date = null;
+    if (body.end_date !== undefined && body.end_date !== null && !isValidISODate(body.end_date)) {
+      return NextResponse.json({ error: "End date must be a valid date (YYYY-MM-DD)." }, { status: 400 });
+    }
+    let derivedMonths: number | null = null;
+    if (body.end_date !== undefined || body.project_start_date !== undefined || body.project_duration_months !== undefined) {
+      const cur = await query<{ s: string | null; e: string | null }>(
+        `SELECT TO_CHAR(project_start_date, 'YYYY-MM-DD') AS s, TO_CHAR(end_date, 'YYYY-MM-DD') AS e
+           FROM reporting_platform.projects WHERE id = $1`,
+        [id]
+      );
+      if (cur.length) {
+        const start = (body.project_start_date !== undefined ? body.project_start_date : cur[0].s) as string | null;
+        const end = (body.end_date !== undefined ? body.end_date : cur[0].e) as string | null;
+        if (start && end) {
+          if (end <= start) {
+            return NextResponse.json({ error: labels.adminPagesProjects.endBeforeStart }, { status: 400 });
+          }
+          derivedMonths = monthsRoundedUp(start, end);
+        }
+      }
+    }
+
     const setClauses: string[] = [];
     const values: unknown[] = [];
     let idx = 1;
@@ -93,10 +121,16 @@ export async function PUT(
     for (const field of ALLOWED_FIELDS) {
       if (body[field] === undefined) continue;
       if (session.role !== "admin" && ADMIN_ONLY_FIELDS.has(field)) continue;
+      if (field === "project_duration_months" && derivedMonths !== null) continue; // derived below
       setClauses.push(`${field} = $${idx++}`);
       // `description` is rich-text HTML rendered later via dangerouslySetInnerHTML;
       // sanitize it on write so a stored payload can't execute in a viewer's browser.
       values.push(field === "description" ? sanitizeRichText(body[field] as string) : body[field]);
+    }
+
+    if (derivedMonths !== null) {
+      setClauses.push(`project_duration_months = $${idx++}`);
+      values.push(derivedMonths);
     }
 
     // Project status: picking one by hand (admin) marks it manual, so the automatic
@@ -106,7 +140,7 @@ export async function PUT(
       setClauses.push("status_manual = true");
     }
     if (backToAuto) setClauses.push("status_manual = false");
-    const datesChanged = body.project_start_date !== undefined || body.project_duration_months !== undefined;
+    const datesChanged = body.project_start_date !== undefined || body.project_duration_months !== undefined || body.end_date !== undefined;
 
     // Editor grants (prodoc edit rights) are admin-only — an editor must not be
     // able to grant rights to others. Only reconcile when the key is present.

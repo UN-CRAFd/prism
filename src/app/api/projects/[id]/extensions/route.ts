@@ -85,8 +85,13 @@ export async function POST(
     );
 
     const updated = await client.query(
-      `UPDATE reporting_platform.projects SET project_duration_months = $1 WHERE id = $2 RETURNING *`,
-      [next, id]
+      // A project with an explicit end date moves it by the same number of calendar months.
+      `UPDATE reporting_platform.projects
+          SET project_duration_months = $1,
+              end_date = CASE WHEN end_date IS NULL THEN NULL
+                              ELSE (end_date + make_interval(months => $3::int))::date END
+        WHERE id = $2 RETURNING *`,
+      [next, id, monthsAdded]
     );
 
     // Open the matching No-Cost Extension workplan-update window for the current

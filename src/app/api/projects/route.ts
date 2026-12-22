@@ -4,6 +4,8 @@ import { requireSession, requireAdmin, editorProjectIds } from "@/lib/authz";
 import { logger } from "@/lib/logger";
 import { stripAdminOnlyProjectFields } from "@/lib/project-fields";
 import { refreshProjectStatuses } from "@/lib/project-status";
+import { isValidISODate, monthsRoundedUp } from "@/lib/project-dates";
+import labels from "@/lib/labels";
 
 // The one project document every project owns is a reports row with
 // data_type='prodoc'. Its year is cosmetic (a prodoc is not tied to a reporting
@@ -81,9 +83,24 @@ export async function POST(request: Request) {
 
   const {
     partner_id, project_title, short_name,
-    mptfo_project_number, grant_size_usd, project_start_date, project_duration_months, geographic_scope,
+    mptfo_project_number, grant_size_usd, project_start_date, geographic_scope,
     editor_partner_ids,
   } = body;
+  let project_duration_months = body.project_duration_months;
+  const end_date = (body.end_date as string | null | undefined) || null;
+
+  // With an end date, the months are derived from start → end (rounded up), never taken from the client.
+  if (end_date !== null) {
+    if (!isValidISODate(end_date)) {
+      return NextResponse.json({ error: "End date must be a valid date (YYYY-MM-DD)." }, { status: 400 });
+    }
+    if (project_start_date) {
+      if (end_date <= (project_start_date as string)) {
+        return NextResponse.json({ error: labels.adminPagesProjects.endBeforeStart }, { status: 400 });
+      }
+      project_duration_months = monthsRoundedUp(project_start_date as string, end_date);
+    }
+  }
 
   // Partners granted prodoc edit rights: sanitise to a distinct list of positive
   // ints, never including the lead (they already own the project).
@@ -106,14 +123,15 @@ export async function POST(request: Request) {
 
     const inserted = await client.query(
       `INSERT INTO reporting_platform.projects
-         (partner_id, project_title, short_name, mptfo_project_number, grant_size_usd, project_start_date, project_duration_months, geographic_scope, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Idea')
+         (partner_id, project_title, short_name, mptfo_project_number, grant_size_usd, project_start_date, project_duration_months, geographic_scope, end_date, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Idea')
        RETURNING *`,
       [
         partner_id, project_title,
         short_name || null,
         mptfo_project_number || null, grant_size_usd || null,
         project_start_date || null, project_duration_months || null, geographic_scope || null,
+        end_date,
       ]
     );
     const project = inserted.rows[0];

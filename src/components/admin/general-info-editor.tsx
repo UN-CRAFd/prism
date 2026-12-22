@@ -17,7 +17,8 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAutosave, type SaveState } from "@/components/autosave";
 import { isGrantSizeOutOfRange, MAX_GRANT_SIZE_USD } from "@/lib/grant-limits";
-import { numericAmount, clampDuration } from "@/lib/numeric-input";
+import { numericAmount } from "@/lib/numeric-input";
+import { monthsRoundedUp, projectEndISO } from "@/lib/project-dates";
 import { HEAD_BG, HEAD_COLOR, HEAD_TEXT } from "@/components/report-editor/matrix-table";
 import { cn, formatAmount } from "@/lib/utils";
 import { Plus, Trash2, Users, Loader2, FileText, Pencil, Check, X, Tags, Lock } from "lucide-react";
@@ -57,7 +58,7 @@ function withCurrent(key: string, current: string): string[] {
 // Thematic keywords and the marker fields are intentionally excluded.
 const FIELD_KEYS = [
   "project_title", "mptfo_project_number", "status",
-  "grant_size_usd", "project_start_date", "project_duration_months",
+  "grant_size_usd", "project_start_date", "end_date",
   "geographic_scope", "description",
   // Classification: the first three are admin-only (hidden from partners; the
   // API strips/ignores them for non-admins). The Gender Equality Marker is
@@ -69,19 +70,10 @@ type Form = Record<FieldKey, string>;
 
 const EMPTY_FORM: Form = {
   project_title: "", mptfo_project_number: "", status: "Ongoing",
-  grant_size_usd: "", project_start_date: "", project_duration_months: "",
+  grant_size_usd: "", project_start_date: "", end_date: "",
   geographic_scope: "", description: "",
   allocation_modality: "", investment_type: "", investment_theme: "", gender_equality_marker: "",
 };
-
-// Add whole months to a YYYY-MM-DD date, returning YYYY-MM-DD. Computed in UTC so
-// the string arithmetic never shifts across a day boundary from timezone offset.
-function addMonthsISO(dateStr: string, months: number): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const base = new Date(Date.UTC(y, m - 1, d));
-  base.setUTCMonth(base.getUTCMonth() + months);
-  return isNaN(base.getTime()) ? "" : base.toISOString().slice(0, 10);
-}
 
 interface ProjectContact {
   id: number;
@@ -137,8 +129,8 @@ function parseAmount(s: string): number {
 function coerce(key: FieldKey, value: string): unknown {
   switch (key) {
     case "grant_size_usd": return value.trim() === "" ? null : parseAmount(value);
-    case "project_duration_months": return value.trim() === "" ? null : Number(value);
     case "project_start_date":
+    case "end_date":
     case "mptfo_project_number":
     case "geographic_scope":
     case "allocation_modality":
@@ -265,7 +257,9 @@ export function GeneralInfoAdminEditor({
           status: p.status ?? "Ongoing",
           grant_size_usd: p.grant_size_usd != null ? String(p.grant_size_usd) : "",
           project_start_date: p.project_start_date ? String(p.project_start_date).slice(0, 10) : "",
-          project_duration_months: p.project_duration_months != null ? String(p.project_duration_months) : "",
+          // Older projects have no explicit end date yet: show the one start + months gives.
+          // The API derives project_duration_months from start → end, so it is never sent from here.
+          end_date: p.end_date ? String(p.end_date).slice(0, 10) : projectEndISO(p.project_start_date ? String(p.project_start_date).slice(0, 10) : null, p.project_duration_months ?? null, null) ?? "",
           geographic_scope: p.geographic_scope ?? "",
           description: p.description ?? "",
           allocation_modality: p.allocation_modality ?? "",
@@ -341,11 +335,10 @@ export function GeneralInfoAdminEditor({
     schedule();
   };
 
-  const projectStartDate = form.project_start_date || null;
-  const durationForRange = form.project_duration_months.trim() === "" ? null : Number(form.project_duration_months);
-  const projectEndDate =
-    projectStartDate && durationForRange != null && Number.isFinite(durationForRange)
-      ? addMonthsISO(projectStartDate, durationForRange)
+  // Months shown next to the End date: derived from start → end, rounded up (the API stores the same).
+  const derivedMonths =
+    form.project_start_date && form.end_date && form.end_date > form.project_start_date
+      ? monthsRoundedUp(form.project_start_date, form.end_date)
       : null;
 
   // ── Organization list CRUD (immediate) ─────────────────────────────────
@@ -780,26 +773,15 @@ export function GeneralInfoAdminEditor({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.durationMonths}<RequiredMark /></label>
-            <Input
-              type="text" inputMode="numeric"
-              value={form.project_duration_months}
-              onChange={(e) => setField("project_duration_months", clampDuration(e.target.value))}
-              placeholder={g.placeholders.durationMonths}
+            <label className="text-sm text-muted-foreground">{g.fields.endDate}<RequiredMark /></label>
+            <DateInput
+              value={form.end_date}
+              onChange={(v) => setField("end_date", v)}
               className="text-sm"
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.expectedEndDate}</label>
-            <Input
-              type="text"
-              readOnly
-              tabIndex={-1}
-              value={projectEndDate ? projectEndDate.split("-").reverse().join("/") : ""}
-              placeholder={g.placeholders.expectedEndDate}
-              className="text-sm bg-muted/40 text-muted-foreground cursor-default"
-              aria-label={g.fields.expectedEndDate}
-            />
+            {derivedMonths != null && (
+              <p className="text-xs text-muted-foreground">{g.monthsDerived.replace("{n}", String(derivedMonths))}</p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">

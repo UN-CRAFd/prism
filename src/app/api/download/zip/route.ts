@@ -111,7 +111,7 @@ const EXPORTS: Record<string, SectionExport> = {
     headers: [
       "year", "project_name", "partner", "data_type", "project_title", "mptfo_project_number",
       "organization_name", "organization_website",
-      "grant_size_usd", "project_start_date", "project_duration_months",
+      "grant_size_usd", "project_start_date", "end_date", "project_duration_months",
       "participating_organizations", "implementing_partners",
       "geographic_scope", "report_submission_date", "authorized",
     ],
@@ -127,6 +127,7 @@ const EXPORTS: Record<string, SectionExport> = {
         pt.organization_website,
         p.grant_size_usd,
         TO_CHAR(p.project_start_date, 'YYYY-MM-DD') AS project_start_date,
+        TO_CHAR(p.end_date, 'YYYY-MM-DD') AS end_date,
         p.project_duration_months,
         COALESCE(
           (SELECT string_agg(po.name, ', ' ORDER BY po.sort_order, po.id)

@@ -41,6 +41,7 @@ export async function GET(req: NextRequest) {
          p.geographic_scope,
          TO_CHAR(p.project_start_date, 'YYYY-MM-DD')     AS project_start_date,
          p.project_duration_months,
+         TO_CHAR(p.end_date, 'YYYY-MM-DD')               AS end_date,
          pt.long_name                                    AS organization_name,
          pt.organization_website,
          TO_CHAR(r.report_submission_date, 'YYYY-MM-DD') AS report_submission_date,

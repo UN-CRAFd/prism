@@ -29,6 +29,7 @@ export interface OverviewData {
   report_submission_date: string;
   project_start_date: string;
   project_duration_months: string;
+  end_date: string;
   authorized: boolean;
 }
 
@@ -44,6 +45,7 @@ export const EMPTY_OVERVIEW: OverviewData = {
   report_submission_date: "",
   project_start_date: "",
   project_duration_months: "",
+  end_date: "",
   authorized: false,
 };
 

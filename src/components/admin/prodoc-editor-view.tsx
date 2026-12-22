@@ -88,6 +88,7 @@ interface Prodoc {
 
   project_start_date: string | null;
   project_duration_months: number | null;
+  end_date?: string | null;
   status: string | null; // Open | Under Review | Partner Review | Approved (legacy: Closed) — gates editability
 }
 
@@ -1201,7 +1202,9 @@ export function ProdocEditorView({ mode = "admin" }: { mode?: "admin" | "partner
 
     if (selectedDoc.project_start_date) {
       baselineYear = new Date(selectedDoc.project_start_date).getFullYear();
-      if (selectedDoc.project_duration_months) {
+      if (selectedDoc.end_date) {
+        targetYear = Number(selectedDoc.end_date.slice(0, 4));
+      } else if (selectedDoc.project_duration_months) {
         const endDate = new Date(selectedDoc.project_start_date);
         endDate.setMonth(endDate.getMonth() + selectedDoc.project_duration_months);
         targetYear = endDate.getFullYear();

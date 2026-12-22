@@ -32,7 +32,8 @@ import { ReportProgressCell } from "@/components/admin/report-components";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { optionValues } from "@/lib/options";
 import { formatDate, projectSlug, timeAgo, formatUsd, PLAIN_LINK_CLASS, cn } from "@/lib/utils";
-import { clampDuration, numericAmount } from "@/lib/numeric-input";
+import { numericAmount } from "@/lib/numeric-input";
+import { monthsRoundedUp, projectEndISO } from "@/lib/project-dates";
 import { Hint } from "@/components/ui/hint";
 import { isPartnerEditable } from "@/lib/report-status";
 import { reportStatusLabel, prodocStatusLabel } from "@/lib/status-label";
@@ -65,6 +66,8 @@ interface Project {
   grant_size_usd: string | null;
   project_start_date: string | null;
   project_duration_months: number | null;
+  // Explicit end date (the last day); months are derived from start → end. NULL on older projects.
+  end_date?: string | null;
   geographic_scope: string | null;
   // partners.id[] granted prodoc edit rights (project_editors). May be absent on
   // responses that predate the feature.
@@ -216,7 +219,7 @@ export default function ProjectsPage() {
   const [mptfo, setMptfo] = useState("");
   const [grantSize, setGrantSize] = useState("");
   const [startDate, setStartDate] = useState("");
-  const [durationMonths, setDurationMonths] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [scope, setScope] = useState("");
   const [editorIds, setEditorIds] = useState<number[]>([]);
 
@@ -269,7 +272,7 @@ export default function ProjectsPage() {
 
   function resetForm() {
     setPartnerId(""); setTitle(""); setShortName("");
-    setMptfo(""); setGrantSize(""); setStartDate(""); setDurationMonths(""); setScope("");
+    setMptfo(""); setGrantSize(""); setStartDate(""); setEndDate(""); setScope("");
     setEditorIds([]);
     setEditId(null); setShowForm(false); setFormError(null);
   }
@@ -281,7 +284,8 @@ export default function ProjectsPage() {
     setMptfo(p.mptfo_project_number || "");
     setGrantSize(p.grant_size_usd || "");
     setStartDate(p.project_start_date || "");
-    setDurationMonths(p.project_duration_months != null ? String(p.project_duration_months) : "");
+    // Older projects have no explicit end date yet: show the one start + months gives.
+    setEndDate(p.end_date ? p.end_date.slice(0, 10) : projectEndISO(p.project_start_date, p.project_duration_months, null) ?? "");
     setScope(p.geographic_scope || "");
     setEditorIds(Array.isArray(p.editor_partner_ids) ? p.editor_partner_ids : []);
     setEditId(p.id); setShowForm(true); setFormError(null);
@@ -289,6 +293,7 @@ export default function ProjectsPage() {
 
   async function handleSubmit() {
     if (!partnerId || !title.trim()) { setFormError(pp.requiredFields); return; }
+    if (startDate && endDate && endDate <= startDate) { setFormError(pp.endBeforeStart); return; }
     setSaving(true); setFormError(null);
     try {
       const body = {
@@ -298,7 +303,8 @@ export default function ProjectsPage() {
         mptfo_project_number: mptfo.trim() || null,
         grant_size_usd: grantSize ? parseFloat(grantSize) : null,
         project_start_date: startDate || null,
-        project_duration_months: durationMonths ? parseInt(durationMonths, 10) : null,
+        // The API derives the months from start → end.
+        end_date: endDate || null,
         geographic_scope: scope.trim() || null,
         // Never grant the lead editor rights (they already own the project).
         editor_partner_ids: editorIds.filter((id) => id !== Number(partnerId)),
@@ -627,8 +633,13 @@ export default function ProjectsPage() {
               <Field label={pp.form.startDate}>
                 <DateInput value={startDate} onChange={(v) => setStartDate(v)} />
               </Field>
-              <Field label={pp.form.duration}>
-                <Input value={durationMonths} onChange={(e) => setDurationMonths(clampDuration(e.target.value))} type="text" inputMode="numeric" placeholder={pp.form.durationPlaceholder} />
+              <Field label={pp.form.endDate}>
+                <DateInput value={endDate} onChange={(v) => setEndDate(v)} />
+                {startDate && endDate && endDate > startDate && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {pp.durationMonths.replace("{n}", String(monthsRoundedUp(startDate, endDate)))}
+                  </p>
+                )}
               </Field>
               <Field label={pp.form.geographicScope}>
                 {/* Same dropdown as the prodoc General Info tab: options come from

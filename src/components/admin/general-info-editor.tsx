@@ -638,8 +638,8 @@ export function GeneralInfoAdminEditor({
   // in the field grid right after Geographic scope (before Description).
   const gemField = (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5">
-        <label className="text-sm text-muted-foreground">{g.fields.genderEqualityMarker}<RequiredMark /></label>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.genderEqualityMarker}</span><RequiredMark /></label>
         <InfoPopover
           description={g.genderEqualityMarkerDescription}
           meansOfVerification={g.genderEqualityMarkerAssessment}
@@ -689,7 +689,7 @@ export function GeneralInfoAdminEditor({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm text-muted-foreground">{g.fields.projectTitle}<RequiredMark /></label>
+          <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.projectTitle}</span><RequiredMark /></label>
           <Input
             value={form.project_title}
             onChange={(e) => setField("project_title", e.target.value)}
@@ -699,10 +699,10 @@ export function GeneralInfoAdminEditor({
           <WordCounter value={form.project_title} limitKey="prodoc.project_title" />
         </div>
 
-        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-6"} gap-x-4 gap-y-5 items-end`}>
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAdmin ? "lg:grid-cols-3" : "lg:grid-cols-5"} gap-x-4 gap-y-5 items-end`}>
           {isAdmin && (
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm text-muted-foreground">{g.fields.mptfoNumber}</label>
+              <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.mptfoNumber}</span></label>
               <Input
                 value={form.mptfo_project_number}
                 onChange={(e) => setField("mptfo_project_number", e.target.value)}
@@ -717,7 +717,7 @@ export function GeneralInfoAdminEditor({
               server-side (ADMIN_ONLY_FIELDS in /api/projects/[id]). */}
           {isAdmin && (
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm text-muted-foreground">{g.fields.status}</label>
+              <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.status}</span></label>
               <Select value={form.status} onValueChange={(v) => setField("status", v)}>
                 <SelectTrigger className="w-full text-sm">
                   <SelectValue />
@@ -732,7 +732,7 @@ export function GeneralInfoAdminEditor({
           )}
 
           <div className="relative flex flex-col gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.grantSize}<RequiredMark /></label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.grantSize}</span><RequiredMark /></label>
             <Input
               type="text"
               inputMode="decimal"
@@ -764,7 +764,7 @@ export function GeneralInfoAdminEditor({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.startDate}<RequiredMark /></label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.startDate}</span><RequiredMark /></label>
             <DateInput
               value={form.project_start_date}
               onChange={(v) => setField("project_start_date", v)}
@@ -773,7 +773,7 @@ export function GeneralInfoAdminEditor({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.endDate}<RequiredMark /></label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.endDate}</span><RequiredMark /></label>
             {/* The months text is absolutely positioned so it never adds height to this cell
                 (the grid is items-end — the label and input must line up with the other fields). */}
             <div className="relative">
@@ -789,7 +789,7 @@ export function GeneralInfoAdminEditor({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.geographicScope}<RequiredMark /></label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.geographicScope}</span><RequiredMark /></label>
             <Select
               value={form.geographic_scope || GEO_SCOPE_NONE}
               onValueChange={(v) => setField("geographic_scope", v === GEO_SCOPE_NONE ? "" : v)}
@@ -810,7 +810,7 @@ export function GeneralInfoAdminEditor({
 
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.description}<RequiredMark /></label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.description}</span><RequiredMark /></label>
             <InfoPopover
               description={g.descriptionInstruction}
               triggerTitle={g.fields.description}
@@ -829,7 +829,7 @@ export function GeneralInfoAdminEditor({
         {/* Participating Organizations list */}
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.participatingOrganizations}</label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.participatingOrganizations}</span></label>
             <InfoPopover
               description={g.participatingOrganizationsDescription}
               triggerTitle={g.fields.participatingOrganizations}
@@ -876,7 +876,7 @@ export function GeneralInfoAdminEditor({
         {/* Implementing Partners list */}
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
-            <label className="text-sm text-muted-foreground">{g.fields.implementingPartners}</label>
+            <label className="flex min-w-0 items-baseline whitespace-nowrap text-sm text-muted-foreground"><span className="truncate">{g.fields.implementingPartners}</span></label>
             <InfoPopover
               description={g.implementingOrganizationsDescription}
               triggerTitle={g.fields.implementingPartners}

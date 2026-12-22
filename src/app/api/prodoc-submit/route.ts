@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     if (!proj.project_title?.trim()) emptyFields.push("Project name");
     if (!proj.grant_size_usd) emptyFields.push("Requested funding amount");
     if (!proj.project_start_date) emptyFields.push("Start date");
-    if (proj.project_duration_months == null) emptyFields.push("Duration (months)");
+    if (proj.project_duration_months == null) emptyFields.push("End date");
     if (!proj.geographic_scope?.trim()) emptyFields.push("Geographic scope");
     if (wordCount(proj.description) === 0) emptyFields.push("Description");
     if (!proj.gender_equality_marker?.trim()) emptyFields.push("Gender Equality Marker");

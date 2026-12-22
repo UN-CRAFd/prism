@@ -169,6 +169,7 @@
     "detailsHeading": "Project Data",
     "contactsHeading": "Contacts",
     "classificationHeading": "Classification",
+    "monthsDerived": "{n} months",
     "adminOnlyNote": "CRAF’d only — not visible to partners",
     "fields": {
       "projectTitle": "Project name",
@@ -177,6 +178,7 @@
       "grantSize": "Requested funding (USD)",
       "startDate": "Start date",
       "durationMonths": "Duration (months)",
+      "endDate": "End date",
       "expectedEndDate": "Expected end date",
       "keyword": "Keyword",
       "geographicScope": "Geographic scope",
@@ -1558,6 +1560,7 @@
       "startDate": "Start date",
       "duration": "Duration (months)",
       "durationPlaceholder": "e.g. 24",
+      "endDate": "End date",
       "geographicScope": "Geographic scope",
       "selectScope": "Select a scope.",
       "editingRights": "Editing rights",
@@ -1578,6 +1581,7 @@
       "archive": "Archive"
     },
     "durationMonths": "{n} months",
+    "endBeforeStart": "End date must be after the start date.",
     "selectPartners": "Select partners.",
     "noOtherPartners": "No other partners available.",
     "emptyNoPartners": "Add a partner first, then create projects.",

@@ -45,6 +45,8 @@ export interface Report {
   geographic_scope?: string | null;
   project_start_date?: string | null;
   project_duration_months?: number | null;
+  /** Explicit project end date (the last day); when set, months are derived from start → end. */
+  end_date?: string | null;
   /** projects.status (Idea / Ongoing / …), carried on every report row. */
   project_status?: string | null;
   /** Date this document was last approved / closed, from the version log. */

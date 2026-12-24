@@ -505,7 +505,7 @@ export function LinkedActivityPicker({
           {selected.length === 0
             ? <span className="text-muted-foreground py-0.5">{emptyLabel}</span>
             : selected.map((aid) => (
-                <span key={aid} className="line-clamp-1 font-medium">{activityLabel(activityById.get(aid))}</span>
+                <span key={aid} className="line-clamp-1">{activityLabel(activityById.get(aid))}</span>
               ))}
         </button>
       </DropdownMenuTrigger>
@@ -887,6 +887,7 @@ export const TRANSFERS_MATRIX_CONFIG: ContributorMatrixConfig = {
 
 export const COMPLEMENTARY_MATRIX_CONFIG: ContributorMatrixConfig = {
   section: "complementary",
+  showWebsite: false, // saved links are kept in the data; the column is just not shown
   dataEndpoint: "/api/complementary-data",
   masterEndpoint: "/api/complementary-contributors",
   entityIdField: "contributor_id",

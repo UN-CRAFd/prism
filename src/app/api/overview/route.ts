@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
          p.project_duration_months,
          TO_CHAR(p.end_date, 'YYYY-MM-DD')               AS end_date,
          pt.long_name                                    AS organization_name,
+         pt.short_name                                   AS organization_short_name,
          pt.organization_website,
          TO_CHAR(r.report_submission_date, 'YYYY-MM-DD') AS report_submission_date,
          r.authorized

@@ -311,6 +311,7 @@ export function ReportEditor({
           project_title: data.project_title ?? "",
           mptfo_project_number: data.mptfo_project_number ?? "",
           organization_name: data.organization_name ?? "",
+          organization_short_name: data.organization_short_name ?? "",
           organization_website: data.organization_website ?? "",
           grant_size_usd: data.grant_size_usd != null ? String(data.grant_size_usd) : "",
           participating_organizations: Array.isArray(data.participating_organizations) ? data.participating_organizations : [],
@@ -468,6 +469,7 @@ export function ReportEditor({
             project_title: match.project_title || "",
             mptfo_project_number: match.mptfo_project_number || "",
             organization_name: match.partner_long_name || "",
+            organization_short_name: match.partner_short_name || "",
             organization_website: match.organization_website || "",
             grant_size_usd: match.grant_size_usd != null ? String(match.grant_size_usd) : "",
             participating_organizations: [],
@@ -1036,9 +1038,10 @@ export function ReportEditor({
           </Notice>
         )}
 
-        {/* Tab instructions — always shown, below the view-only banner when there is one */}
+        {/* Tab instructions — always shown, below the view-only banner when there is one. The Overview
+            has one for Annual and Final Reports, not for Project Updates. */}
         {/* Funding & Expenditure and Testimonials show each part's own instruction under its heading. */}
-        {params.section !== "overview" && params.section !== "testimonials" && params.section !== "expenditure" && !notFound && (() => {
+        {!(params.section === "overview" && dataType === "update") && params.section !== "testimonials" && params.section !== "expenditure" && !notFound && (() => {
           // A final report asks a different risk question (did it occur? what did you do?),
           // so it has its own instruction.
           const instructionVariant = selectedReport ? variant : (firstPaint?.variant ?? null);

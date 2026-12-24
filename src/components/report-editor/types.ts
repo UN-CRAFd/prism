@@ -21,6 +21,7 @@ export interface OverviewData {
   project_title: string;
   mptfo_project_number: string;
   organization_name: string;
+  organization_short_name: string;
   organization_website: string;
   grant_size_usd: string;
   participating_organizations: { id: number; name: string }[];
@@ -37,6 +38,7 @@ export const EMPTY_OVERVIEW: OverviewData = {
   project_title: "",
   mptfo_project_number: "",
   organization_name: "",
+  organization_short_name: "",
   organization_website: "",
   grant_size_usd: "",
   participating_organizations: [],

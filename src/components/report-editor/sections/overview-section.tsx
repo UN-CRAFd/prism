@@ -24,6 +24,17 @@ function projectEndDate(start: string | null, rawMonths: string | number | null,
   return formatDate(new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10));
 }
 
+// "Name (ABBR)": the partner's stored short name in brackets. Nothing is added when there is no
+// short name, or when the name already carries it (in brackets or as a word).
+function organizationWithAbbreviation(name: string, shortName?: string): string {
+  const n = (name ?? "").trim();
+  const a = (shortName ?? "").trim();
+  if (!n || !a) return n;
+  const escaped = a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu").test(n)) return n;
+  return `${n} (${a})`;
+}
+
 // Read-only overview field: label + value (admin-owned project data shown to partners).
 function ReadField({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -95,35 +106,35 @@ export function OverviewSection({
           <ItemComments section="overview" itemId={null} />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <ReadField label={labels.overviewFields.projectTitle} value={overview.project_title} />
-          <ReadField label={labels.overviewFields.mptfoProjectNumber} value={overview.mptfo_project_number} />
-        </div>
+        {/* One 3-column grid, read row by row. The two dividers sit in the middle of the column
+            gaps (gap-x-8 = 2rem, so a gap's centre is 1/3 - 1/6 gap and 2/3 + 1/6 gap across). */}
+        <div className="relative">
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-[calc(33.333%-0.333rem)] hidden w-px bg-crafd-grey-100 sm:block" />
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-[calc(66.667%+0.333rem)] hidden w-px bg-crafd-grey-100 sm:block" />
+          <div className="grid grid-cols-1 items-start gap-x-8 gap-y-5 sm:grid-cols-3">
+            <ReadField label={labels.overviewFields.projectTitle} value={overview.project_title} />
+            <ReadField label={labels.overviewFields.mptfoProjectNumber} value={overview.mptfo_project_number} />
+            <ReadField label={labels.overviewFields.grantSizeUsd} value={overview.grant_size_usd != null ? formatUsd(overview.grant_size_usd) : null} />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <ReadField label={labels.overviewFields.organizationName} value={overview.organization_name} />
-          <ReadField
-            label={labels.overviewFields.organizationWebsite}
-            value={overview.organization_website ? (
-              <a href={overview.organization_website} target="_blank" rel="noopener noreferrer" className={cn("break-all", LINK_CLASS)}>
-                {overview.organization_website}
-              </a>
-            ) : null}
-          />
-        </div>
+            <ReadField label={labels.overviewFields.organizationName} value={organizationWithAbbreviation(overview.organization_name, overview.organization_short_name)} />
+            <ReadField
+              label={labels.overviewFields.organizationWebsite}
+              value={overview.organization_website ? (
+                <a href={overview.organization_website} target="_blank" rel="noopener noreferrer" className={cn("break-all", LINK_CLASS)}>
+                  {overview.organization_website}
+                </a>
+              ) : null}
+            />
+            <ReadField label={labels.overviewFields.reportSubmissionDate} value={overview.report_submission_date ? formatDate(overview.report_submission_date) : null} />
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <ReadField label={labels.overviewFields.grantSizeUsd} value={overview.grant_size_usd != null ? formatUsd(overview.grant_size_usd) : null} />
-          <ReadField label={labels.overviewFields.startDate} value={overview.project_start_date ? formatDate(overview.project_start_date) : null} />
-          <ReadField label={labels.overviewFields.endDate} value={projectEndDate(overview.project_start_date, overview.project_duration_months, overview.end_date)} />
-          <ReadField label={labels.overviewFields.durationMonths} value={overview.project_duration_months ? labels.overviewFields.durationValue.replace("{months}", String(overview.project_duration_months)) : null} />
-        </div>
+            <ReadField label={labels.overviewFields.startDate} value={overview.project_start_date ? formatDate(overview.project_start_date) : null} />
+            <ReadField label={labels.overviewFields.endDate} value={projectEndDate(overview.project_start_date, overview.project_duration_months, overview.end_date)} />
+            <ReadField label={labels.overviewFields.durationMonths} value={overview.project_duration_months ? labels.overviewFields.durationValue.replace("{months}", String(overview.project_duration_months)) : null} />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <ReadField label={labels.overviewFields.participatingOrganizations} value={overview.participating_organizations.length ? overview.participating_organizations.map((o) => o.name).join(", ") : null} />
-          <ReadField label={labels.overviewFields.implementingPartners} value={overview.implementing_partners.length ? overview.implementing_partners.map((o) => o.name).join(", ") : null} />
-          <ReadField label={labels.overviewFields.geographicScope} value={overview.geographic_scope} />
-          <ReadField label={labels.overviewFields.reportSubmissionDate} value={overview.report_submission_date ? formatDate(overview.report_submission_date) : null} />
+            <ReadField label={labels.overviewFields.participatingOrganizations} value={overview.participating_organizations.length ? overview.participating_organizations.map((o) => o.name).join(", ") : null} />
+            <ReadField label={labels.overviewFields.implementingPartners} value={overview.implementing_partners.length ? overview.implementing_partners.map((o) => o.name).join(", ") : null} />
+            <ReadField label={labels.overviewFields.geographicScope} value={overview.geographic_scope} />
+          </div>
         </div>
       </div>
 

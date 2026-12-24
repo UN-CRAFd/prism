@@ -154,6 +154,7 @@ export async function GET(request: Request) {
         r.report_type,
         r.unlocked_sections,
         r.show_final_budget,
+        r.show_annual_budget,
         ${moduleCols}
         pr.project_title,
         pr.short_name                                   AS project_short_name,

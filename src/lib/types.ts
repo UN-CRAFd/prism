@@ -26,6 +26,8 @@ export interface Report {
   unlocked_sections?: string[];
   /** Final Reports: admin switch — partners see the budget table only when true. */
   show_final_budget?: boolean;
+  /** Annual Reports: admin switch — partners see the budget table unless this is false (default true). */
+  show_annual_budget?: boolean;
   /** Project update only: the update categories it covers (matrix columns). */
   update_types?: string[];
   /** Project update only: the modules it contains (matrix rows). */

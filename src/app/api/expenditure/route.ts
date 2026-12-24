@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireSession, requireAdmin, guardReport } from "@/lib/authz";
 import { logger } from "@/lib/logger";
+import { reportVariant } from "@/lib/report-variant";
 import { hasUpdateModuleColumns } from "@/lib/update-columns";
 import { hasModule, sectionExtensionMonths } from "@/lib/update-modules";
 import { isGrantSizeOutOfRange, MAX_GRANT_SIZE_USD } from "@/lib/grant-limits";
@@ -363,19 +364,31 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  // Admin switch (Final Reports): show the budget table to the partner on this report.
-  if (typeof body.show_final_budget === "boolean" && body.reportId && !body.categoryId) {
+  // Admin switches: show the budget table to the partner on this report. Final Reports use
+  // show_final_budget, Annual Reports show_annual_budget; each only on its own report type.
+  const switchField = typeof body.show_final_budget === "boolean" ? "show_final_budget"
+    : typeof body.show_annual_budget === "boolean" ? "show_annual_budget" : null;
+  if (switchField && body.reportId && !body.categoryId) {
     const admin = await requireAdmin();
     if (admin instanceof NextResponse) return admin;
     try {
-      const rows = await query(
-        `UPDATE reporting_platform.reports SET show_final_budget = $2 WHERE id = $1 RETURNING id`,
-        [body.reportId, body.show_final_budget]
+      const meta = await query<{ data_type: string; report_type: string | null }>(
+        `SELECT data_type, report_type FROM reporting_platform.reports WHERE id = $1`,
+        [body.reportId]
       );
-      if (!rows.length) return NextResponse.json({ error: "Report not found" }, { status: 404 });
-      return NextResponse.json({ ok: true, show_final_budget: body.show_final_budget });
+      if (!meta.length) return NextResponse.json({ error: "Report not found" }, { status: 404 });
+      const variant = reportVariant(meta[0].data_type, meta[0].report_type);
+      if (variant !== (switchField === "show_final_budget" ? "final" : "annual")) {
+        return NextResponse.json({ error: "This switch does not apply to this report type" }, { status: 400 });
+      }
+      // switchField is one of two fixed column names, never user input.
+      await query(
+        `UPDATE reporting_platform.reports SET ${switchField} = $2 WHERE id = $1`,
+        [body.reportId, body[switchField]]
+      );
+      return NextResponse.json({ ok: true, [switchField]: body[switchField] });
     } catch (err) {
-      logger.error("PATCH /api/expenditure (show final budget) error:", err);
+      logger.error("PATCH /api/expenditure (budget table switch) error:", err);
       return NextResponse.json({ error: "Request failed" }, { status: 500 });
     }
   }

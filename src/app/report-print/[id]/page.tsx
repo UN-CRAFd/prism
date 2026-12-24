@@ -14,6 +14,7 @@ import { reportVariant } from "@/lib/report-variant";
 import { useReportVariant } from "@/lib/use-report-variant";
 import { hiddenSectionsFor } from "@/lib/report-sections";
 import { formatIndicatorNumber } from "@/lib/numeric-input";
+import { budgetShownToPartner } from "@/lib/budget-visibility";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Report / project update print view. Renders the report sections as a styled A4 document.
@@ -105,6 +106,7 @@ function makePrintCss(docName: string): string {
 interface ReportMeta {
   id: number; project_id: number; year: number; report_type: string;
   show_final_budget?: boolean;
+  show_annual_budget?: boolean;
   data_type: string; report_submission_date: string | null;
   status: string; project_title: string;
   project_short_name: string | null; partner_short_name: string | null; partner_long_name: string | null;
@@ -1114,8 +1116,9 @@ export default function ReportPrintPage() {
           const showComp = !isHidden("complementary");
           const secNo = showExp || showComp ? nextNo() : 0;
           let sub = 0;
-          // A Final Report leaves the Budget out unless the admin switch is on (for every viewer).
-          const showBudgetPart = showExp && !(isFinalReport && report.show_final_budget !== true);
+          // The Budget is left out when its admin switch says so (Final Report: off unless on; Annual
+          // Report: on unless off), for every viewer (lib/budget-visibility.ts).
+          const showBudgetPart = showExp && budgetShownToPartner(report);
           const budgetNo = showBudgetPart ? ++sub : 0;
           const transferNo = showExp ? ++sub : 0;
           const compNo = showComp ? ++sub : 0;

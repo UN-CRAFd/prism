@@ -6,7 +6,6 @@ import { combinedUpdateNote } from "@/lib/update-justifications";
 import { formatDate, formatUsd, LINK_CLASS, cn } from "@/lib/utils";
 import labels from "@/lib/labels";
 import { Notice } from "@/components/ui/notice";
-import { ItemComments } from "@/components/report-editor/comments-context";
 import type { OverviewData } from "@/components/report-editor/types";
 
 function Label({ children }: { children: string }) {
@@ -99,12 +98,9 @@ export function OverviewSection({
           <FileText className="size-4 text-muted-foreground" />
           <h3 className="t-heading-editor">{labels.generalInfo.detailsHeading}</h3>
         </div>
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs text-muted-foreground">
-            {labels.overviewFields.managedNote}
-          </p>
-          <ItemComments section="overview" itemId={null} />
-        </div>
+        <p className="text-xs text-muted-foreground">
+          {labels.overviewFields.managedNote}
+        </p>
 
         {/* One 3-column grid, read row by row. The two dividers sit in the middle of the column
             gaps (gap-x-8 = 2rem, so a gap's centre is 1/3 - 1/6 gap and 2/3 + 1/6 gap across). */}

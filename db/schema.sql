@@ -297,6 +297,7 @@ CREATE TABLE IF NOT EXISTS reports (
     update_types           TEXT[]         NOT NULL DEFAULT '{}',  -- project update: categories covered (budget_revision, tranche_release, …)
     show_workplan_descriptions BOOLEAN    NOT NULL DEFAULT true,  -- admin switch: partners see the Work Plan descriptions (db/add-workplan-descriptions.sql)
     show_final_budget      BOOLEAN        NOT NULL DEFAULT false, -- admin switch, Final Reports only: partners see the budget table only when true (db/add-show-final-budget.sql)
+    show_annual_budget     BOOLEAN        NOT NULL DEFAULT true,  -- admin switch, Annual Reports only: partners see the budget table unless false (db/add-show-annual-budget.sql)
     update_modules         TEXT[]         NOT NULL DEFAULT '{}',  -- project update: modules included (justification, workplan_months, expenditure_budget, …)
     update_months          INTEGER,                               -- project update: length of the extension, when an "+ extended time frame" module is included
     update_index           TEXT           NOT NULL DEFAULT '',    -- project update: free-text tag telling apart several updates in one year ("Project Update 2027 (2)"); always '' for reports and prodocs

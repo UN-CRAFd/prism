@@ -21,6 +21,7 @@ import { useAutosave, AutosaveIndicator, type SaveState } from "@/components/aut
 import { LoadingState } from "@/components/admin/shared";
 import { reportSectionsFor, isSectionHidden, editorTabFor } from "@/lib/report-sections";
 import { reportVariant } from "@/lib/report-variant";
+import { budgetShownToPartner } from "@/lib/budget-visibility";
 import { useReportVariant } from "@/lib/use-report-variant";
 import { useErrorToast } from "@/components/ui/error-toast";
 import type { EditorFirstPaint } from "@/lib/editor-first-paint";
@@ -231,19 +232,23 @@ export function ReportEditor({
     const t = instructionText(key);
     return typeof t === "string" && t.trim() !== "" ? <Notice variant="info">{formatInstruction(t)}</Notice> : null;
   };
-  // Final Reports: the budget table is hidden from partners unless the admin switch is on.
+  // The budget table is hidden from partners when the admin switch says so: off by default on Final
+  // Reports, on by default on Annual Reports (lib/budget-visibility.ts). Admins always see it.
   const isFinalReportDoc = dataType !== "update" && selectedReport?.report_type === "final";
-  const budgetHiddenFromPartner = isFinalReportDoc && mode !== "admin" && selectedReport?.show_final_budget !== true;
+  const isAnnualReportDoc = dataType !== "update" && !!selectedReport && selectedReport.report_type !== "final";
+  const budgetSwitchField = isFinalReportDoc ? "show_final_budget" : "show_annual_budget";
+  const budgetSwitchOn = !!selectedReport && budgetShownToPartner(selectedReport);
+  const budgetHiddenFromPartner = !!selectedReport && mode !== "admin" && !budgetShownToPartner(selectedReport);
   const showBudget = !budgetHiddenFromPartner && (dataType !== "update" || (activeUpdate?.unlocked_sections ?? []).includes("expenditure"));
-  async function toggleFinalBudget() {
+  async function toggleBudgetSwitch() {
     if (!reportId) return;
-    const next = selectedReport?.show_final_budget !== true;
-    const apply = (v: boolean) => setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, show_final_budget: v } : r)));
+    const next = !budgetSwitchOn;
+    const apply = (v: boolean) => setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, [budgetSwitchField]: v } : r)));
     apply(next);
     const res = await fetch("/api/expenditure", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reportId, show_final_budget: next }),
+      body: JSON.stringify({ reportId, [budgetSwitchField]: next }),
     }).catch(() => null);
     if (!res || !res.ok) {
       apply(!next);
@@ -1261,17 +1266,17 @@ export function ReportEditor({
               <div hidden={params.section !== "expenditure"} className={cn(fillHeight && "flex flex-col flex-1 min-h-0")}>
                 {showBudget && (
                   <div className="space-y-4">
-                    {isFinalReportDoc && mode === "admin" && (
+                    {(isFinalReportDoc || isAnnualReportDoc) && mode === "admin" && (
                       <div
                         role="switch"
-                        aria-checked={selectedReport?.show_final_budget === true}
+                        aria-checked={budgetSwitchOn}
                         tabIndex={0}
-                        onClick={toggleFinalBudget}
-                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleFinalBudget(); } }}
+                        onClick={toggleBudgetSwitch}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleBudgetSwitch(); } }}
                         className="inline-flex cursor-pointer select-none items-center gap-2 text-xs text-crafd-grey-800"
                       >
-                        <span className={cn("relative inline-block h-5 w-9 shrink-0 rounded-full border transition-colors", selectedReport?.show_final_budget === true ? "border-crafd-yellow-600 bg-crafd-yellow-400" : "border-crafd-grey-200 bg-crafd-grey-100")}>
-                          <span className={cn("absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-all", selectedReport?.show_final_budget === true ? "left-[18px]" : "left-0.5")} />
+                        <span className={cn("relative inline-block h-5 w-9 shrink-0 rounded-full border transition-colors", budgetSwitchOn ? "border-crafd-yellow-600 bg-crafd-yellow-400" : "border-crafd-grey-200 bg-crafd-grey-100")}>
+                          <span className={cn("absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-all", budgetSwitchOn ? "left-[18px]" : "left-0.5")} />
                         </span>
                         {labels.reportUi.showFinalBudget}
                       </div>

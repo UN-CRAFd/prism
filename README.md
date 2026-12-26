@@ -289,8 +289,6 @@ crafd-reporting-platform/
 - `db/archive/` contains two *separate*, colliding legacy migration chains
   (`db-incremental/` and `migrations/`) that are **not replayable**. Do not read
   them to understand the current schema — read `schema.sql`.
-- There is a stray `uv.lock` (Python) at the root with no `pyproject.toml` or
-  `.py` files — **Unknown** why it exists; appears unused by the app.
 
 ---
 
@@ -990,7 +988,6 @@ Observed facts vs interpretation are labelled.
   code-quality signals deferred as "risky untested refactor" (fact).
 - **Non-replayable archived migrations** (fact) — the DB's true history is
   reconstructed, not reproducible from the archive.
-- **Stray `uv.lock`** with no Python project (fact) — purpose Unknown.
 - **Deployment/infra undocumented in the repo** (fact) — a new engineer cannot
   learn how it's deployed from the code alone (interpretation: an operational
   runbook is missing and should be added).
